@@ -132,23 +132,24 @@ for _, box in CollectionService:GetTagged("MusicBox") do
 end
 
 -------------------------------------------------------------------------------
--- Szívverés és Lumi lépései: üldözés közben hallani, milyen közel van
+-- Szívverés és az üldöző lépései: üldözés közben hallani, milyen közel van
 -------------------------------------------------------------------------------
 
-local function getLumiRoot(): BasePart?
+-- Az éppen üldöző szereplő (Lumi vagy Theo); a szerver a Hunter attribútumba írja a nevét.
+local function getHunterRoot(): BasePart?
 	local map = workspace:FindFirstChild("Map")
-	local lumi = map and map:FindFirstChild(Config.Companion.Name)
-	return lumi and lumi:FindFirstChild("HumanoidRootPart")
+	local hunter = map and map:FindFirstChild(workspace:GetAttribute("Hunter") or Config.Companion.Name)
+	return hunter and hunter:FindFirstChild("HumanoidRootPart")
 end
 
 task.spawn(function()
 	while true do
 		local pause = 0.3
-		local lumiRoot = getLumiRoot()
+		local hunterRoot = getHunterRoot()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if workspace:GetAttribute("Hunting") and lumiRoot and root then
-			local closeness = math.clamp(1 - ((lumiRoot.Position - root.Position).Magnitude - 6) / 26, 0, 1)
+		if workspace:GetAttribute("Hunting") and hunterRoot and root then
+			local closeness = math.clamp(1 - ((hunterRoot.Position - root.Position).Magnitude - 6) / 26, 0, 1)
 			if closeness > 0 then
 				play(BASS, 0.3, 0.25 + closeness * 0.6, SoundService)
 				task.wait(0.18)
@@ -164,9 +165,9 @@ task.spawn(function()
 	local steps: Sound? = nil
 	while true do
 		task.wait(0.1)
-		local lumiRoot = getLumiRoot()
-		if lumiRoot then
-			if not steps or steps.Parent ~= lumiRoot then
+		local hunterRoot = getHunterRoot()
+		if hunterRoot then
+			if not steps or steps.Parent ~= hunterRoot then
 				steps = Instance.new("Sound")
 				steps.Name = "Footsteps"
 				steps.SoundId = FOOTSTEPS
@@ -174,9 +175,9 @@ task.spawn(function()
 				steps.Volume = 0.5
 				steps.RollOffMinDistance = 6
 				steps.RollOffMaxDistance = 45
-				steps.Parent = lumiRoot
+				steps.Parent = hunterRoot
 			end
-			local velocity = lumiRoot.AssemblyLinearVelocity
+			local velocity = hunterRoot.AssemblyLinearVelocity
 			local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 			steps.PlaybackSpeed = math.clamp(speed / 9, 0.6, 1.5)
 			if speed > 1 and not steps.IsPlaying then

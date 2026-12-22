@@ -159,7 +159,7 @@ build.TextTransparency = 0.6
 local buildTime = ReplicatedStorage:GetAttribute("SilvertuneBuild")
 build.Text = if buildTime then "build " .. tostring(buildTime) else ""
 
--- Közelségjelző: üldözés közben vörösen lüktet a kép, ha Lumi a közelben van
+-- Közelségjelző: üldözés közben vörösen lüktet a kép, ha az üldöző a közelben van
 local danger = Instance.new("Frame")
 danger.Name = "Danger"
 danger.Size = UDim2.new(1, 0, 1, 0)
@@ -405,12 +405,12 @@ task.spawn(function()
 		local target = 1
 		if workspace:GetAttribute("Hunting") then
 			local map = workspace:FindFirstChild("Map")
-			local lumi = map and map:FindFirstChild(Config.Companion.Name)
-			local lumiRoot = lumi and lumi:FindFirstChild("HumanoidRootPart")
+			local hunter = map and map:FindFirstChild(workspace:GetAttribute("Hunter") or Config.Companion.Name)
+			local hunterRoot = hunter and hunter:FindFirstChild("HumanoidRootPart")
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if lumiRoot and lumiRoot:IsA("BasePart") and root and root:IsA("BasePart") then
-				local distance = (lumiRoot.Position - root.Position).Magnitude
+			if hunterRoot and hunterRoot:IsA("BasePart") and root and root:IsA("BasePart") then
+				local distance = (hunterRoot.Position - root.Position).Magnitude
 				local closeness = math.clamp(1 - (distance - 6) / 24, 0, 1)
 				local pulse = 0.75 + 0.25 * math.sin(os.clock() * 7)
 				target = 1 - closeness * pulse * 0.45

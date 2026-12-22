@@ -161,7 +161,104 @@ Story.Chapter2 = {
 		{ "Lumi", "No. No, no, no. The silver one wasn't there to keep you in." },
 		{ "Lumi", "It was there to keep him out." },
 	},
-	Ending = { Title = "To be continued", Subtitle = "End of Chapter 2 - Chapter 3 is coming" },
+	Ending = { Title = "To be continued", Subtitle = "Next: Chapter 3 - The Last Note" },
+}
+
+-------------------------------------------------------------------------------
+-- 3. fejezet
+-------------------------------------------------------------------------------
+
+Story.Chapter3 = {
+	Title = "The Last Note",
+
+	-- Ugyanaz a szerkezet, mint a Story.Common, csak itt Theo üldöz.
+	Hunter = {
+		Calmed = { "Theo", "Turn that off. TURN IT OFF." },
+		TooCloseToHide = { "", "He's right behind you. There's no time to hide." },
+		Caught = {
+			{ "Lumi", "I've got you! Stay close to the light." },
+			{ "Lumi", "Breathe. He almost had you. Try again." },
+		},
+		Spotted = {
+			{ "Theo", "There you are." },
+		},
+		Taunts = {
+			{ "Theo", "I only want to hear you sing." },
+			{ "Theo", "You opened the door for me. We're friends, aren't we?" },
+			{ "Theo", "She'll sew you a lovely plushie." },
+			{ "Theo", "Candles burn down. I have all night." },
+			{ "Theo", "There's room for one more in my box." },
+		},
+	},
+
+	Objectives = {
+		Listen = "Listen to Lumi",
+		Candles = "Light the candles - Theo can't touch you near them (%d/%d)",
+		TakeBox = "Take the black box from the secret room",
+		PlaceBox = "Run! Put the black box next to the silver one",
+		Choose = "Choose: tea in the kitchen, the front door, or Lumi",
+	},
+
+	Intro = {
+		{ "Lumi", "Don't let go of my hand. Is everyone here? Good." },
+		{ "Lumi", "Theo made my music box. It was a present. I thought he was kind." },
+		{ "Lumi", "Then he made the black one. It doesn't play songs. It keeps people." },
+		{ "Lumi", "The plushies in the storage room... I sew one for everybody he took. So someone remembers their names." },
+		{ "", "You think of the plushie with your own name on it." },
+		{ "Lumi", "I'm sorry. I always make them early. I never thought anyone would stay long enough to help." },
+	},
+	TheoArrives = {
+		{ "Theo", "Lumi, Lumi. Telling stories again?" },
+		{ "Lumi", "He hates the light! There are five candles in the house. Light them all, I'll guard the silver box!" },
+	},
+	CandlesDone = {
+		{ "Lumi", "That's all of them! Now his box. It's still in the room behind the bookshelf." },
+		{ "Lumi", "If both boxes play together, he has to go back inside." },
+	},
+	BoxTaken = {
+		{ "", "The box is ice cold. All over the house, the candles go out." },
+		{ "Theo", "Put. That. Down." },
+	},
+	Duel = {
+		{ "", "Two melodies, one bright and one dark. For a moment they fit together perfectly." },
+		{ "Theo", "No... wait. I wrote that part. That's MY part..." },
+		{ "Lumi", "I know. Thank you for the song, Theo. Goodbye." },
+	},
+	Aftermath = {
+		{ "", "The black box snaps shut. Behind the windows, the sky turns pink." },
+		{ "Lumi", "It's morning. I can't remember the last time it was morning." },
+		{ "Lumi", "The front door is open now. Really open. You can go." },
+		{ "Lumi", "Or stay for tea. Just tea, I promise. It's up to you." },
+	},
+	Voted = { "", "You made your choice. Waiting for the others..." },
+
+	-- A három befejezés
+	Stay = {
+		Lines = {
+			{ "", "You sit down at the kitchen table. This time, the tea tastes only like honey." },
+			{ "Lumi", "You're still here." },
+			{ "", "You take the needle and thread, and help her open the name tags, one by one." },
+			{ "Lumi", "We'll find out who they were. All of them. There's time now." },
+		},
+		Ending = { Title = "The Keeper", Subtitle = "Ending 1 of 3 - Thank you for playing" },
+	},
+	Leave = {
+		Lines = {
+			{ "", "Cold grass. Real air. You turn around one last time." },
+			{ "", "Lumi stands in the window and waves. She doesn't ask you to stay." },
+			{ "", "In your pocket you find a small plushie. The name tag says: COME BACK SOMETIME." },
+		},
+		Ending = { Title = "The Guest Who Said Goodbye", Subtitle = "Ending 2 of 3 - Thank you for playing" },
+	},
+	Together = {
+		Lines = {
+			{ "Lumi", "Me? Outside? I... I don't know how." },
+			{ "", "She stops at the doorstep for a long time. Then she takes one step." },
+			{ "Lumi", "The grass is wet! Nobody told me grass is wet!" },
+			{ "", "Behind you, in the empty house, something very quietly begins to hum." },
+		},
+		Ending = { Title = "Two Sets of Footprints", Subtitle = "Ending 3 of 3 - Thank you for playing" },
+	},
 }
 
 return Story

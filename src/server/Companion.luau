@@ -35,8 +35,7 @@ local Companion = {}
 Companion.__index = Companion
 
 -- Ha a rendes karakter valamiért nem tölthető be, egy egyszerű dobozfigura is megteszi.
-local function buildFallbackRig(): Model
-	local settings = Config.Companion
+local function buildFallbackRig(settings): Model
 	local model = Instance.new("Model")
 
 	local root = Instance.new("Part")
@@ -150,8 +149,33 @@ local function decorate(model: Model)
 	end
 end
 
-local function buildRig(): Model
-	local settings = Config.Companion
+-- Theo: nincs arca, csak két izzó szeme, magas gallérja és kalapja.
+local function decorateTheo(model: Model, settings)
+	local head = model:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return
+	end
+	for _, child in head:GetChildren() do
+		if child:IsA("Decal") then
+			child:Destroy()
+		end
+	end
+	local s = head.Size
+	local black = settings.DressColor
+	for _, side in { -1, 1 } do
+		attach(model, head, "TheoEye", Vector3.new(0.2, 0.09, 0.08), Vector3.new(side * 0.26, 0.05, -(s.Z / 2 + 0.01)), settings.AccentColor)
+		attach(model, head, "Collar", Vector3.new(0.2, 0.7, s.Z + 0.3), Vector3.new(side * (s.X / 2 + 0.15), -s.Y / 2, 0.1), black)
+	end
+	attach(model, head, "HatBrim", Vector3.new(s.X + 0.9, 0.12, s.Z + 0.9), Vector3.new(0, s.Y / 2, 0), black)
+	attach(model, head, "HatTop", Vector3.new(s.X + 0.1, 0.9, s.Z + 0.1), Vector3.new(0, s.Y / 2 + 0.5, 0), black)
+	for _, part in model:GetChildren() do
+		if part.Name == "TheoEye" then
+			part.Material = Enum.Material.Neon
+		end
+	end
+end
+
+local function buildRig(settings): Model
 
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = settings.SkinColor
@@ -173,18 +197,20 @@ local function buildRig(): Model
 	end
 
 	warn("[Companion] A karakter betöltése nem sikerült, dobozfigurát használok:", result)
-	return buildFallbackRig()
+	return buildFallbackRig(settings)
 end
 
-function Companion.new(startCFrame: CFrame, parent: Instance)
+-- look: Config.Companion (Lumi, alap) vagy Config.Theo
+function Companion.new(startCFrame: CFrame, parent: Instance, look)
+	local settings = look or Config.Companion
 	local self = setmetatable({}, Companion)
 
-	local model = buildRig()
-	model.Name = Config.Companion.Name
+	local model = buildRig(settings)
+	model.Name = settings.Name
 
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	humanoid.DisplayName = Config.Companion.Name
+	humanoid.DisplayName = settings.Name
 
 	-- A gyári "Animate" szkript csak játékos-karakteren fut, itt magunk animálunk.
 	local animate = model:FindFirstChild("Animate")
@@ -192,8 +218,13 @@ function Companion.new(startCFrame: CFrame, parent: Instance)
 		animate:Destroy()
 	end
 
-	if Config.Companion.BuiltInLook then
+	if settings == Config.Theo then
+		decorateTheo(model, settings)
+	elseif settings.BuiltInLook then
 		decorate(model)
+	end
+	if settings.Scale then
+		model:ScaleTo(settings.Scale)
 	end
 
 	model:PivotTo(startCFrame)
@@ -211,6 +242,8 @@ function Companion.new(startCFrame: CFrame, parent: Instance)
 	self.calmUntil = 0
 	self.calmNext = "Hunt" -- ezt folytatja, ha lejár a nyugalom
 	self.patrolIndex = 1
+	self.huntSpeed = Config.HuntSpeed
+	self.isSafe = nil :: ((Vector3) -> boolean)? -- ahol ez igaz, ott nem bánthat senkit
 	self.chaseTarget = nil :: Player?
 	self.lastSeen = 0
 	self.onSpot = nil :: ((Player) -> ())?
@@ -282,7 +315,7 @@ function Companion:setMode(mode: string)
 	if mode == "Follow" then
 		self.humanoid.WalkSpeed = Config.FollowSpeed
 	elseif mode == "Hunt" then
-		self.humanoid.WalkSpeed = Config.HuntSpeed
+		self.humanoid.WalkSpeed = self.huntSpeed
 	elseif mode == "Patrol" then
 		self.humanoid.WalkSpeed = Config.PatrolSpeed
 	else
@@ -331,6 +364,20 @@ function Companion:setFace(expression: string)
 	end
 end
 
+-- Lassan semmivé foszlik.
+function Companion:fade(seconds: number)
+	self:setMode("Idle")
+	for step = 1, 10 do
+		for _, part in self.model:GetDescendants() do
+			if part:IsA("BasePart") and part ~= self.root then
+				part.Transparency = math.max(part.Transparency, step / 10)
+			end
+		end
+		task.wait(seconds / 10)
+	end
+	self.humanoid.DisplayName = "" -- a fölötte lebegő név is tűnjön el
+end
+
 function Companion:destroy()
 	self.alive = false
 	self.model:Destroy()
@@ -352,6 +399,9 @@ function Companion:_targetPosition(player: Player): Vector3?
 		local safeUntil = player:GetAttribute("SafeUntil") or 0
 		local hiddenIn = player:GetAttribute("HiddenIn") or ""
 		if safeUntil > os.clock() or hiddenIn ~= "" then
+			return nil
+		end
+		if self.isSafe and self.isSafe(playerRoot.Position) then
 			return nil
 		end
 	end
@@ -404,8 +454,14 @@ function Companion:_patrol()
 	local goal = PATROL_POINTS[self.patrolIndex]
 	local offset = goal - self.root.Position
 	if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
-		self.patrolIndex = self.patrolIndex % #PATROL_POINTS + 1
-		goal = PATROL_POINTS[self.patrolIndex]
+		-- A biztonságos (gyertyával megvilágított) pontokat kihagyja.
+		for _ = 1, #PATROL_POINTS do
+			self.patrolIndex = self.patrolIndex % #PATROL_POINTS + 1
+			goal = PATROL_POINTS[self.patrolIndex]
+			if not (self.isSafe and self.isSafe(goal)) then
+				break
+			end
+		end
 	end
 	self:_moveToward(goal)
 end
@@ -434,7 +490,7 @@ end
 
 -- Üldözi a célpontot, és elkapja, ha odaér.
 function Companion:_chase(player: Player, position: Vector3)
-	self.humanoid.WalkSpeed = Config.HuntSpeed
+	self.humanoid.WalkSpeed = self.huntSpeed
 	if (position - self.root.Position).Magnitude <= Config.CatchDistance then
 		if self.onCatch then
 			self.onCatch(player)

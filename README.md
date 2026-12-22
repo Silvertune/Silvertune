@@ -28,7 +28,7 @@ a felfelé nyíl és az Enter. A pályát érdemes elmenteni (Ctrl+S), hogy a fr
 
 ## Fejezetek
 
-A fejezetek egymás után jönnek; a 2. fejezet után újra az 1. indul.
+A fejezetek egymás után jönnek; a 3. fejezet után újra az 1. indul.
 
 **1. The Guest:** érkezés, teázás, plüssök, zenedoboz, majd üldözés és szökés. Az ajtó mögött
 újra az előszoba vár, és egy plüss a te neveddel.
@@ -36,13 +36,17 @@ A fejezetek egymás után jönnek; a 2. fejezet után újra az 1. indul.
 **2. The Voice in the Wall:** éjszaka ébredsz, egy hang szól a könyvespolc mögül. Lumi alvajáróként
 járőrözik, és csak akkor üldöz, ha meglát. Három ezüst fogaskerék kell a zenedoboz megjavításához.
 
+**3. The Last Note:** Theo kiszabadult, ő az igazi ellenfél. Égő gyertya közelében nem bánthat, de minden
+gyertyával gyorsabb lesz. A fekete dobozt az ezüst mellé kell vinni, a végén pedig három befejezés közül
+lehet választani (több játékosnál szavazással).
+
 Üldözés közben a szekrényekbe el lehet bújni (E: be és ki), a kis zenedobozok pedig pár másodpercre
 megnyugtatják Lumit. Ha elkap, nem halsz meg, csak visszakerülsz egy korábbi pontra.
 
-**Ugrás a 2. fejezetre teszteléshez:** Play előtt a parancssorba (vissza: `1`):
+**Ugrás egy fejezetre teszteléshez:** Play előtt a parancssorba (`1`, `2` vagy `3`):
 
 ```lua
-workspace:SetAttribute("StartChapter", 2)
+workspace:SetAttribute("StartChapter", 3)
 ```
 
 ## Mi hol van
@@ -51,7 +55,7 @@ workspace:SetAttribute("StartChapter", 2)
 |------|-----------|
 | `src/shared/Config.luau` | Sebességek, időzítések, Lumi kinézete, hangok |
 | `src/shared/Story.luau` | Az összes párbeszéd és felirat |
-| `src/server/Chapter1.luau`, `Chapter2.luau` | Egy-egy fejezet története lépésről lépésre |
+| `src/server/Chapter1.luau`, `Chapter2.luau`, `Chapter3.luau` | Egy-egy fejezet története lépésről lépésre |
 | `src/server/Stage.luau` | Közös eszközök a fejezetekhez: fények, ajtók, üldözés, búvóhelyek |
 | `src/server/MapBuilder.luau` | A ház felépítése |
 | `src/server/Companion.luau` | Lumi: követés, járőrözés, üldözés, arc |

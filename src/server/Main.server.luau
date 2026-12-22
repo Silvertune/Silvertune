@@ -15,6 +15,7 @@ local Stage = require(script.Parent:WaitForChild("Stage"))
 local CHAPTERS = {
 	require(script.Parent:WaitForChild("Chapter1")),
 	require(script.Parent:WaitForChild("Chapter2")),
+	require(script.Parent:WaitForChild("Chapter3")),
 }
 
 -- Ezen az egy csatornán beszél a szerver és a kliens (szöveg, cél, hang, effektek).
@@ -42,7 +43,10 @@ while true do
 	end
 
 	local ok, problem = pcall(function()
-		stage.begin(current, chapter.Title)
+		if chapter.prepare then
+			chapter.prepare(stage)
+		end
+		stage.begin(current, chapter.Title, chapter.Mood)
 		chapter.run(stage)
 	end)
 	stage.cleanup()

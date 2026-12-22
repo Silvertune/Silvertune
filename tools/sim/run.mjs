@@ -9,7 +9,7 @@ const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ?
 const VERBOSE = process.argv.includes("--verbose");
 const ROOT = new URL("../../src/", import.meta.url).pathname;
 let seed = arg("seed", 1); const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-const PLAYERS = arg("players", 1), GOAL = arg("chapters", 3), START = arg("start", 1);
+const PLAYERS = arg("players", 1), GOAL = arg("chapters", 3), START = arg("start", 1), CHOICE = arg("choice", 0);
 
 let now = 0, current = "?"; const errors = [], warnings = [], enums = new Set(), stats = { caught: 0, spotted: 0, hid: 0 };
 const err = (m, line) => { throw new Error(`${current}:${line ?? "?"}: ${m}`); };
@@ -61,7 +61,7 @@ const METHODS = {
   *FindFirstChildOfClass(c) { return [this.kids.find((k) => k.cls === c)]; }, *GetChildren() { return [arr([...this.kids])]; }, *GetDescendants() { return [arr([...this.desc()])]; },
   *IsA(c) { return [isA(this, c)]; }, *Destroy() { if (this.dead) return []; for (const k of [...this.desc()]) { k.dead = true; } this.setParent(null); this.dead = true; return []; }, *ClearAllChildren() { for (const k of [...this.kids]) k.setParent(null); return []; },
   *SetAttribute(n, v) { if (this.attrs[n] !== v) { this.attrs[n] = v; this.sig("@" + n).fire(); } return []; }, *GetAttribute(n) { return [this.attrs[n]]; }, *GetAttributeChangedSignal(n) { return [this.sig("@" + n)]; },
-  *PivotTo(cf) { pivot(this, cf); return []; }, *SetNetworkOwner() { return []; }, *Raycast(o, d, params) { return [raycast(o, d, list(params.FilterDescendantsInstances))]; },
+  *PivotTo(cf) { pivot(this, cf); return []; }, *SetNetworkOwner() { return []; }, *ScaleTo(k) { if (typeof k !== "number") throw new Error("ScaleTo: szám kell"); return []; }, *Raycast(o, d, params) { return [raycast(o, d, list(params.FilterDescendantsInstances))]; },
   *Fire(...a) { this.ev.Event.fire(...a); return []; },
   *FireAllClients(...a) { this.ev.OnClientEvent.fire(...a); onServerMessage(a); return []; }, *FireClient(pl, ...a) { if (pl.cls !== "Player") throw new Error("FireClient: az első paraméter nem játékos"); onServerMessage(a); if (pl === players[0]) this.ev.OnClientEvent.fire(...a); return []; }, *FireServer(...a) { this.ev.OnServerEvent.fire(players[0], ...a); return []; },
   *Play() { this.p.IsPlaying = true; return []; }, *Stop() { this.p.IsPlaying = false; return []; }, *LoadAnimation() { return [new Val("Track", { IsPlaying: false, *Play() { this.IsPlaying = true; return []; }, *Stop() { this.IsPlaying = false; return []; } })]; },
@@ -192,13 +192,14 @@ function onServerMessage([kind, p]) {
 const rootOf = (c) => c?.find("HumanoidRootPart"); const pos = (i) => i.p.CFrame.Position; const flat = (a, b) => Math.hypot(a.X - b.X, a.Z - b.Z);
 function walk(root, target, speed, dt) { const d = target.add(pos(root).mul(-1)); const f = new V3(d.X, 0, d.Z), m = f.Magnitude; if (m < 0.05) { root.p.AssemblyLinearVelocity = new V3(); return true; } const s = Math.min(m, speed * dt); root.p.AssemblyLinearVelocity = f.mul(speed / m); pivot(root.parent, new CF(new V3(pos(root).X + f.X * s / m, 3, pos(root).Z + f.Z * s / m), f.Unit)); return s === m; }
 function bot(pl, dt) {
-  const root = rootOf(pl.p.Character); if (!root) return; const map = workspace.find("Map"); const lumi = rootOf(map?.find("Lumi"));
+  const root = rootOf(pl.p.Character); if (!root) return; const map = workspace.find("Map"); const lumi = rootOf(map?.find(workspace.attrs.Hunter ?? "Lumi"));
   if (pl.attrs.HiddenIn) { pl.hideTime = (pl.hideTime ?? 0) + dt; if (pl.hideTime > 9 && (!lumi || flat(pos(lumi), pos(root)) > 14 || pl.hideTime > 25)) { pl.hideTime = 0; service("ReplicatedStorage").find("StoryEvent").ev.OnServerEvent.fire(pl, "LeaveHide"); } return; }
   if (root.p.Anchored) { warnings.push("lehorgonyozva maradt"); return; }
   if (now < (pl.busy ?? 0)) return; const near = lumi ? flat(pos(lumi), pos(root)) : 99, hunt = workspace.attrs.Hunting;
   const prompts = [...workspace.desc()].filter((i) => i.cls === "ProximityPrompt" && i.p.Enabled);
   // Üldözésnél, ha közel van, elbújik; különben a feladattal halad.
-  let goal = prompts.filter((q) => !["Hide"].includes(q.p.ActionText) && !(q.p.ObjectText === "Small music box") && !(q.parent.name === "Note" && hunt) && !(q.parent.name === "Note" && lastObjective !== "Read the note") && !(q.parent.name === "StorageDoor" && lastObjective !== "Unlock the storage room") && !(q.parent.name === "FrontDoor" && !lastObjective.startsWith("Escape")) && !(q.parent.name === "FrontDoorKey" && !lastObjective.startsWith("Find the front")));
+  let goal = prompts.filter((q) => !["Hide"].includes(q.p.ActionText) && !(q.p.ObjectText === "Small music box") && !(q.parent.name === "Note" && hunt) && !(q.parent.name === "Note" && lastObjective !== "Read the note") && !(q.parent.name === "StorageDoor" && lastObjective !== "Unlock the storage room") && !(q.parent.name === "FrontDoor" && !/^(Escape|Choose)/.test(lastObjective)) && !(q.parent.name === "FrontDoorKey" && !lastObjective.startsWith("Find the front")));
+  if (lastObjective.startsWith("Choose") && CHOICE) goal = goal.filter((q) => q.parent.name === [, "KitchenTable", "FrontDoor", "HumanoidRootPart"][CHOICE]);
   if (hunt && near < 22 && near > 12) { const h = prompts.filter((q) => q.p.ActionText === "Hide" && flat(pos(q.parent), pos(root)) < 24); if (h.length) goal = h; }
   if (hunt && near < 10) { const c = prompts.filter((q) => q.p.ObjectText === "Small music box" && flat(pos(q.parent), pos(root)) < 9); if (c.length) goal = c; }
   goal = goal.sort((a, b) => flat(pos(a.parent), pos(root)) - flat(pos(b.parent), pos(root)))[0]; if (!goal) { root.p.AssemblyLinearVelocity = new V3(); return; }
@@ -217,7 +218,7 @@ while (endings < GOAL && now < 3600 && errors.length < 10) {
   now = nextTick; nextTick += DT;
   for (;;) { let b = null; for (const q of queue) if (q.t <= now && (!b || q.t < b.t || (q.t === b.t && q.n < b.n))) b = q; if (!b) break; queue.splice(queue.indexOf(b), 1); b.f(); }
   for (const pl of players) bot(pl, DT);
-  const lumi = workspace.find("Map")?.find("Lumi"); const h = lumi?.find("Humanoid"); if (h?.goal) walk(rootOf(lumi), h.goal, h.p.WalkSpeed, DT);
+  for (const npc of workspace.find("Map")?.kids.filter((k) => k.cls === "Model") ?? []) { const h = npc.find("Humanoid"); if (h.goal) walk(rootOf(npc), h.goal, h.p.WalkSpeed, DT); }
   if (lastObjective && now - objectiveSince > 400) { errors.push(`Elakadt ennél a célnál: "${lastObjective}"`); break; }
 }
 console.log(`seed ${arg("seed", 1)}, ${PLAYERS} játékos: ${endings}/${GOAL} fejezet kész ${(now / 60).toFixed(1)} perc alatt; meglátta ${stats.spotted}x, elkapta ${stats.caught}x, elbújt ${stats.hid}x`);

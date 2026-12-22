@@ -31,6 +31,24 @@ Config.Companion = {
 	Pants = 0,
 }
 
+-- Theo (3. fejezet): magas, fekete sziluett izzó szemekkel
+Config.Theo = {
+	Name = "Theo",
+	SkinColor = Color3.fromRGB(16, 14, 20),
+	DressColor = Color3.fromRGB(24, 20, 30),
+	LegColor = Color3.fromRGB(16, 14, 20),
+	AccentColor = Color3.fromRGB(150, 185, 255), -- a szeme
+	Scale = 1.15,
+	HairAccessory = "",
+	Face = 0,
+	Shirt = 0,
+	Pants = 0,
+}
+Config.TheoSpeed = 10.5 -- az elején ilyen gyors
+Config.TheoSpeedPerCandle = 0.6 -- minden meggyújtott gyertyával ennyivel gyorsul
+Config.CandleSafeRadius = 9 -- egy égő gyertyától ilyen messze még nem bánthat
+Config.VoteTime = 20 -- több játékosnál ennyi ideig lehet szavazni a befejezésről
+
 -- Mozgás
 Config.PlayerWalkSpeed = 14
 Config.FollowSpeed = 10 -- amikor kedvesen követ
@@ -236,7 +254,104 @@ Story.Chapter2 = {
 		{ "Lumi", "No. No, no, no. The silver one wasn't there to keep you in." },
 		{ "Lumi", "It was there to keep him out." },
 	},
-	Ending = { Title = "To be continued", Subtitle = "End of Chapter 2 - Chapter 3 is coming" },
+	Ending = { Title = "To be continued", Subtitle = "Next: Chapter 3 - The Last Note" },
+}
+
+-------------------------------------------------------------------------------
+-- 3. fejezet
+-------------------------------------------------------------------------------
+
+Story.Chapter3 = {
+	Title = "The Last Note",
+
+	-- Ugyanaz a szerkezet, mint a Story.Common, csak itt Theo üldöz.
+	Hunter = {
+		Calmed = { "Theo", "Turn that off. TURN IT OFF." },
+		TooCloseToHide = { "", "He's right behind you. There's no time to hide." },
+		Caught = {
+			{ "Lumi", "I've got you! Stay close to the light." },
+			{ "Lumi", "Breathe. He almost had you. Try again." },
+		},
+		Spotted = {
+			{ "Theo", "There you are." },
+		},
+		Taunts = {
+			{ "Theo", "I only want to hear you sing." },
+			{ "Theo", "You opened the door for me. We're friends, aren't we?" },
+			{ "Theo", "She'll sew you a lovely plushie." },
+			{ "Theo", "Candles burn down. I have all night." },
+			{ "Theo", "There's room for one more in my box." },
+		},
+	},
+
+	Objectives = {
+		Listen = "Listen to Lumi",
+		Candles = "Light the candles - Theo can't touch you near them (%d/%d)",
+		TakeBox = "Take the black box from the secret room",
+		PlaceBox = "Run! Put the black box next to the silver one",
+		Choose = "Choose: tea in the kitchen, the front door, or Lumi",
+	},
+
+	Intro = {
+		{ "Lumi", "Don't let go of my hand. Is everyone here? Good." },
+		{ "Lumi", "Theo made my music box. It was a present. I thought he was kind." },
+		{ "Lumi", "Then he made the black one. It doesn't play songs. It keeps people." },
+		{ "Lumi", "The plushies in the storage room... I sew one for everybody he took. So someone remembers their names." },
+		{ "", "You think of the plushie with your own name on it." },
+		{ "Lumi", "I'm sorry. I always make them early. I never thought anyone would stay long enough to help." },
+	},
+	TheoArrives = {
+		{ "Theo", "Lumi, Lumi. Telling stories again?" },
+		{ "Lumi", "He hates the light! There are five candles in the house. Light them all, I'll guard the silver box!" },
+	},
+	CandlesDone = {
+		{ "Lumi", "That's all of them! Now his box. It's still in the room behind the bookshelf." },
+		{ "Lumi", "If both boxes play together, he has to go back inside." },
+	},
+	BoxTaken = {
+		{ "", "The box is ice cold. All over the house, the candles go out." },
+		{ "Theo", "Put. That. Down." },
+	},
+	Duel = {
+		{ "", "Two melodies, one bright and one dark. For a moment they fit together perfectly." },
+		{ "Theo", "No... wait. I wrote that part. That's MY part..." },
+		{ "Lumi", "I know. Thank you for the song, Theo. Goodbye." },
+	},
+	Aftermath = {
+		{ "", "The black box snaps shut. Behind the windows, the sky turns pink." },
+		{ "Lumi", "It's morning. I can't remember the last time it was morning." },
+		{ "Lumi", "The front door is open now. Really open. You can go." },
+		{ "Lumi", "Or stay for tea. Just tea, I promise. It's up to you." },
+	},
+	Voted = { "", "You made your choice. Waiting for the others..." },
+
+	-- A három befejezés
+	Stay = {
+		Lines = {
+			{ "", "You sit down at the kitchen table. This time, the tea tastes only like honey." },
+			{ "Lumi", "You're still here." },
+			{ "", "You take the needle and thread, and help her open the name tags, one by one." },
+			{ "Lumi", "We'll find out who they were. All of them. There's time now." },
+		},
+		Ending = { Title = "The Keeper", Subtitle = "Ending 1 of 3 - Thank you for playing" },
+	},
+	Leave = {
+		Lines = {
+			{ "", "Cold grass. Real air. You turn around one last time." },
+			{ "", "Lumi stands in the window and waves. She doesn't ask you to stay." },
+			{ "", "In your pocket you find a small plushie. The name tag says: COME BACK SOMETIME." },
+		},
+		Ending = { Title = "The Guest Who Said Goodbye", Subtitle = "Ending 2 of 3 - Thank you for playing" },
+	},
+	Together = {
+		Lines = {
+			{ "Lumi", "Me? Outside? I... I don't know how." },
+			{ "", "She stops at the doorstep for a long time. Then she takes one step." },
+			{ "Lumi", "The grass is wet! Nobody told me grass is wet!" },
+			{ "", "Behind you, in the empty house, something very quietly begins to hum." },
+		},
+		Ending = { Title = "Two Sets of Footprints", Subtitle = "Ending 3 of 3 - Thank you for playing" },
+	},
 }
 
 return Story
@@ -522,6 +637,217 @@ return Chapter2
       </Item>
       <Item class="ModuleScript" referent="RBX9">
         <Properties>
+          <string name="Name">Chapter3</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- 3. fejezet: The Last Note. Theo az ellenfél, Lumi segít. A gyertyafény megvéd,
+-- a végén a játékosok három befejezés közül választanak.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Story = require(Shared:WaitForChild("Story"))
+local Text = Story.Chapter3
+
+local CANDLE_SPOTS = {
+	Vector3.new(-26, 2, 18), -- nappali, dohányzóasztal
+	Vector3.new(-37, 2, -27), -- hálószoba, éjjeliszekrény
+	Vector3.new(37, 3.3, 11), -- konyhapult
+	Vector3.new(-6.8, 2, 28.5), -- előszoba, cipősszekrény
+	Vector3.new(34, 1.5, -24.5), -- zeneszoba, zongoraszék
+}
+
+local Chapter3 = { Title = Text.Title, Mood = "dark" }
+
+-- A 2. fejezet végállapota: a polc félretolva, a titkos szoba nyitva.
+function Chapter3.prepare(stage)
+	local map = stage.map
+	for _, cup in map.cups do
+		cup:Destroy()
+	end
+	stage.slide(map.secretShelf, Vector3.new(7, 0, 0), 0)
+	stage.setVisible(map.secretPanel, false)
+end
+
+-- Szavazás: mindenki választ egy tárgyat, a többség dönt; döntetlennél az elsőként leadott.
+-- Az első szavazat után Config.VoteTime másodperc van hátra.
+local function vote(stage, options): string
+	local votes: { [Player]: string } = {}
+	local order: { string } = {}
+	local deadline = math.huge
+
+	for _, option in options do
+		local prompt = stage.getPrompt(option.part)
+		prompt.ActionText = option.action
+		prompt.ObjectText = option.object
+		prompt.Enabled = true
+		stage.track(prompt.Triggered:Connect(function(player: Player)
+			votes[player] = option.name
+			table.insert(order, option.name)
+			deadline = math.min(deadline, os.clock() + Config.VoteTime)
+			stage.sound("Pickup")
+			if #Players:GetPlayers() > 1 then
+				stage.remark(Text.Voted, player)
+			end
+		end))
+	end
+
+	local function everyoneVoted(): boolean
+		local players = Players:GetPlayers()
+		for _, player in players do
+			if not votes[player] then
+				return false
+			end
+		end
+		return #players > 0
+	end
+
+	while not everyoneVoted() and os.clock() < deadline do
+		task.wait(0.2)
+	end
+	for _, option in options do
+		stage.getPrompt(option.part).Enabled = false
+	end
+
+	local counts: { [string]: number } = {}
+	for _, name in votes do
+		counts[name] = (counts[name] or 0) + 1
+	end
+	local winner = order[1]
+	for _, name in order do
+		if (counts[name] or 0) > (counts[winner] or 0) then
+			winner = name
+		end
+	end
+	return winner
+end
+
+function Chapter3.run(stage)
+	local map = stage.map
+	local lumi = stage.companion
+
+	-- 1. Lumi elmondja az igazat
+	stage.setPlayerLights(true)
+	stage.playTune(map.blackBox, "dark")
+	stage.setObjective(Text.Objectives.Listen)
+	stage.sayAll(Text.Intro)
+
+	stage.effect("Glitch")
+	stage.sound("LightsOut")
+	local theo = stage.addCharacter(Config.Theo, CFrame.new(-26, 3, 33))
+	theo.huntSpeed = Config.TheoSpeed
+	stage.setHunter(theo, Text.Hunter)
+	stage.sayAll(Text.TheoArrives)
+	lumi:teleport(CFrame.new(29, 3, -17))
+	stage.playTune(map.musicBox, "full")
+
+	-- 2. Gyertyák: égő gyertya közelében Theo nem bánthat.
+	local lit: { [BasePart]: boolean } = {}
+	theo.isSafe = function(position: Vector3): boolean
+		for candle in lit do
+			local offset = candle.Position - position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude < Config.CandleSafeRadius then
+				return true
+			end
+		end
+		return false
+	end
+
+	local total = #CANDLE_SPOTS
+	local count = 0
+	local allLit = Instance.new("BindableEvent")
+	for _, position in CANDLE_SPOTS do
+		local candle = MapBuilder.candle(map.folder, position)
+		local prompt = stage.getPrompt(candle)
+		prompt.Enabled = true
+		prompt.Triggered:Once(function()
+			prompt.Enabled = false
+			lit[candle] = true
+			MapBuilder.setCandle(candle, true)
+			count += 1
+			theo.huntSpeed += Config.TheoSpeedPerCandle
+			stage.sound("Pickup")
+			stage.setObjective(string.format(Text.Objectives.Candles, count, total))
+			if count >= total then
+				allLit:Fire()
+			end
+		end)
+	end
+	stage.setObjective(string.format(Text.Objectives.Candles, count, total))
+	stage.startHunt("Hunt", Config.HuntGraceTime)
+	allLit.Event:Wait()
+	allLit:Destroy()
+
+	-- 3. A fekete doboz
+	stage.setObjective(Text.Objectives.TakeBox)
+	stage.sayAll(Text.CandlesDone)
+	stage.waitForUse(map.blackBox, "Take")
+	stage.setVisible(map.blackBox, false)
+	stage.playTune(map.blackBox, "")
+	for candle in lit do
+		MapBuilder.setCandle(candle, false)
+	end
+	lit = {}
+	stage.effect("Glitch")
+	stage.sound("LightsOut")
+	theo:calm(4) -- egy kis előny, mielőtt utánad ered
+	stage.setObjective(Text.Objectives.PlaceBox)
+	stage.sayAll(Text.BoxTaken)
+	stage.waitForUse(map.musicBox, "Place the black box")
+
+	-- 4. A két dallam
+	stage.stopHunt()
+	stage.setObjective("")
+	stage.slide(map.blackBox, map.musicBox.Position + Vector3.new(0, 0, 1.3) - map.blackBox.Position, 0)
+	stage.setVisible(map.blackBox, true)
+	stage.playTune(map.blackBox, "dark")
+	theo:teleport(CFrame.lookAt(Vector3.new(26, 3, -10), Vector3.new(26, 3, -22)))
+	stage.sayAll(Text.Duel)
+	theo:fade(2.5)
+	stage.sound("Caught")
+	stage.playTune(map.blackBox, "")
+
+	-- 5. Hajnal
+	stage.setLighting("dawn")
+	stage.setPlayerLights(false)
+	lumi:setMode("Follow")
+	stage.sayAll(Text.Aftermath)
+
+	-- 6. Választás
+	MapBuilder.addPrompt(lumi.root, "Ask her to come", "Lumi")
+	stage.setObjective(Text.Objectives.Choose)
+	local choice = vote(stage, {
+		{ name = "Stay", part = map.kitchenTable, action = "Stay for tea", object = "Kitchen table" },
+		{ name = "Leave", part = map.frontDoor, action = "Leave", object = "Front door" },
+		{ name = "Together", part = lumi.root, action = "Ask her to come", object = "Lumi" },
+	})
+
+	stage.setObjective("")
+	lumi:setMode("Idle")
+	stage.effect("Blackout")
+	task.wait(1.2)
+	if choice == "Stay" then
+		stage.gatherPlayers(Vector3.new(29, 0, 12))
+		lumi:teleport(CFrame.lookAt(Vector3.new(29, 3, 18), Vector3.new(29, 3, 12)))
+	else
+		stage.openDoor(map.frontDoor)
+		stage.gatherPlayers(Vector3.new(0, 0, 44)) -- a fűben, a ház felé nézve
+		local lumiPosition = if choice == "Leave" then Vector3.new(0, 3, 27) else Vector3.new(0, 3, 37)
+		lumi:teleport(CFrame.lookAt(lumiPosition, Vector3.new(0, 3, 44)))
+	end
+	task.wait(4.5)
+	stage.sayAll(Text[choice].Lines)
+	stage.ending(Text[choice].Ending)
+end
+
+return Chapter3
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX10">
+        <Properties>
           <string name="Name">Companion</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
 -- A lány (NPC): létrehozás, animáció és mozgás.
@@ -560,8 +886,7 @@ local Companion = {}
 Companion.__index = Companion
 
 -- Ha a rendes karakter valamiért nem tölthető be, egy egyszerű dobozfigura is megteszi.
-local function buildFallbackRig(): Model
-	local settings = Config.Companion
+local function buildFallbackRig(settings): Model
 	local model = Instance.new("Model")
 
 	local root = Instance.new("Part")
@@ -675,8 +1000,33 @@ local function decorate(model: Model)
 	end
 end
 
-local function buildRig(): Model
-	local settings = Config.Companion
+-- Theo: nincs arca, csak két izzó szeme, magas gallérja és kalapja.
+local function decorateTheo(model: Model, settings)
+	local head = model:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return
+	end
+	for _, child in head:GetChildren() do
+		if child:IsA("Decal") then
+			child:Destroy()
+		end
+	end
+	local s = head.Size
+	local black = settings.DressColor
+	for _, side in { -1, 1 } do
+		attach(model, head, "TheoEye", Vector3.new(0.2, 0.09, 0.08), Vector3.new(side * 0.26, 0.05, -(s.Z / 2 + 0.01)), settings.AccentColor)
+		attach(model, head, "Collar", Vector3.new(0.2, 0.7, s.Z + 0.3), Vector3.new(side * (s.X / 2 + 0.15), -s.Y / 2, 0.1), black)
+	end
+	attach(model, head, "HatBrim", Vector3.new(s.X + 0.9, 0.12, s.Z + 0.9), Vector3.new(0, s.Y / 2, 0), black)
+	attach(model, head, "HatTop", Vector3.new(s.X + 0.1, 0.9, s.Z + 0.1), Vector3.new(0, s.Y / 2 + 0.5, 0), black)
+	for _, part in model:GetChildren() do
+		if part.Name == "TheoEye" then
+			part.Material = Enum.Material.Neon
+		end
+	end
+end
+
+local function buildRig(settings): Model
 
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = settings.SkinColor
@@ -698,18 +1048,20 @@ local function buildRig(): Model
 	end
 
 	warn("[Companion] A karakter betöltése nem sikerült, dobozfigurát használok:", result)
-	return buildFallbackRig()
+	return buildFallbackRig(settings)
 end
 
-function Companion.new(startCFrame: CFrame, parent: Instance)
+-- look: Config.Companion (Lumi, alap) vagy Config.Theo
+function Companion.new(startCFrame: CFrame, parent: Instance, look)
+	local settings = look or Config.Companion
 	local self = setmetatable({}, Companion)
 
-	local model = buildRig()
-	model.Name = Config.Companion.Name
+	local model = buildRig(settings)
+	model.Name = settings.Name
 
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-	humanoid.DisplayName = Config.Companion.Name
+	humanoid.DisplayName = settings.Name
 
 	-- A gyári "Animate" szkript csak játékos-karakteren fut, itt magunk animálunk.
 	local animate = model:FindFirstChild("Animate")
@@ -717,8 +1069,13 @@ function Companion.new(startCFrame: CFrame, parent: Instance)
 		animate:Destroy()
 	end
 
-	if Config.Companion.BuiltInLook then
+	if settings == Config.Theo then
+		decorateTheo(model, settings)
+	elseif settings.BuiltInLook then
 		decorate(model)
+	end
+	if settings.Scale then
+		model:ScaleTo(settings.Scale)
 	end
 
 	model:PivotTo(startCFrame)
@@ -736,6 +1093,8 @@ function Companion.new(startCFrame: CFrame, parent: Instance)
 	self.calmUntil = 0
 	self.calmNext = "Hunt" -- ezt folytatja, ha lejár a nyugalom
 	self.patrolIndex = 1
+	self.huntSpeed = Config.HuntSpeed
+	self.isSafe = nil :: ((Vector3) -> boolean)? -- ahol ez igaz, ott nem bánthat senkit
 	self.chaseTarget = nil :: Player?
 	self.lastSeen = 0
 	self.onSpot = nil :: ((Player) -> ())?
@@ -807,7 +1166,7 @@ function Companion:setMode(mode: string)
 	if mode == "Follow" then
 		self.humanoid.WalkSpeed = Config.FollowSpeed
 	elseif mode == "Hunt" then
-		self.humanoid.WalkSpeed = Config.HuntSpeed
+		self.humanoid.WalkSpeed = self.huntSpeed
 	elseif mode == "Patrol" then
 		self.humanoid.WalkSpeed = Config.PatrolSpeed
 	else
@@ -856,6 +1215,20 @@ function Companion:setFace(expression: string)
 	end
 end
 
+-- Lassan semmivé foszlik.
+function Companion:fade(seconds: number)
+	self:setMode("Idle")
+	for step = 1, 10 do
+		for _, part in self.model:GetDescendants() do
+			if part:IsA("BasePart") and part ~= self.root then
+				part.Transparency = math.max(part.Transparency, step / 10)
+			end
+		end
+		task.wait(seconds / 10)
+	end
+	self.humanoid.DisplayName = "" -- a fölötte lebegő név is tűnjön el
+end
+
 function Companion:destroy()
 	self.alive = false
 	self.model:Destroy()
@@ -877,6 +1250,9 @@ function Companion:_targetPosition(player: Player): Vector3?
 		local safeUntil = player:GetAttribute("SafeUntil") or 0
 		local hiddenIn = player:GetAttribute("HiddenIn") or ""
 		if safeUntil > os.clock() or hiddenIn ~= "" then
+			return nil
+		end
+		if self.isSafe and self.isSafe(playerRoot.Position) then
 			return nil
 		end
 	end
@@ -929,8 +1305,14 @@ function Companion:_patrol()
 	local goal = PATROL_POINTS[self.patrolIndex]
 	local offset = goal - self.root.Position
 	if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
-		self.patrolIndex = self.patrolIndex % #PATROL_POINTS + 1
-		goal = PATROL_POINTS[self.patrolIndex]
+		-- A biztonságos (gyertyával megvilágított) pontokat kihagyja.
+		for _ = 1, #PATROL_POINTS do
+			self.patrolIndex = self.patrolIndex % #PATROL_POINTS + 1
+			goal = PATROL_POINTS[self.patrolIndex]
+			if not (self.isSafe and self.isSafe(goal)) then
+				break
+			end
+		end
 	end
 	self:_moveToward(goal)
 end
@@ -959,7 +1341,7 @@ end
 
 -- Üldözi a célpontot, és elkapja, ha odaér.
 function Companion:_chase(player: Player, position: Vector3)
-	self.humanoid.WalkSpeed = Config.HuntSpeed
+	self.humanoid.WalkSpeed = self.huntSpeed
 	if (position - self.root.Position).Magnitude <= Config.CatchDistance then
 		if self.onCatch then
 			self.onCatch(player)
@@ -1027,7 +1409,7 @@ return Companion
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBX10">
+      <Item class="Script" referent="RBX11">
         <Properties>
           <string name="Name">Main</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -1047,6 +1429,7 @@ local Stage = require(script.Parent:WaitForChild("Stage"))
 local CHAPTERS = {
 	require(script.Parent:WaitForChild("Chapter1")),
 	require(script.Parent:WaitForChild("Chapter2")),
+	require(script.Parent:WaitForChild("Chapter3")),
 }
 
 -- Ezen az egy csatornán beszél a szerver és a kliens (szöveg, cél, hang, effektek).
@@ -1074,7 +1457,10 @@ while true do
 	end
 
 	local ok, problem = pcall(function()
-		stage.begin(current, chapter.Title)
+		if chapter.prepare then
+			chapter.prepare(stage)
+		end
+		stage.begin(current, chapter.Title, chapter.Mood)
 		chapter.run(stage)
 	end)
 	stage.cleanup()
@@ -1092,7 +1478,7 @@ end
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX11">
+      <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">MapBuilder</string>
           <ProtectedString name="Source"><![CDATA[--!strict
@@ -1301,6 +1687,32 @@ function MapBuilder.gear(parent: Instance, position: Vector3): Part
 	glow.Parent = part
 	addPrompt(part, "Take", "Silver gear")
 	return part
+end
+
+MapBuilder.addPrompt = addPrompt
+
+-- Gyertya: a láng és a fénye addig nem látszik, amíg meg nem gyújtják (lásd setCandle).
+function MapBuilder.candle(parent: Instance, position: Vector3): Part
+	local part = box(parent, "Candle", Vector3.new(0.5, 1.2, 0.5), position + Vector3.new(0, 0.6, 0), CREAM_COLOR)
+	part.CanCollide = false
+	deco(part, "Plate", Vector3.new(1.2, 0.12, 1.2), position + Vector3.new(0, 0.06, 0), SILVER_COLOR, Enum.Material.Metal)
+	local flame = deco(part, "Flame", Vector3.new(0.22, 0.45, 0.22), position + Vector3.new(0, 1.45, 0), Color3.fromRGB(255, 190, 90), Enum.Material.Neon)
+	local light = Instance.new("PointLight")
+	light.Name = "Light"
+	light.Range = 18
+	light.Brightness = 2.2
+	light.Color = Color3.fromRGB(255, 180, 100)
+	light.Parent = flame
+	addPrompt(part, "Light", "Candle")
+	MapBuilder.setCandle(part, false)
+	return part
+end
+
+function MapBuilder.setCandle(candle: Part, lit: boolean)
+	local flame = candle:FindFirstChild("Flame") :: Part
+	flame.Transparency = if lit then 0 else 1
+	local light = flame:FindFirstChild("Light") :: PointLight
+	light.Enabled = lit
 end
 
 -- Lebegő névcédula egy plüss fölött.
@@ -1663,7 +2075,7 @@ return MapBuilder
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX12">
+      <Item class="ModuleScript" referent="RBX13">
         <Properties>
           <string name="Name">Stage</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -1680,6 +2092,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Story = require(Shared:WaitForChild("Story"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local Companion = require(script.Parent:WaitForChild("Companion"))
 
 local LAMP_COLOR = Color3.fromRGB(255, 220, 170)
 
@@ -1689,12 +2102,15 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 	local stage = {
 		map = map,
 		companion = companion,
+		hunter = companion, -- aki üldöz; a 3. fejezetben Theo
+		lines = Story.Common, -- az üldöző mondatai
 		active = true, -- hamis lesz, amint a fejezetnek vége: a háttérben futó ciklusok ebből tudják
 		hunting = false,
 		checkpoint = map.spawn.Position, -- ide kerülsz, ha elkap
 	}
 
 	local connections: { RBXScriptConnection } = {}
+	local extras = {} -- a fejezet közben létrehozott további szereplők
 	local currentObjective = ""
 
 	local function track(connection: RBXScriptConnection)
@@ -1814,6 +2230,11 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		stage.sound("Door")
 	end
 
+	-- Tárgy eltüntetése / visszahozása a rajta lévő díszekkel együtt.
+	function stage.setVisible(part: BasePart, visible: boolean)
+		setDoor(part, not visible)
+	end
+
 	function stage.closeDoor(door: BasePart)
 		setDoor(door, false)
 	end
@@ -1828,6 +2249,20 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 			end
 		end
 		task.wait(seconds)
+	end
+
+	-- További szereplő; a fejezet végén magától törlődik.
+	function stage.addCharacter(look, start: CFrame)
+		local character = Companion.new(start, map.folder, look)
+		table.insert(extras, character)
+		return character
+	end
+
+	-- Mostantól ez a szereplő üldöz, ezekkel a mondatokkal.
+	function stage.setHunter(character, lines)
+		stage.hunter = character
+		stage.lines = lines
+		workspace:SetAttribute("Hunter", character.model.Name)
 	end
 
 	---------------------------------------------------------------------------
@@ -1869,7 +2304,7 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		end
 	end
 
-	-- Három hangulat: "cozy" (meleg nappal), "night" (kék félhomály), "dark" (üldözés).
+	-- Hangulatok: "cozy" (meleg), "night" (kék félhomály), "dark" (üldözés), "dawn" (hajnal).
 	function stage.setLighting(mood: string)
 		Lighting.ClockTime = 0
 		Lighting.Brightness = 1
@@ -1882,6 +2317,15 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 			Lighting.FogStart = 0
 			Lighting.FogEnd = 100000
 			setLamps(1, LAMP_COLOR, LAMP_COLOR)
+		elseif mood == "dawn" then
+			colorGrade(0.15, 0.05, Color3.fromRGB(255, 236, 220))
+			Lighting.ClockTime = 6.4
+			Lighting.Ambient = Color3.fromRGB(70, 58, 62)
+			Lighting.OutdoorAmbient = Color3.fromRGB(130, 105, 110)
+			Lighting.ExposureCompensation = -0.2
+			Lighting.FogStart = 0
+			Lighting.FogEnd = 100000
+			setLamps(0.5, LAMP_COLOR, LAMP_COLOR)
 		elseif mood == "night" then
 			colorGrade(-0.25, 0.1, Color3.fromRGB(205, 218, 255))
 			Lighting.Ambient = Color3.fromRGB(12, 13, 24)
@@ -2007,8 +2451,9 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 	end
 
 	-- A fejezet eleje: megvárja az első játékost, és kiírja a fejezet címét.
-	function stage.begin(number: number, title: string)
-		stage.setLighting("cozy")
+	function stage.begin(number: number, title: string, mood: string?)
+		stage.setLighting(mood or "cozy")
+		workspace:SetAttribute("Hunter", companion.model.Name)
 		workspace:SetAttribute("Hunting", false)
 
 		track(Players.PlayerAdded:Connect(setupPlayer))
@@ -2046,8 +2491,8 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 				return
 			end
 			-- Ha épp a sarkadban van, látná, hová bújsz.
-			if companion:isChasing(player) and (companion.root.Position - root.Position).Magnitude < Config.HideMinDistance then
-				stage.remark(Story.Common.TooCloseToHide, player)
+			if stage.hunter:isChasing(player) and (stage.hunter.root.Position - root.Position).Magnitude < Config.HideMinDistance then
+				stage.remark(stage.lines.TooCloseToHide, player)
 				return
 			end
 			occupants[spot] = player
@@ -2078,9 +2523,9 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 				return
 			end
 			prompt.Enabled = false
-			companion:calm(Config.CalmDuration)
+			stage.hunter:calm(Config.CalmDuration)
 			stage.playTune(calmBox, "lullaby")
-			stage.remark(Story.Common.Calmed)
+			stage.remark(stage.lines.Calmed)
 			task.delay(Config.CalmDuration, function()
 				stage.playTune(calmBox, "")
 			end)
@@ -2094,6 +2539,7 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 
 	-- mode: "Hunt" = mindig tudja, hol vagy; "Patrol" = járőrözik, és csak akkor üldöz, ha meglát.
 	function stage.startHunt(mode: string, graceTime: number)
+		local hunter = stage.hunter
 		stage.hunting = true
 		workspace:SetAttribute("Hunting", true) -- a kliens ebből tudja, hogy mutassa a közelségjelzőt
 		stage.setPlayerLights(true)
@@ -2105,31 +2551,31 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		end
 
 		-- Ha elkap: nem halsz meg, csak "felébredsz" az ellenőrzőponton.
-		companion.onCatch = function(player: Player)
+		hunter.onCatch = function(player: Player)
 			player:SetAttribute("SafeUntil", os.clock() + Config.CaughtSafeTime)
 			storyEvent:FireClient(player, "Effect", "Caught")
 			storyEvent:FireClient(player, "Sound", "Caught")
-			companion:calm(3)
+			hunter:calm(3)
 			task.delay(0.5, function()
 				if player.Character then
 					player.Character:PivotTo(CFrame.new(stage.checkpoint + Vector3.new(0, 4, 0)))
 				end
-				stage.remark(Story.Common.Caught[math.random(#Story.Common.Caught)], player)
+				stage.remark(stage.lines.Caught[math.random(#stage.lines.Caught)], player)
 			end)
 		end
-		companion.onSpot = function(player: Player)
+		hunter.onSpot = function(player: Player)
 			stage.sound("Spotted")
-			stage.remark(Story.Common.Spotted[math.random(#Story.Common.Spotted)])
+			stage.remark(stage.lines.Spotted[math.random(#stage.lines.Spotted)])
 		end
 
-		companion:calm(graceTime, mode)
+		hunter:calm(graceTime, mode)
 
 		-- Üldözés közben időnként megszólal.
 		task.spawn(function()
 			while stage.active and stage.hunting do
 				task.wait(math.random(12, 20))
-				if stage.active and stage.hunting and (companion.mode == "Hunt" or companion.mode == "Patrol") then
-					stage.remark(Story.Common.Taunts[math.random(#Story.Common.Taunts)])
+				if stage.active and stage.hunting and (hunter.mode == "Hunt" or hunter.mode == "Patrol") then
+					stage.remark(stage.lines.Taunts[math.random(#stage.lines.Taunts)])
 				end
 			end
 		end)
@@ -2138,9 +2584,9 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 	function stage.stopHunt()
 		stage.hunting = false
 		workspace:SetAttribute("Hunting", false)
-		companion.onCatch = nil
-		companion.onSpot = nil
-		companion:setMode("Idle")
+		stage.hunter.onCatch = nil
+		stage.hunter.onSpot = nil
+		stage.hunter:setMode("Idle")
 		for _, player in Players:GetPlayers() do
 			leaveHiding(player)
 		end
@@ -2161,6 +2607,9 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		for _, connection in connections do
 			connection:Disconnect()
 		end
+		for _, character in extras do
+			character:destroy()
+		end
 	end
 
 	return stage
@@ -2172,19 +2621,19 @@ return Stage
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX13">
+  <Item class="StarterPlayer" referent="RBX14">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX14">
+    <Item class="StarterPlayerScripts" referent="RBX15">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="RBX15">
+      <Item class="Folder" referent="RBX16">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX16">
+        <Item class="LocalScript" referent="RBX17">
           <Properties>
             <string name="Name">Audio</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2321,23 +2770,24 @@ for _, box in CollectionService:GetTagged("MusicBox") do
 end
 
 -------------------------------------------------------------------------------
--- Szívverés és Lumi lépései: üldözés közben hallani, milyen közel van
+-- Szívverés és az üldöző lépései: üldözés közben hallani, milyen közel van
 -------------------------------------------------------------------------------
 
-local function getLumiRoot(): BasePart?
+-- Az éppen üldöző szereplő (Lumi vagy Theo); a szerver a Hunter attribútumba írja a nevét.
+local function getHunterRoot(): BasePart?
 	local map = workspace:FindFirstChild("Map")
-	local lumi = map and map:FindFirstChild(Config.Companion.Name)
-	return lumi and lumi:FindFirstChild("HumanoidRootPart")
+	local hunter = map and map:FindFirstChild(workspace:GetAttribute("Hunter") or Config.Companion.Name)
+	return hunter and hunter:FindFirstChild("HumanoidRootPart")
 end
 
 task.spawn(function()
 	while true do
 		local pause = 0.3
-		local lumiRoot = getLumiRoot()
+		local hunterRoot = getHunterRoot()
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if workspace:GetAttribute("Hunting") and lumiRoot and root then
-			local closeness = math.clamp(1 - ((lumiRoot.Position - root.Position).Magnitude - 6) / 26, 0, 1)
+		if workspace:GetAttribute("Hunting") and hunterRoot and root then
+			local closeness = math.clamp(1 - ((hunterRoot.Position - root.Position).Magnitude - 6) / 26, 0, 1)
 			if closeness > 0 then
 				play(BASS, 0.3, 0.25 + closeness * 0.6, SoundService)
 				task.wait(0.18)
@@ -2353,9 +2803,9 @@ task.spawn(function()
 	local steps: Sound? = nil
 	while true do
 		task.wait(0.1)
-		local lumiRoot = getLumiRoot()
-		if lumiRoot then
-			if not steps or steps.Parent ~= lumiRoot then
+		local hunterRoot = getHunterRoot()
+		if hunterRoot then
+			if not steps or steps.Parent ~= hunterRoot then
 				steps = Instance.new("Sound")
 				steps.Name = "Footsteps"
 				steps.SoundId = FOOTSTEPS
@@ -2363,9 +2813,9 @@ task.spawn(function()
 				steps.Volume = 0.5
 				steps.RollOffMinDistance = 6
 				steps.RollOffMaxDistance = 45
-				steps.Parent = lumiRoot
+				steps.Parent = hunterRoot
 			end
-			local velocity = lumiRoot.AssemblyLinearVelocity
+			local velocity = hunterRoot.AssemblyLinearVelocity
 			local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 			steps.PlaybackSpeed = math.clamp(speed / 9, 0.6, 1.5)
 			if speed > 1 and not steps.IsPlaying then
@@ -2379,7 +2829,7 @@ end)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX17">
+        <Item class="LocalScript" referent="RBX18">
           <Properties>
             <string name="Name">Main</string>
             <ProtectedString name="Source"><![CDATA[--!strict
@@ -2543,7 +2993,7 @@ build.TextTransparency = 0.6
 local buildTime = ReplicatedStorage:GetAttribute("SilvertuneBuild")
 build.Text = if buildTime then "build " .. tostring(buildTime) else ""
 
--- Közelségjelző: üldözés közben vörösen lüktet a kép, ha Lumi a közelben van
+-- Közelségjelző: üldözés közben vörösen lüktet a kép, ha az üldöző a közelben van
 local danger = Instance.new("Frame")
 danger.Name = "Danger"
 danger.Size = UDim2.new(1, 0, 1, 0)
@@ -2789,12 +3239,12 @@ task.spawn(function()
 		local target = 1
 		if workspace:GetAttribute("Hunting") then
 			local map = workspace:FindFirstChild("Map")
-			local lumi = map and map:FindFirstChild(Config.Companion.Name)
-			local lumiRoot = lumi and lumi:FindFirstChild("HumanoidRootPart")
+			local hunter = map and map:FindFirstChild(workspace:GetAttribute("Hunter") or Config.Companion.Name)
+			local hunterRoot = hunter and hunter:FindFirstChild("HumanoidRootPart")
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if lumiRoot and lumiRoot:IsA("BasePart") and root and root:IsA("BasePart") then
-				local distance = (lumiRoot.Position - root.Position).Magnitude
+			if hunterRoot and hunterRoot:IsA("BasePart") and root and root:IsA("BasePart") then
+				local distance = (hunterRoot.Position - root.Position).Magnitude
 				local closeness = math.clamp(1 - (distance - 6) / 24, 0, 1)
 				local pulse = 0.75 + 0.25 * math.sin(os.clock() * 7)
 				target = 1 - closeness * pulse * 0.45

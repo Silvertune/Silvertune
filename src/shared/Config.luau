@@ -19,6 +19,24 @@ Config.Companion = {
 	Pants = 0,
 }
 
+-- Theo (3. fejezet): magas, fekete sziluett izzó szemekkel
+Config.Theo = {
+	Name = "Theo",
+	SkinColor = Color3.fromRGB(16, 14, 20),
+	DressColor = Color3.fromRGB(24, 20, 30),
+	LegColor = Color3.fromRGB(16, 14, 20),
+	AccentColor = Color3.fromRGB(150, 185, 255), -- a szeme
+	Scale = 1.15,
+	HairAccessory = "",
+	Face = 0,
+	Shirt = 0,
+	Pants = 0,
+}
+Config.TheoSpeed = 10.5 -- az elején ilyen gyors
+Config.TheoSpeedPerCandle = 0.6 -- minden meggyújtott gyertyával ennyivel gyorsul
+Config.CandleSafeRadius = 9 -- egy égő gyertyától ilyen messze még nem bánthat
+Config.VoteTime = 20 -- több játékosnál ennyi ideig lehet szavazni a befejezésről
+
 -- Mozgás
 Config.PlayerWalkSpeed = 14
 Config.FollowSpeed = 10 -- amikor kedvesen követ

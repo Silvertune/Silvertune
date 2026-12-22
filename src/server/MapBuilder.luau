@@ -206,6 +206,32 @@ function MapBuilder.gear(parent: Instance, position: Vector3): Part
 	return part
 end
 
+MapBuilder.addPrompt = addPrompt
+
+-- Gyertya: a láng és a fénye addig nem látszik, amíg meg nem gyújtják (lásd setCandle).
+function MapBuilder.candle(parent: Instance, position: Vector3): Part
+	local part = box(parent, "Candle", Vector3.new(0.5, 1.2, 0.5), position + Vector3.new(0, 0.6, 0), CREAM_COLOR)
+	part.CanCollide = false
+	deco(part, "Plate", Vector3.new(1.2, 0.12, 1.2), position + Vector3.new(0, 0.06, 0), SILVER_COLOR, Enum.Material.Metal)
+	local flame = deco(part, "Flame", Vector3.new(0.22, 0.45, 0.22), position + Vector3.new(0, 1.45, 0), Color3.fromRGB(255, 190, 90), Enum.Material.Neon)
+	local light = Instance.new("PointLight")
+	light.Name = "Light"
+	light.Range = 18
+	light.Brightness = 2.2
+	light.Color = Color3.fromRGB(255, 180, 100)
+	light.Parent = flame
+	addPrompt(part, "Light", "Candle")
+	MapBuilder.setCandle(part, false)
+	return part
+end
+
+function MapBuilder.setCandle(candle: Part, lit: boolean)
+	local flame = candle:FindFirstChild("Flame") :: Part
+	flame.Transparency = if lit then 0 else 1
+	local light = flame:FindFirstChild("Light") :: PointLight
+	light.Enabled = lit
+end
+
 -- Lebegő névcédula egy plüss fölött.
 function MapBuilder.nameTag(plush: Part, text: string)
 	local tag = Instance.new("BillboardGui")

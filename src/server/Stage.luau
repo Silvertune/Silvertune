@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Story = require(Shared:WaitForChild("Story"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local Companion = require(script.Parent:WaitForChild("Companion"))
 
 local LAMP_COLOR = Color3.fromRGB(255, 220, 170)
 
@@ -21,12 +22,15 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 	local stage = {
 		map = map,
 		companion = companion,
+		hunter = companion, -- aki üldöz; a 3. fejezetben Theo
+		lines = Story.Common, -- az üldöző mondatai
 		active = true, -- hamis lesz, amint a fejezetnek vége: a háttérben futó ciklusok ebből tudják
 		hunting = false,
 		checkpoint = map.spawn.Position, -- ide kerülsz, ha elkap
 	}
 
 	local connections: { RBXScriptConnection } = {}
+	local extras = {} -- a fejezet közben létrehozott további szereplők
 	local currentObjective = ""
 
 	local function track(connection: RBXScriptConnection)
@@ -146,6 +150,11 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		stage.sound("Door")
 	end
 
+	-- Tárgy eltüntetése / visszahozása a rajta lévő díszekkel együtt.
+	function stage.setVisible(part: BasePart, visible: boolean)
+		setDoor(part, not visible)
+	end
+
 	function stage.closeDoor(door: BasePart)
 		setDoor(door, false)
 	end
@@ -160,6 +169,20 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 			end
 		end
 		task.wait(seconds)
+	end
+
+	-- További szereplő; a fejezet végén magától törlődik.
+	function stage.addCharacter(look, start: CFrame)
+		local character = Companion.new(start, map.folder, look)
+		table.insert(extras, character)
+		return character
+	end
+
+	-- Mostantól ez a szereplő üldöz, ezekkel a mondatokkal.
+	function stage.setHunter(character, lines)
+		stage.hunter = character
+		stage.lines = lines
+		workspace:SetAttribute("Hunter", character.model.Name)
 	end
 
 	---------------------------------------------------------------------------
@@ -201,7 +224,7 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		end
 	end
 
-	-- Három hangulat: "cozy" (meleg nappal), "night" (kék félhomály), "dark" (üldözés).
+	-- Hangulatok: "cozy" (meleg), "night" (kék félhomály), "dark" (üldözés), "dawn" (hajnal).
 	function stage.setLighting(mood: string)
 		Lighting.ClockTime = 0
 		Lighting.Brightness = 1
@@ -214,6 +237,15 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 			Lighting.FogStart = 0
 			Lighting.FogEnd = 100000
 			setLamps(1, LAMP_COLOR, LAMP_COLOR)
+		elseif mood == "dawn" then
+			colorGrade(0.15, 0.05, Color3.fromRGB(255, 236, 220))
+			Lighting.ClockTime = 6.4
+			Lighting.Ambient = Color3.fromRGB(70, 58, 62)
+			Lighting.OutdoorAmbient = Color3.fromRGB(130, 105, 110)
+			Lighting.ExposureCompensation = -0.2
+			Lighting.FogStart = 0
+			Lighting.FogEnd = 100000
+			setLamps(0.5, LAMP_COLOR, LAMP_COLOR)
 		elseif mood == "night" then
 			colorGrade(-0.25, 0.1, Color3.fromRGB(205, 218, 255))
 			Lighting.Ambient = Color3.fromRGB(12, 13, 24)
@@ -339,8 +371,9 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 	end
 
 	-- A fejezet eleje: megvárja az első játékost, és kiírja a fejezet címét.
-	function stage.begin(number: number, title: string)
-		stage.setLighting("cozy")
+	function stage.begin(number: number, title: string, mood: string?)
+		stage.setLighting(mood or "cozy")
+		workspace:SetAttribute("Hunter", companion.model.Name)
 		workspace:SetAttribute("Hunting", false)
 
 		track(Players.PlayerAdded:Connect(setupPlayer))
@@ -378,8 +411,8 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 				return
 			end
 			-- Ha épp a sarkadban van, látná, hová bújsz.
-			if companion:isChasing(player) and (companion.root.Position - root.Position).Magnitude < Config.HideMinDistance then
-				stage.remark(Story.Common.TooCloseToHide, player)
+			if stage.hunter:isChasing(player) and (stage.hunter.root.Position - root.Position).Magnitude < Config.HideMinDistance then
+				stage.remark(stage.lines.TooCloseToHide, player)
 				return
 			end
 			occupants[spot] = player
@@ -410,9 +443,9 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 				return
 			end
 			prompt.Enabled = false
-			companion:calm(Config.CalmDuration)
+			stage.hunter:calm(Config.CalmDuration)
 			stage.playTune(calmBox, "lullaby")
-			stage.remark(Story.Common.Calmed)
+			stage.remark(stage.lines.Calmed)
 			task.delay(Config.CalmDuration, function()
 				stage.playTune(calmBox, "")
 			end)
@@ -426,6 +459,7 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 
 	-- mode: "Hunt" = mindig tudja, hol vagy; "Patrol" = járőrözik, és csak akkor üldöz, ha meglát.
 	function stage.startHunt(mode: string, graceTime: number)
+		local hunter = stage.hunter
 		stage.hunting = true
 		workspace:SetAttribute("Hunting", true) -- a kliens ebből tudja, hogy mutassa a közelségjelzőt
 		stage.setPlayerLights(true)
@@ -437,31 +471,31 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		end
 
 		-- Ha elkap: nem halsz meg, csak "felébredsz" az ellenőrzőponton.
-		companion.onCatch = function(player: Player)
+		hunter.onCatch = function(player: Player)
 			player:SetAttribute("SafeUntil", os.clock() + Config.CaughtSafeTime)
 			storyEvent:FireClient(player, "Effect", "Caught")
 			storyEvent:FireClient(player, "Sound", "Caught")
-			companion:calm(3)
+			hunter:calm(3)
 			task.delay(0.5, function()
 				if player.Character then
 					player.Character:PivotTo(CFrame.new(stage.checkpoint + Vector3.new(0, 4, 0)))
 				end
-				stage.remark(Story.Common.Caught[math.random(#Story.Common.Caught)], player)
+				stage.remark(stage.lines.Caught[math.random(#stage.lines.Caught)], player)
 			end)
 		end
-		companion.onSpot = function(player: Player)
+		hunter.onSpot = function(player: Player)
 			stage.sound("Spotted")
-			stage.remark(Story.Common.Spotted[math.random(#Story.Common.Spotted)])
+			stage.remark(stage.lines.Spotted[math.random(#stage.lines.Spotted)])
 		end
 
-		companion:calm(graceTime, mode)
+		hunter:calm(graceTime, mode)
 
 		-- Üldözés közben időnként megszólal.
 		task.spawn(function()
 			while stage.active and stage.hunting do
 				task.wait(math.random(12, 20))
-				if stage.active and stage.hunting and (companion.mode == "Hunt" or companion.mode == "Patrol") then
-					stage.remark(Story.Common.Taunts[math.random(#Story.Common.Taunts)])
+				if stage.active and stage.hunting and (hunter.mode == "Hunt" or hunter.mode == "Patrol") then
+					stage.remark(stage.lines.Taunts[math.random(#stage.lines.Taunts)])
 				end
 			end
 		end)
@@ -470,9 +504,9 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 	function stage.stopHunt()
 		stage.hunting = false
 		workspace:SetAttribute("Hunting", false)
-		companion.onCatch = nil
-		companion.onSpot = nil
-		companion:setMode("Idle")
+		stage.hunter.onCatch = nil
+		stage.hunter.onSpot = nil
+		stage.hunter:setMode("Idle")
 		for _, player in Players:GetPlayers() do
 			leaveHiding(player)
 		end
@@ -492,6 +526,9 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		workspace:SetAttribute("Hunting", false)
 		for _, connection in connections do
 			connection:Disconnect()
+		end
+		for _, character in extras do
+			character:destroy()
 		end
 	end
 

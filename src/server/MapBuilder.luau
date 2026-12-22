@@ -13,6 +13,7 @@
 --   +-----------+-[bejárat]-+-----------+  z = 30
 --  x = -40     -12          12          40
 
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local MapBuilder = {}
@@ -39,6 +40,8 @@ local LAMP_COLOR = Color3.fromRGB(255, 220, 170)
 
 export type Lamp = { part: Part, light: PointLight }
 
+export type HideSpot = { part: Part, inside: CFrame, outside: CFrame }
+
 export type Map = {
 	folder: Folder,
 	spawn: SpawnLocation,
@@ -54,6 +57,10 @@ export type Map = {
 	frontDoorKey: Part,
 	frontDoor: Part,
 	calmBoxes: { Part },
+	hideSpots: { HideSpot },
+	secretShelf: Part,
+	secretPanel: Part,
+	blackBox: Part,
 }
 
 local function box(parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material?): Part
@@ -178,6 +185,44 @@ end
 
 MapBuilder.plushie = plushie
 
+local function cup(parent: Instance, position: Vector3): Part
+	local part = box(parent, "Teacup", Vector3.new(0.8, 1, 0.8), position, Color3.fromRGB(255, 255, 255))
+	deco(part, "Rim", Vector3.new(0.9, 0.15, 0.9), position + Vector3.new(0, 0.45, 0), PINK_COLOR)
+	return part
+end
+MapBuilder.cup = cup
+
+-- Ezüst fogaskerék: két egymásra forgatott lapka, halvány fénnyel, hogy sötétben is meglásd.
+function MapBuilder.gear(parent: Instance, position: Vector3): Part
+	local part = box(parent, "Gear", Vector3.new(0.9, 0.25, 0.9), position, SILVER_COLOR, Enum.Material.Metal)
+	local teeth = deco(part, "Teeth", Vector3.new(0.9, 0.24, 0.9), position, SILVER_COLOR, Enum.Material.Metal)
+	teeth.CFrame = CFrame.new(position) * CFrame.Angles(0, math.rad(45), 0)
+	local glow = Instance.new("PointLight")
+	glow.Range = 6
+	glow.Brightness = 0.8
+	glow.Color = Color3.fromRGB(200, 220, 255)
+	glow.Parent = part
+	addPrompt(part, "Take", "Silver gear")
+	return part
+end
+
+-- Lebegő névcédula egy plüss fölött.
+function MapBuilder.nameTag(plush: Part, text: string)
+	local tag = Instance.new("BillboardGui")
+	tag.Size = UDim2.new(0, 130, 0, 30)
+	tag.StudsOffset = Vector3.new(0, 2.8, 0)
+	tag.MaxDistance = 40
+	tag.Parent = plush
+	local name = Instance.new("TextLabel")
+	name.Size = UDim2.new(1, 0, 1, 0)
+	name.BackgroundColor3 = Color3.fromRGB(250, 245, 230)
+	name.TextColor3 = Color3.fromRGB(50, 40, 40)
+	name.Font = Enum.Font.IndieFlower
+	name.TextSize = 22
+	name.Text = text
+	name.Parent = tag
+end
+
 function MapBuilder.build(): Map
 	local folder = Instance.new("Folder")
 	folder.Name = "Map"
@@ -195,7 +240,8 @@ function MapBuilder.build(): Map
 	wall(structure, -40, -30, 40, -30)
 	wall(structure, -40, -30, -40, 30)
 	wall(structure, 40, -30, 40, 30)
-	wall(structure, -40, 30, -4, 30)
+	wall(structure, -40, 30, -29, 30) -- itt nyílik a titkos fülke (2. fejezet)
+	wall(structure, -23, 30, -4, 30)
 	wall(structure, 4, 30, 40, 30)
 
 	-- A folyosó északi fala (ajtónyílások: hálószoba, raktár, zeneszoba)
@@ -332,8 +378,6 @@ function MapBuilder.build(): Map
 	box(props, "Nightstand", Vector3.new(3, 2, 3), Vector3.new(-37, 1, -27), WOOD_COLOR, Enum.Material.Wood)
 	local pillow = box(props, "Pillow", Vector3.new(5, 0.8, 2.5), Vector3.new(-30, 2.4, -26.5), Color3.fromRGB(255, 255, 255), Enum.Material.Fabric)
 	addPrompt(pillow, "Look under", "Pillow")
-	box(props, "Wardrobe", Vector3.new(2.5, 8, 6), Vector3.new(-14, 4, -20), WOOD_COLOR, Enum.Material.Wood)
-	deco(props, "WardrobeGap", Vector3.new(0.1, 7.4, 0.15), Vector3.new(-15.3, 4, -20), DARK_WOOD_COLOR)
 	window(props, Vector3.new(-39.5, 6.5, -14), "x+", 6, 3)
 
 	---------------------------------------------------------------------------
@@ -363,10 +407,9 @@ function MapBuilder.build(): Map
 
 	local cups = {}
 	for _, position in { Vector3.new(37, 3.8, 12), Vector3.new(-26, 2.5, 18), Vector3.new(-37, 2.5, -27) } do
-		local cup = box(props, "Teacup", Vector3.new(0.8, 1, 0.8), position, Color3.fromRGB(255, 255, 255))
-		deco(cup, "Rim", Vector3.new(0.9, 0.15, 0.9), position + Vector3.new(0, 0.45, 0), PINK_COLOR)
-		addPrompt(cup, "Take", "Teacup")
-		table.insert(cups, cup)
+		local teacup = cup(props, position)
+		addPrompt(teacup, "Take", "Teacup")
+		table.insert(cups, teacup)
 	end
 
 	local plushies = {}
@@ -401,7 +444,7 @@ function MapBuilder.build(): Map
 		Color3.fromRGB(220, 190, 255),
 	}
 	local index = 0
-	for x = -9, 9, 4.5 do
+	for _, x in { -10, -6.5, 6.5, 10 } do -- középen széles folyosó marad
 		for z = -22, -10, 4 do
 			index += 1
 			local plush = plushie(props, Vector3.new(x, 1, z), pastel[index % #pastel + 1])
@@ -430,6 +473,71 @@ function MapBuilder.build(): Map
 		table.insert(calmBoxes, calmBox)
 	end
 
+	---------------------------------------------------------------------------
+	-- Búvóhelyek: szekrények, amikbe üldözés közben el lehet bújni.
+	-- direction: merre nyílik (1 = kelet felé, -1 = nyugat felé)
+	---------------------------------------------------------------------------
+
+	local hideSpots = {}
+	local closets = {
+		{ Vector3.new(-14, 4, -20), -1 }, -- hálószoba
+		{ Vector3.new(-14, 4, 23), -1 }, -- nappali
+		{ Vector3.new(14, 4, 13), 1 }, -- konyha
+		{ Vector3.new(14, 4, -14), 1 }, -- zeneszoba
+	}
+	for index, closet in closets do
+		local position, direction = closet[1], closet[2]
+		local part = box(props, "Closet" .. index, Vector3.new(2.5, 8, 5), position, WOOD_COLOR, Enum.Material.Wood)
+		local front = position + Vector3.new(direction * 1.3, 0, 0)
+		deco(part, "Gap", Vector3.new(0.1, 7.4, 0.15), front, DARK_WOOD_COLOR)
+		for _, side in { -1, 1 } do
+			deco(part, "Knob", Vector3.new(0.3, 0.3, 0.3), front + Vector3.new(0, 0, side * 0.5), SILVER_COLOR, Enum.Material.Metal)
+			for slat = 0, 3 do
+				deco(part, "Slat", Vector3.new(0.12, 0.15, 1.6), front + Vector3.new(0, 1.6 + slat * 0.45, side * 1.25), DARK_WOOD_COLOR)
+			end
+		end
+		addPrompt(part, "Hide", "Closet")
+		local look = Vector3.new(direction * 10, 0, 0)
+		local inside = Vector3.new(position.X, 3, position.Z)
+		local outside = inside + Vector3.new(direction * 3.5, 0, 0)
+		table.insert(hideSpots, {
+			part = part,
+			inside = CFrame.lookAt(inside, inside + look),
+			outside = CFrame.lookAt(outside, outside + look),
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- Titkos fülke a nappali déli fala mögött, egy nagy könyvespolccal eltakarva.
+	-- Az 1. fejezetben csak bútor; a 2. fejezetben kinyílik.
+	---------------------------------------------------------------------------
+
+	local alcoveColor = Color3.fromRGB(70, 62, 70)
+	box(structure, "AlcoveFloor", Vector3.new(8, 1, 9), Vector3.new(-26, -0.5, 34.5), Color3.fromRGB(95, 95, 105), Enum.Material.Concrete)
+	box(structure, "AlcoveCeiling", Vector3.new(8, 1, 9), Vector3.new(-26, WALL_HEIGHT + 0.5, 34.5), alcoveColor)
+	box(structure, "AlcoveWall", Vector3.new(1, WALL_HEIGHT, 9), Vector3.new(-29.5, WALL_HEIGHT / 2, 35), alcoveColor)
+	box(structure, "AlcoveWall", Vector3.new(1, WALL_HEIGHT, 9), Vector3.new(-22.5, WALL_HEIGHT / 2, 35), alcoveColor)
+	box(structure, "AlcoveWall", Vector3.new(8, WALL_HEIGHT, 1), Vector3.new(-26, WALL_HEIGHT / 2, 39), alcoveColor)
+
+	local secretPanel = box(props, "SecretPanel", Vector3.new(6, WALL_HEIGHT, 1), Vector3.new(-26, WALL_HEIGHT / 2, 30), WALL_COLOR)
+	local secretShelf = box(props, "SecretShelf", Vector3.new(7, 8, 1.4), Vector3.new(-26, 4, 28.7), DARK_WOOD_COLOR, Enum.Material.Wood)
+	for row, color in { LILAC_COLOR, PINK_COLOR, MINT_COLOR } do
+		deco(secretShelf, "Books", Vector3.new(6, 1.3, 0.3), Vector3.new(-26, row * 2.3 - 0.3, 28), color)
+	end
+	addPrompt(secretShelf, "Listen", "Bookshelf")
+
+	box(props, "AlcoveTable", Vector3.new(3, 2, 2), Vector3.new(-26, 1, 37), DARK_WOOD_COLOR, Enum.Material.Wood)
+	local blackBox = box(props, "BlackBox", Vector3.new(1.4, 0.9, 1.1), Vector3.new(-26, 2.45, 37), Color3.fromRGB(25, 22, 28), Enum.Material.Metal)
+	deco(blackBox, "Crank", Vector3.new(0.15, 0.15, 0.5), Vector3.new(-25.2, 2.45, 37), Color3.fromRGB(150, 30, 45), Enum.Material.Metal)
+	addPrompt(blackBox, "Pick up", "Black music box")
+	local theo = plushie(props, Vector3.new(-28, 1, 37), Color3.fromRGB(75, 80, 100), -1)
+	deco(theo, "NameTag", Vector3.new(0.7, 0.4, 0.05), Vector3.new(-28, 0.9, 36.2), Color3.fromRGB(250, 245, 230))
+
+	-- A kliens hangmotorja ezekről a dobozokról tudja, honnan szólhat zene.
+	for _, source in { musicBox, blackBox, calmBoxes[1], calmBoxes[2] } do
+		CollectionService:AddTag(source, "MusicBox")
+	end
+
 	folder.Parent = Workspace
 
 	return {
@@ -447,6 +555,10 @@ function MapBuilder.build(): Map
 		frontDoorKey = frontDoorKey,
 		frontDoor = frontDoor,
 		calmBoxes = calmBoxes,
+		hideSpots = hideSpots,
+		secretShelf = secretShelf,
+		secretPanel = secretPanel,
+		blackBox = blackBox,
 	}
 end
 

@@ -1,10 +1,11 @@
 --!nonstrict
 -- A lány (NPC): létrehozás, animáció és mozgás.
--- Négy állapota van:
+-- Öt állapota van:
 --   Idle   - áll egy helyben
 --   Follow - kedvesen követi a legközelebbi játékost
 --   Hunt   - üldözi a legközelebbi játékost, és elkapja, ha odaér
---   Calm   - megnyugodott (zenedoboz), egy ideig áll, aztán újra Hunt
+--   Patrol - szobáról szobára járkál, és csak akkor üldöz, ha meglát valakit
+--   Calm   - megnyugodott (zenedoboz), egy ideig áll, aztán folytatja, amit előtte csinált
 
 local Players = game:GetService("Players")
 local PathfindingService = game:GetService("PathfindingService")
@@ -17,6 +18,18 @@ local IDLE_ANIMATION = "rbxassetid://507766388"
 local WALK_ANIMATION = "rbxassetid://507777826"
 
 local STEP_INTERVAL = 0.15
+
+-- Ezek között járkál járőrözéskor (és üldözéskor, ha mindenki elbújt).
+local PATROL_POINTS = {
+	Vector3.new(26, 3, -11), -- zeneszoba
+	Vector3.new(20, 3, 0), -- folyosó, kelet
+	Vector3.new(29, 3, 11), -- konyha
+	Vector3.new(0, 3, 0), -- folyosó, közép
+	Vector3.new(0, 3, 14), -- előszoba
+	Vector3.new(-20, 3, 0), -- folyosó, nyugat
+	Vector3.new(-26, 3, -11), -- hálószoba
+	Vector3.new(-26, 3, 11), -- nappali
+}
 
 local Companion = {}
 Companion.__index = Companion
@@ -79,6 +92,23 @@ local function attach(model: Model, base: BasePart, name: string, size: Vector3,
 	weld.Parent = part
 end
 
+-- Arc: nagy szemek, pír és kis száj apró lapkákból. A nevük alapján tudja a setFace átszínezni.
+local function buildFace(model: Model, head: BasePart)
+	for _, child in head:GetChildren() do
+		if child:IsA("Decal") then
+			child:Destroy()
+		end
+	end
+	local front = -(head.Size.Z / 2 + 0.01)
+	for _, side in { -1, 1 } do
+		attach(model, head, "FaceEye", Vector3.new(0.24, 0.34, 0.08), Vector3.new(side * 0.27, 0.02, front), Color3.fromRGB(110, 80, 150))
+		attach(model, head, "FaceShine", Vector3.new(0.09, 0.1, 0.08), Vector3.new(side * 0.27 + 0.05, 0.1, front - 0.02), Color3.fromRGB(255, 255, 255))
+		attach(model, head, "FaceLash", Vector3.new(0.3, 0.06, 0.08), Vector3.new(side * 0.27, 0.2, front - 0.01), Color3.fromRGB(45, 35, 50))
+		attach(model, head, "FaceBlush", Vector3.new(0.18, 0.07, 0.06), Vector3.new(side * 0.36, -0.22, front + 0.01), Color3.fromRGB(255, 165, 175))
+	end
+	attach(model, head, "FaceMouth", Vector3.new(0.16, 0.05, 0.08), Vector3.new(0, -0.32, front), Color3.fromRGB(150, 60, 80))
+end
+
 -- Beépített kinézet: ezüst haj két copffal, masni és szoknya, katalógus nélkül.
 -- A karakter -Z irányba néz, tehát a +Z a háta.
 local function decorate(model: Model)
@@ -99,6 +129,7 @@ local function decorate(model: Model)
 			attach(model, head, "Ponytail", Vector3.new(0.45, 2.3, 0.45), Vector3.new(side * (s.X / 2 + 0.4), -1.05, 0.2), hair)
 			attach(model, head, "BowLoop", Vector3.new(0.55, 0.4, 0.2), Vector3.new(side * 0.35, s.Y / 2 + 0.45, 0), accent)
 		end
+		buildFace(model, head)
 		attach(model, head, "BowKnot", Vector3.new(0.25, 0.3, 0.25), Vector3.new(0, s.Y / 2 + 0.42, 0), accent)
 	end
 
@@ -178,6 +209,11 @@ function Companion.new(startCFrame: CFrame, parent: Instance)
 	self.root = root
 	self.mode = "Idle"
 	self.calmUntil = 0
+	self.calmNext = "Hunt" -- ezt folytatja, ha lejár a nyugalom
+	self.patrolIndex = 1
+	self.chaseTarget = nil :: Player?
+	self.lastSeen = 0
+	self.onSpot = nil :: ((Player) -> ())?
 	self.alive = true
 	self.onCatch = nil :: ((Player) -> ())?
 	self.path = PathfindingService:CreatePath({
@@ -242,19 +278,57 @@ end
 
 function Companion:setMode(mode: string)
 	self.mode = mode
+	self.chaseTarget = nil
 	if mode == "Follow" then
 		self.humanoid.WalkSpeed = Config.FollowSpeed
 	elseif mode == "Hunt" then
 		self.humanoid.WalkSpeed = Config.HuntSpeed
+	elseif mode == "Patrol" then
+		self.humanoid.WalkSpeed = Config.PatrolSpeed
 	else
 		self:_stop()
 	end
 end
 
--- Megnyugtatás: ennyi másodpercig áll, utána magától újra üldöz.
-function Companion:calm(seconds: number)
+-- Megnyugtatás: ennyi másodpercig áll, utána magától folytatja (nextMode vagy az előző állapot).
+function Companion:calm(seconds: number, nextMode: string?)
+	if self.chaseTarget and self.mode == "Patrol" then
+		self:setFace("sleep")
+	end
+	if nextMode then
+		self.calmNext = nextMode
+	elseif self.mode == "Hunt" or self.mode == "Patrol" then
+		self.calmNext = self.mode
+	end
 	self.calmUntil = os.clock() + seconds
 	self:setMode("Calm")
+end
+
+function Companion:teleport(target: CFrame)
+	self.model:PivotTo(target)
+	self:_stop()
+end
+
+-- Éppen ezt a játékost üldözi?
+function Companion:isChasing(player: Player): boolean
+	return self.chaseTarget == player
+end
+
+-- Arckifejezés: "kind" (kedves), "hunt" (izzó piros szem), "sleep" (csukott szem).
+function Companion:setFace(expression: string)
+	for _, part in self.model:GetChildren() do
+		if part:IsA("BasePart") then
+			if part.Name == "FaceEye" then
+				part.Transparency = if expression == "sleep" then 1 else 0
+				part.Color = if expression == "hunt" then Color3.fromRGB(255, 30, 60) else Color3.fromRGB(110, 80, 150)
+				part.Material = if expression == "hunt" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			elseif part.Name == "FaceShine" then
+				part.Transparency = if expression == "kind" then 0 else 1
+			elseif part.Name == "FaceBlush" then
+				part.Transparency = if expression == "hunt" then 1 else 0
+			end
+		end
+	end
 end
 
 function Companion:destroy()
@@ -266,24 +340,74 @@ function Companion:_stop()
 	self.humanoid:MoveTo(self.root.Position)
 end
 
--- A legközelebbi élő, nem védett játékos.
-function Companion:_nearestPlayer(): (Player?, Vector3?, number)
+-- A játékos helye, ha most célpont lehet: él, nincs elbújva, és nem most kapták el.
+function Companion:_targetPosition(player: Player): Vector3?
+	local character = player.Character
+	local playerRoot = character and character:FindFirstChild("HumanoidRootPart")
+	local playerHumanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not playerRoot or not playerHumanoid or playerHumanoid.Health <= 0 then
+		return nil
+	end
+	if self.mode ~= "Follow" then
+		local safeUntil = player:GetAttribute("SafeUntil") or 0
+		local hiddenIn = player:GetAttribute("HiddenIn") or ""
+		if safeUntil > os.clock() or hiddenIn ~= "" then
+			return nil
+		end
+	end
+	return playerRoot.Position
+end
+
+-- A legközelebbi lehetséges célpont. Ha onlyVisible, akkor csak az számít, akit lát is.
+function Companion:_nearestPlayer(onlyVisible: boolean?): (Player?, Vector3?, number)
 	local bestPlayer, bestPosition, bestDistance = nil, nil, math.huge
-	local now = os.clock()
 	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local playerRoot = character and character:FindFirstChild("HumanoidRootPart")
-		local playerHumanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local safeUntil = player:GetAttribute("SafeUntil")
-		local isSafe = self.mode == "Hunt" and typeof(safeUntil) == "number" and safeUntil > now
-		if playerRoot and playerRoot:IsA("BasePart") and playerHumanoid and playerHumanoid.Health > 0 and not isSafe then
-			local distance = (playerRoot.Position - self.root.Position).Magnitude
-			if distance < bestDistance then
-				bestPlayer, bestPosition, bestDistance = player, playerRoot.Position, distance
+		local position = self:_targetPosition(player)
+		if position then
+			local distance = (position - self.root.Position).Magnitude
+			if distance < bestDistance and (not onlyVisible or self:_canSee(position)) then
+				bestPlayer, bestPosition, bestDistance = player, position, distance
 			end
 		end
 	end
 	return bestPlayer, bestPosition, bestDistance
+end
+
+-- Látja-e ezt a pontot: elég közel van, előtte van (vagy egészen mellette), és nincs köztük fal.
+function Companion:_canSee(position: Vector3): boolean
+	local origin = self.root.Position + Vector3.new(0, 1.5, 0)
+	local offset = position + Vector3.new(0, 1, 0) - origin
+	local distance = offset.Magnitude
+	if distance > Config.SightDistance then
+		return false
+	end
+	if distance > 6 and self.root.CFrame.LookVector:Dot(offset.Unit) < 0.25 then
+		return false
+	end
+
+	-- A karakterek nem takarnak, csak a falak és a bútorok.
+	local ignore = { self.model }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	return workspace:Raycast(origin, offset, params) == nil
+end
+
+-- Elindul a következő járőrpont felé; ha odaért, jön az utána következő.
+function Companion:_patrol()
+	self.humanoid.WalkSpeed = Config.PatrolSpeed
+	local goal = PATROL_POINTS[self.patrolIndex]
+	local offset = goal - self.root.Position
+	if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
+		self.patrolIndex = self.patrolIndex % #PATROL_POINTS + 1
+		goal = PATROL_POINTS[self.patrolIndex]
+	end
+	self:_moveToward(goal)
 end
 
 -- Útvonalkeresés a falak körül: mindig a következő útpont felé indul.
@@ -308,39 +432,70 @@ function Companion:_moveToward(goal: Vector3)
 	self.humanoid:MoveTo(goal)
 end
 
+-- Üldözi a célpontot, és elkapja, ha odaér.
+function Companion:_chase(player: Player, position: Vector3)
+	self.humanoid.WalkSpeed = Config.HuntSpeed
+	if (position - self.root.Position).Magnitude <= Config.CatchDistance then
+		if self.onCatch then
+			self.onCatch(player)
+		end
+	else
+		self:_moveToward(position)
+	end
+end
+
 function Companion:_step()
 	if self.mode == "Idle" then
 		return
-	end
-
-	if self.mode == "Calm" then
+	elseif self.mode == "Calm" then
 		if os.clock() >= self.calmUntil then
-			self:setMode("Hunt")
+			self:setMode(self.calmNext)
 		end
-		return
-	end
-
-	local player, position, distance = self:_nearestPlayer()
-	if not player or not position then
-		self:_stop()
-		return
-	end
-
-	if self.mode == "Follow" then
-		if distance <= Config.FollowDistance then
+	elseif self.mode == "Follow" then
+		local _, position, distance = self:_nearestPlayer()
+		if position and distance > Config.FollowDistance then
+			self:_moveToward(position)
+		else
 			self:_stop()
-			return
 		end
 	elseif self.mode == "Hunt" then
-		if distance <= Config.CatchDistance then
-			if self.onCatch then
-				self.onCatch(player)
-			end
-			return
+		local player, position = self:_nearestPlayer()
+		self.chaseTarget = player
+		if player and position then
+			self:_chase(player, position)
+		else
+			self:_patrol() -- mindenki elbújt: keresgél
 		end
+	elseif self.mode == "Patrol" then
+		self:_stepPatrol()
+	end
+end
+
+function Companion:_stepPatrol()
+	local now = os.clock()
+	local seen = self:_nearestPlayer(true)
+	if seen then
+		if self.chaseTarget == nil then
+			self:setFace("hunt")
+			if self.onSpot then
+				self.onSpot(seen)
+			end
+		end
+		self.chaseTarget = seen
+		self.lastSeen = now
 	end
 
-	self:_moveToward(position)
+	local target = self.chaseTarget
+	local position = target and target.Parent and self:_targetPosition(target)
+	if target and position and now - self.lastSeen < Config.LoseSightTime then
+		self:_chase(target, position)
+	else
+		if target then
+			self.chaseTarget = nil
+			self:setFace("sleep")
+		end
+		self:_patrol()
+	end
 end
 
 return Companion

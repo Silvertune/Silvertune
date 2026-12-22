@@ -26,19 +26,24 @@ local h=game:GetService("HttpService") h.HttpEnabled=true loadstring(h:RequestAs
 Az Output ablakban a „Silvertune frissítve" sor jelzi, hogy sikerült. Legközelebb elég a parancssorban
 a felfelé nyíl és az Enter. A pályát érdemes elmenteni (Ctrl+S), hogy a frissített állapot megmaradjon.
 
-## Az első fejezet menete
+## Fejezetek
 
-| # | Rész | Mit csinál a játékos |
-|---|------|----------------------|
-| 1 | Érkezés | Lumi köszönt az előszobában |
-| 2 | Teázás | 3 csésze összeszedése, lerakás a konyhaasztalra |
-| 3 | Plüssök | 4 plüss megkeresése; közben jönnek az első furcsaságok |
-| 4 | Zenedoboz | A zenedoboz felhúzása, mellette egy korábbi vendég cetlije |
-| 5 | Szökés | A dallam elhallgat, Lumi üldöz: kulcs a párna alól, raktár, bejárati kulcs, ajtó |
-| 6 | Cliffhanger | Az ajtó mögött újra az előszoba vár, a lábtörlőn egy plüss a te neveddel |
+A fejezetek egymás után jönnek; a 2. fejezet után újra az 1. indul.
 
-Az üldözés alatt a kis zenedobozok felhúzása pár másodpercre megnyugtatja Lumit.
-Ha elkap, nem halsz meg, hanem „felébredsz" az előszobában.
+**1. The Guest:** érkezés, teázás, plüssök, zenedoboz, majd üldözés és szökés. Az ajtó mögött
+újra az előszoba vár, és egy plüss a te neveddel.
+
+**2. The Voice in the Wall:** éjszaka ébredsz, egy hang szól a könyvespolc mögül. Lumi alvajáróként
+járőrözik, és csak akkor üldöz, ha meglát. Három ezüst fogaskerék kell a zenedoboz megjavításához.
+
+Üldözés közben a szekrényekbe el lehet bújni (E: be és ki), a kis zenedobozok pedig pár másodpercre
+megnyugtatják Lumit. Ha elkap, nem halsz meg, csak visszakerülsz egy korábbi pontra.
+
+**Ugrás a 2. fejezetre teszteléshez:** Play előtt a parancssorba (vissza: `1`):
+
+```lua
+workspace:SetAttribute("StartChapter", 2)
+```
 
 ## Mi hol van
 
@@ -46,17 +51,19 @@ Ha elkap, nem halsz meg, hanem „felébredsz" az előszobában.
 |------|-----------|
 | `src/shared/Config.luau` | Sebességek, időzítések, Lumi kinézete, hangok |
 | `src/shared/Story.luau` | Az összes párbeszéd és felirat |
-| `src/server/MapBuilder.luau` | A ház felépítése dobozokból |
-| `src/server/Companion.luau` | Lumi mozgása: követés, üldözés, útkeresés |
-| `src/server/Director.luau` | A fejezet története lépésről lépésre |
-| `src/server/Main.server.luau` | Indítás és a fejezet újraindítása |
+| `src/server/Chapter1.luau`, `Chapter2.luau` | Egy-egy fejezet története lépésről lépésre |
+| `src/server/Stage.luau` | Közös eszközök a fejezetekhez: fények, ajtók, üldözés, búvóhelyek |
+| `src/server/MapBuilder.luau` | A ház felépítése |
+| `src/server/Companion.luau` | Lumi: követés, járőrözés, üldözés, arc |
+| `src/server/Main.server.luau` | Indítás és a fejezetek sorrendje |
 | `src/client/Main.client.luau` | Képernyőn megjelenő felület és effektek |
+| `src/client/Audio.client.luau` | Zenedoboz dallama, szívverés, lépések, hangeffektek |
 
 ## Ami még helykitöltő
 
-- **Lumi kinézete:** dobozokból épített ezüst haj, masni és szoknya. A `Config.luau`-ban adhatsz meg helyette haj-, arc- és ruha-azonosítókat a Roblox katalógusból (ekkor a `BuiltInLook` legyen `false`).
-- **Hangok:** nincs beállítva egy sem. A `Config.luau` `Sounds` részébe kerülnek az azonosítók.
-- **A ház:** a bútorok és díszek egyszerű dobozokból állnak, később Studióban lecserélhetők rendes modellekre.
+- **Lumi kinézete:** apró dobozokból épített haj, arc és ruha. A `Config.luau`-ban megadhatók helyette katalógusbeli azonosítók (ekkor a `BuiltInLook` legyen `false`).
+- **Hangok:** a Roblox beépített hangjaiból állnak össze; a `Config.luau` `Sounds` részében cserélhetők.
+- **A ház:** egyszerű dobozokból álló bútorok.
 
 ## Szerkesztés után
 
@@ -67,3 +74,13 @@ python3 tools/build_place.py
 ```
 
 Aki Rojo-t használ, annak a `default.project.json` ugyanezt a felépítést adja.
+
+## Ellenőrzés Studio nélkül
+
+```
+tools/sim/all.sh
+```
+
+Egy szimulált Roblox-környezetben botok játsszák végig a fejezeteket (Node.js kell hozzá). Szól, ha
+hibás a kód, elakad a történet, vagy egy tárgy nem elérhető. A látványt, a hangot és a valódi
+Roblox-fizikát nem ellenőrzi.

@@ -1,0 +1,227 @@
+// Végigjátssza a játékot Studio nélkül: ál-Roblox környezetben futtatja a src/ szkripteket,
+// és egy bot odasétál minden aktív tárgyhoz, valódi falakkal és útkereséssel.
+//   node tools/sim/run.mjs [--seed N] [--players N] [--chapters N] [--verbose]
+// Amit NEM ellenőriz: látvány, hangok, a Roblox valódi fizikája és hálózata.
+import { readFileSync, readdirSync } from "node:fs";
+import { compile } from "./luau.mjs";
+
+const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : Number(process.argv[i + 1]); };
+const VERBOSE = process.argv.includes("--verbose");
+const ROOT = new URL("../../src/", import.meta.url).pathname;
+let seed = arg("seed", 1); const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+const PLAYERS = arg("players", 1), GOAL = arg("chapters", 3), START = arg("start", 1);
+
+let now = 0, current = "?"; const errors = [], warnings = [], enums = new Set(), stats = { caught: 0, spotted: 0, hid: 0 };
+const err = (m, line) => { throw new Error(`${current}:${line ?? "?"}: ${m}`); };
+
+// --- értékek ---------------------------------------------------------------
+class Table { constructor() { this.m = new Map(); this.meta = null; } }
+class V3 { constructor(x = 0, y = 0, z = 0) { this.X = x; this.Y = y; this.Z = z; if ([x, y, z].some((n) => typeof n !== "number" || Number.isNaN(n))) throw new Error("Vector3: nem szám"); }
+  get Magnitude() { return Math.hypot(this.X, this.Y, this.Z); } get Unit() { return this.mul(1 / this.Magnitude); }
+  add(o) { return new V3(this.X + o.X, this.Y + o.Y, this.Z + o.Z); } mul(k) { return new V3(this.X * k, this.Y * k, this.Z * k); }
+  *Dot(o) { return [this.X * o.X + this.Y * o.Y + this.Z * o.Z]; } }
+class CF { constructor(pos = new V3(), look = new V3(0, 0, -1)) { this.Position = pos; this.LookVector = look; } }
+class Val { constructor(kind, a) { this.kind = kind; Object.assign(this, a); } }
+class EnumItem { constructor(n) { this.Name = n; } }
+const enumCache = {}; const enumItem = (n) => (enums.add(n), enumCache[n] ??= new EnumItem(n));
+
+// --- példányok: osztályonként a megengedett tulajdonságok, hogy az elgépelés kiderüljön ---
+const GUI = "AnchorPoint Position Size BackgroundColor3 BackgroundTransparency BorderSizePixel Visible ZIndex AutomaticSize", TXT = GUI + " Font Text TextSize TextColor3 TextTransparency TextStrokeTransparency TextWrapped TextXAlignment TextYAlignment MaxVisibleGraphemes";
+const PART = "Anchored Size Position CFrame Color Material TopSurface BottomSurface CanCollide CanTouch CanQuery Massless Transparency LocalTransparencyModifier AssemblyLinearVelocity";
+const CLASSES = {
+  Folder: "", Model: "PrimaryPart", Part: PART, SpawnLocation: PART + " Neutral", PointLight: "Range Brightness Color Enabled", ProximityPrompt: "ActionText ObjectText HoldDuration MaxActivationDistance RequiresLineOfSight Enabled",
+  WeldConstraint: "Part0 Part1", Humanoid: "WalkSpeed Health DisplayName RigType HipHeight", Animator: "", Animation: "AnimationId", BindableEvent: "", RemoteEvent: "", Decal: "",
+  HumanoidDescription: "HeadColor LeftArmColor RightArmColor TorsoColor LeftLegColor RightLegColor HairAccessory Face Shirt Pants", ColorCorrectionEffect: "Saturation Contrast TintColor",
+  BillboardGui: "Size StudsOffset MaxDistance", ScreenGui: "ResetOnSpawn IgnoreGuiInset", Frame: GUI, TextLabel: TXT, TextButton: TXT + " Modal", UICorner: "CornerRadius", UIStroke: "Color Thickness Transparency", UIPadding: "PaddingLeft PaddingRight",
+  Sound: "SoundId Looped Volume PlaybackSpeed RollOffMinDistance RollOffMaxDistance IsPlaying", Player: "Character CameraMode DisplayName", PlayerGui: "",
+  Lighting: "ClockTime Brightness Ambient OutdoorAmbient FogColor FogStart FogEnd ExposureCompensation", Workspace: "", Script: "", Service: "LocalPlayer",
+};
+const EVENTS = { ProximityPrompt: ["Triggered"], BindableEvent: ["Event"], RemoteEvent: ["OnServerEvent", "OnClientEvent"], Player: ["CharacterAdded"], Humanoid: ["Running"], TextButton: ["Activated"], Service: ["PlayerAdded", "PlayerRemoving", "InputBegan"] };
+const DEFAULTS = { Transparency: 0, CanCollide: true, Enabled: true, Brightness: 1, Health: 100, WalkSpeed: 16, IsPlaying: false, Visible: true, BackgroundTransparency: 0, LocalTransparencyModifier: 0, Size: new V3(2, 2, 2), MaxActivationDistance: 10 };
+class Signal { constructor() { this.l = new Set(); } fire(...a) { for (const f of [...this.l]) f(...a); }
+  *Connect(f) { const o = current; const h = (...a) => spawn(f, a, o); this.l.add(h); const s = this; return [new Val("Connection", { *Disconnect() { s.l.delete(h); return []; } })]; }
+  *Once(f) { const o = current; const h = (...a) => { this.l.delete(h); spawn(f, a, o); }; this.l.add(h); return []; }
+  *Wait() { return yield { signal: this }; } }
+class Inst {
+  constructor(cls, name) { if (!(cls in CLASSES)) throw new Error("ismeretlen osztály: " + cls); this.cls = cls; this.p = { ...DEFAULTS_FOR(cls) }; this.allowed = new Set(CLASSES[cls].split(" ")); this.name = name ?? cls; this.kids = []; this.parent = null; this.attrs = {}; this.ev = {}; this.dead = false; for (const e of EVENTS[cls] ?? []) this.ev[e] = new Signal(); }
+  sig(n) { return this.ev[n] ??= new Signal(); }
+  get isPart() { return this.cls === "Part" || this.cls === "SpawnLocation"; }
+  setParent(np) { if (this.dead && np) throw new Error("törölt példány szülőzése: " + this.name); if (this.parent) this.parent.kids.splice(this.parent.kids.indexOf(this), 1); this.parent = np ?? null; if (np) np.kids.push(this); gridDirty = true; }
+  *desc() { for (const k of this.kids) { yield k; yield* k.desc(); } }
+  find(n, deep) { return deep ? [...this.desc()].find((k) => k.name === n) : this.kids.find((k) => k.name === n); }
+}
+const DEFAULTS_FOR = (cls) => { const o = {}; for (const k of CLASSES[cls].split(" ")) if (k in DEFAULTS) o[k] = DEFAULTS[k]; if (cls.match(/Part|Spawn/)) { o.CFrame = new CF(); o.AssemblyLinearVelocity = new V3(); } return o; };
+const arr = (a) => { const t = new Table(); a.forEach((v, i) => t.m.set(i + 1, v)); return t; };
+const list = (t) => { const r = []; for (let i = 1; t.m.has(i); i++) r.push(t.m.get(i)); return r; };
+const isA = (i, c) => i.cls === c || (c === "BasePart" && i.isPart);
+function pivot(i, cf) { if (i.isPart) i.p.CFrame = cf; else { const r = i.find("HumanoidRootPart"); const d = cf.Position.add(r.p.CFrame.Position.mul(-1)); for (const k of i.desc()) if (k.isPart && k !== r) k.p.CFrame = new CF(k.p.CFrame.Position.add(d), cf.LookVector); r.p.CFrame = cf; } }
+
+const METHODS = {
+  *FindFirstChild(n, d) { return [this.find(n, d)]; }, *WaitForChild(n, timeout) { const end = now + (timeout ?? 30); while (!this.find(n)) { if (now > end) { if (timeout) return []; throw new Error(`WaitForChild végtelen várakozás: ${n}`); } yield { wait: 0.05 }; } return [this.find(n)]; },
+  *FindFirstChildOfClass(c) { return [this.kids.find((k) => k.cls === c)]; }, *GetChildren() { return [arr([...this.kids])]; }, *GetDescendants() { return [arr([...this.desc()])]; },
+  *IsA(c) { return [isA(this, c)]; }, *Destroy() { if (this.dead) return []; for (const k of [...this.desc()]) { k.dead = true; } this.setParent(null); this.dead = true; return []; }, *ClearAllChildren() { for (const k of [...this.kids]) k.setParent(null); return []; },
+  *SetAttribute(n, v) { if (this.attrs[n] !== v) { this.attrs[n] = v; this.sig("@" + n).fire(); } return []; }, *GetAttribute(n) { return [this.attrs[n]]; }, *GetAttributeChangedSignal(n) { return [this.sig("@" + n)]; },
+  *PivotTo(cf) { pivot(this, cf); return []; }, *SetNetworkOwner() { return []; }, *Raycast(o, d, params) { return [raycast(o, d, list(params.FilterDescendantsInstances))]; },
+  *Fire(...a) { this.ev.Event.fire(...a); return []; },
+  *FireAllClients(...a) { this.ev.OnClientEvent.fire(...a); onServerMessage(a); return []; }, *FireClient(pl, ...a) { if (pl.cls !== "Player") throw new Error("FireClient: az első paraméter nem játékos"); onServerMessage(a); if (pl === players[0]) this.ev.OnClientEvent.fire(...a); return []; }, *FireServer(...a) { this.ev.OnServerEvent.fire(players[0], ...a); return []; },
+  *Play() { this.p.IsPlaying = true; return []; }, *Stop() { this.p.IsPlaying = false; return []; }, *LoadAnimation() { return [new Val("Track", { IsPlaying: false, *Play() { this.IsPlaying = true; return []; }, *Stop() { this.IsPlaying = false; return []; } })]; },
+  *MoveTo(pos) { this.goal = pos; return []; }, *LoadCharacter() { loadCharacter(this); return []; },
+};
+const WRITABLE_VAL = new Set(["RaycastParams", "Track"]);
+
+// --- futtatórendszer a lefordított kódhoz -----------------------------------
+const typeOf = (v) => v == null ? "nil" : v instanceof Table ? "table" : typeof v === "function" ? "function" : typeof v === "object" ? "userdata" : typeof v;
+const num = (a, b, l, op) => { if (typeof a !== "number" || typeof b !== "number") err(`${op}: ${typeOf(a)} és ${typeOf(b)}`, l); };
+const R = {
+  t: (v) => v !== undefined && v !== null && v !== false,
+  eq: (a, b) => (a ?? undefined) === (b ?? undefined) || (a instanceof V3 && b instanceof V3 && a.X === b.X && a.Y === b.Y && a.Z === b.Z),
+  table(items) { const t = new Table(); let n = 1; for (const [k, a, b] of items) if (k === 1) { if (b !== undefined) t.m.set(a, b); } else if (k === 2) a.forEach((v) => t.m.set(n++, v)); else { if (a !== undefined) t.m.set(n, a); n++; } return t; },
+  global(n, l) { if (n === "script") return scriptOf(current); if (!(n in G)) err("ismeretlen globális: " + n, l); return G[n]; },
+  index(o, k, l) {
+    if (o == null) err(`nil indexelése: .${String(k)}`, l);
+    if (o instanceof Table) { if (o.m.has(k)) return o.m.get(k); const ix = o.meta?.m.get("__index"); return ix ? R.index(ix, k, l) : undefined; }
+    if (o instanceof Inst) {
+      if (k === "Name") return o.name; if (k === "Parent") return o.parent ?? undefined; if (k === "Position" && o.isPart) return o.p.CFrame.Position;
+      if (k in METHODS) return METHODS[k].bind(o); if (o.ev[k]) return o.ev[k]; if (o.allowed.has(k)) return o.p[k];
+      const c = o.find(k); if (c) return c; err(`${o.cls} "${o.name}": nincs ilyen: ${k}`, l);
+    }
+    if (typeof o === "string") return undefined;
+    if (o[k] === undefined && !(o instanceof Val && WRITABLE_VAL.has(o.kind))) err(`${o.constructor.name}/${o.kind ?? ""}: nincs ilyen: ${String(k)}`, l);
+    return typeof o[k] === "function" ? o[k].bind(o) : o[k];
+  },
+  setindex(o, k, v, l) {
+    if (o == null) err(`nil írása: .${String(k)}`, l);
+    if (o instanceof Table) { if (k === undefined) err("nil kulcs", l); v === undefined ? o.m.delete(k) : o.m.set(k, v); return; }
+    if (o instanceof Inst) {
+      if (k === "Name") { o.name = v; return; } if (k === "Parent") { o.setParent(v); return; }
+      if (!o.allowed.has(k)) err(`${o.cls} "${o.name}": nem írható: ${k}`, l);
+      if (v === undefined && k !== "Character") err(`${o.cls}.${k} = nil`, l);
+      if (["Color", "BackgroundColor3", "TextColor3", "Ambient"].includes(k) && v.kind !== "Color3") err(`${k}: nem Color3`, l);
+      if (["Brightness", "Transparency", "WalkSpeed", "FogEnd", "Volume", "PlaybackSpeed"].includes(k) && typeof v !== "number") err(`${k}: nem szám`, l);
+      if (o.isPart && k === "Position") { o.p.CFrame = new CF(v, o.p.CFrame.LookVector); gridDirty = true; return; }
+      if (k === "CanCollide" || k === "CFrame" || k === "Size") gridDirty = true;
+      o.p[k] = v; return;
+    }
+    if (o instanceof Val) { o[k] = v; return; } err("nem írható: " + typeOf(o), l);
+  },
+  *call(f, a, l) { if (typeof f !== "function") err(`nem függvényt hív: ${typeOf(f)}`, l); try { return (yield* f(...a)) ?? []; } catch (e) { if (!e.at) { e.at = true; e.message = e.message.startsWith(current) ? e.message : `${current}:${l}: ${e.message}`; } throw e; } },
+  *method(o, k, a, l) { if (typeof o === "string") return yield* R.call(G.string.m.get(k), [o, ...a], l); const f = R.index(o, k, l); if (f === undefined) err(`nincs ilyen metódus: ${k}`, l); return yield* R.call(f, o instanceof Table ? [o, ...a] : a, l); },
+  len: (t, l) => typeof t === "string" ? new TextEncoder().encode(t).length : t instanceof Table ? list(t).length : err("# nem táblán: " + typeOf(t), l),
+  unm: (a, l) => a instanceof V3 ? a.mul(-1) : (num(a, 0, l, "-"), -a),
+  add: (a, b, l) => a instanceof V3 && b instanceof V3 ? a.add(b) : a instanceof CF && b instanceof V3 ? new CF(a.Position.add(b), a.LookVector) : (num(a, b, l, "+"), a + b),
+  sub: (a, b, l) => a instanceof V3 && b instanceof V3 ? a.add(b.mul(-1)) : (num(a, b, l, "-"), a - b),
+  mul: (a, b, l) => a instanceof V3 && typeof b === "number" ? a.mul(b) : b instanceof V3 && typeof a === "number" ? b.mul(a) : a instanceof CF && b instanceof CF ? new CF(a.Position.add(b.Position), a.LookVector) : (num(a, b, l, "*"), a * b),
+  div: (a, b, l) => (num(a, b, l, "/"), a / b), idiv: (a, b, l) => (num(a, b, l, "//"), Math.floor(a / b)), mod: (a, b, l) => (num(a, b, l, "%"), a - Math.floor(a / b) * b), pow: (a, b, l) => (num(a, b, l, "^"), a ** b),
+  concat: (a, b, l) => { for (const v of [a, b]) if (!["string", "number"].includes(typeof v)) err(".. nem szöveggel: " + typeOf(v), l); return `${a}${b}`; },
+  lt: (a, b, l) => (num(a, b, l, "<"), a < b), gt: (a, b, l) => (num(a, b, l, ">"), a > b), le: (a, b, l) => (num(a, b, l, "<="), a <= b), ge: (a, b, l) => (num(a, b, l, ">="), a >= b),
+  iter: ([t], l) => t instanceof Table ? [...t.m].sort((a, b) => typeof a[0] === "number" && typeof b[0] === "number" ? a[0] - b[0] : 0) : err("bejárás nem táblán: " + typeOf(t), l),
+};
+const T = (o) => { const t = new Table(); for (const k in o) t.m.set(k, o[k]); return t; };
+const fn = (f) => function* (...a) { const r = f(...a); return r === undefined ? [] : [r]; };
+const services = {}; const service = (n) => services[n] ??= new Inst(n === "Workspace" || n === "Lighting" ? n : "Service", n);
+const workspace = service("Workspace");
+const color = (r, g, b) => { if ([r, g, b].some((v) => !(v >= 0 && v <= 255))) throw new Error("rossz szín"); return new Val("Color3", { r, g, b }); };
+const G = {
+  game: { GetService: function* (n) { return [service(n)]; } }, workspace,
+  Instance: T({ new: fn((c) => new Inst(c)) }), Vector3: T({ new: fn((...a) => new V3(...a)) }), Vector2: T({ new: fn((x, y) => new Val("Vector2", { x, y })) }),
+  CFrame: T({ new: fn((...a) => a[0] instanceof V3 ? new CF(a[0]) : new CF(new V3(...a))), lookAt: fn((a, b) => new CF(a, b.add(a.mul(-1)).Unit)), Angles: fn(() => new CF()) }),
+  Color3: T({ fromRGB: fn(color) }), UDim2: T({ new: fn((...a) => { if (a.length !== 4) throw new Error("UDim2.new: 4 szám kell"); return new Val("UDim2", { a }); }) }), UDim: T({ new: fn((...a) => new Val("UDim", { a })) }),
+  TweenInfo: T({ new: fn((s) => new Val("TweenInfo", { s })) }), RaycastParams: T({ new: fn(() => new Val("RaycastParams", {})) }),
+  Enum: new Proxy({}, { get: (_, a) => new Proxy({}, { get: (_, b) => enumItem(`${String(a)}.${String(b)}`) }) }),
+  math: T({ huge: Infinity, abs: fn(Math.abs), max: fn(Math.max), min: fn(Math.min), sin: fn(Math.sin), rad: fn((d) => d * Math.PI / 180), clamp: fn((v, a, b) => Math.min(Math.max(v, a), b)), random: fn((a, b) => a === undefined ? random() : b === undefined ? 1 + Math.floor(random() * a) : a + Math.floor(random() * (b - a + 1))) }),
+  string: T({ format: fn((f, ...a) => f.replace(/%[ds]/g, () => String(a.shift()))) }), utf8: T({ len: fn((s) => [...s].length) }), os: T({ clock: fn(() => now + 1000) }),
+  table: T({ insert: fn((t, v) => { t.m.set(list(t).length + 1, v); }) }),
+  task: T({ wait: function* (s = 0) { yield { wait: Math.max(s, 1 / 60) }; return [s]; }, spawn: function* (f, ...a) { spawn(f, a, current); return []; }, delay: function* (s, f, ...a) { const o = current; at(now + s, () => spawn(f, a, o)); return []; } }),
+  pcall: function* (f, ...a) { try { return [true, ...(yield* R.call(f, a))]; } catch (e) { errors.push(e.message + " (pcall elkapta)"); return [false, e.message]; } },
+  setmetatable: fn((t, m) => (t.meta = m, t)), tostring: fn(String), type: fn(typeOf), typeof: fn(typeOf), warn: fn((...a) => { warnings.push(a.join(" ")); }), print: fn((...a) => { console.log(...a); }),
+  require: function* (s) { if (!s?.path) throw new Error("require: nem modul"); if (!s.loaded) { const o = current; current = s.path; s.loaded = yield* compile(readFileSync(ROOT + s.path, "utf8"), s.path)(R)(); current = o; } return s.loaded; },
+};
+for (const k of ["Lighting", "Players", "TweenService", "PathfindingService", "CollectionService", "Debris", "SoundService", "UserInputService"]) service(k);
+Object.assign(METHODS, {
+  *GetPlayers() { return [arr([...players])]; }, *AddTag(i, t) { (i.tags ??= new Set()).add(t); this.sig("+" + t).fire(i); return []; }, *GetInstanceAddedSignal(t) { return [this.sig("+" + t)]; }, *GetTagged(t) { return [arr([...workspace.desc()].filter((i) => i.tags?.has(t)))]; },
+  *AddItem(i, s) { at(now + s, () => { if (!i.dead) i.setParent(null); }); return []; },
+  *Create(i, info, goal) { for (const k of goal.m.keys()) if (!i.allowed.has(k)) throw new Error(`Tween: ${i.cls}.${k}`); return [new Val("Tween", { *Play() { at(now + info.s, () => { for (const [k, v] of goal.m) if (!i.dead) R.setindex(i, k, v); }); return []; } })]; },
+  *CreateHumanoidModelFromDescription() { return [rig("Lumi")]; },
+  *CreatePath() { return [new Val("Path", { Status: null, *ComputeAsync(a, b) { this.w = route(a, b); this.Status = enumItem(this.w ? "PathStatus.Success" : "PathStatus.NoPath"); if (!this.w) warnings.push(`nincs útvonal: ${fmt(a)} -> ${fmt(b)}`); yield { wait: 0.02 }; return []; }, *GetWaypoints() { return [arr(this.w.map((p) => new Val("Waypoint", { Position: p })))]; } })]; },
+});
+
+// --- ütemező -----------------------------------------------------------------
+let queue = [], order = 0; const at = (t, f) => queue.push({ t, n: order++, f });
+function spawn(f, a, owner) { const g = f(...a); step(g, undefined, owner); }
+function step(g, v, owner) {
+  const old = current; current = owner; let r;
+  try { r = g.next(v); } catch (e) { errors.push(e.message); current = old; return; }
+  current = old; if (r.done) return;
+  if (r.value.signal) { const s = r.value.signal; const h = (...a) => { s.l.delete(h); step(g, a, owner); }; s.l.add(h); } else at(now + r.value.wait, () => step(g, undefined, owner));
+}
+
+// --- világ: falak, útkeresés, látás --------------------------------------------
+const fmt = (v) => `(${v.X.toFixed(0)}, ${v.Z.toFixed(0)})`;
+let gridDirty = true, grid = null; const W = 100, X0 = -50, Z0 = -45;
+const solids = () => [...workspace.desc()].filter((i) => i.isPart && i.p.CanCollide && !i.char);
+function makeGrid() {
+  grid = new Uint8Array(W * W); gridDirty = false;
+  for (const s of solids()) { const c = s.p.CFrame.Position, z = s.p.Size; if (c.Y + z.Y / 2 < 0.5 || c.Y - z.Y / 2 > 5) continue; const r = 1.4;
+    for (let x = Math.ceil(c.X - z.X / 2 - r - X0); x <= c.X + z.X / 2 + r - X0; x++) for (let y = Math.ceil(c.Z - z.Z / 2 - r - Z0); y <= c.Z + z.Z / 2 + r - Z0; y++) if (x >= 0 && y >= 0 && x < W && y < W) grid[y * W + x] = 1; }
+}
+const cell = (v) => { let x = Math.round(v.X - X0), y = Math.round(v.Z - Z0); if (!grid[y * W + x]) return y * W + x; for (let r = 1; r < 9; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const i = (y + dy) * W + x + dx; if (!grid[i] && !raycast(v, new V3(dx, 0, dy), [], 2)) return i; } return -1; };
+function flood(from) { if (gridDirty) makeGrid(); const s = cell(from), prev = new Int32Array(W * W).fill(-1), q = [s]; if (s < 0) return prev; prev[s] = s; for (let h = 0; h < q.length; h++) { const c = q[h]; for (const d of [1, -1, W, -W]) { const n = c + d; if (n >= 0 && n < W * W && !grid[n] && prev[n] < 0) { prev[n] = c; q.push(n); } } } return prev; }
+const world = (i) => new V3((i % W) + X0, 3, Math.floor(i / W) + Z0);
+function route(a, b) { const prev = flood(a); let e = -1, best = 7.5; for (let i = 0; i < W * W; i++) if (prev[i] >= 0) { const d = flat(world(i), b); if (d < best) { best = d; e = i; } } if (e < 0) return null; const r = [b]; for (let c = e; prev[c] !== c; c = prev[c]) r.push(world(c)); r.push(a); return r.reverse(); }
+function raycast(o, d, ignore, fixedY) { for (const s of [...workspace.desc()]) { if (!s.isPart || s.char || (fixedY && !s.p.CanCollide) || ignore.some((i) => s === i)) continue; if (ignore.length && ignore.some((i) => { for (let p = s; p; p = p.parent) if (p === i) return true; })) continue; const c = s.p.CFrame.Position, h = s.p.Size.mul(0.5); let a = 0, b = 1, hit = true; for (const k of ["X", "Y", "Z"]) { const lo = c[k] - h[k] - o[k], hi = c[k] + h[k] - o[k]; if (Math.abs(d[k]) < 1e-9) { if (lo > 0 || hi < 0) { hit = false; break; } } else { const t1 = lo / d[k], t2 = hi / d[k]; a = Math.max(a, Math.min(t1, t2)); b = Math.min(b, Math.max(t1, t2)); } } if (hit && a <= b && a > 0) return s; } return undefined; }
+
+function rig(name) { const m = new Inst("Model", name); for (const n of ["HumanoidRootPart", "Head", "UpperTorso", "LowerTorso"]) { const p = new Inst("Part", n); p.char = true; p.setParent(m); } new Inst("Humanoid", "Humanoid").setParent(m); return m; }
+function loadCharacter(pl) { if (pl.p.Character) pl.p.Character.setParent(null); const c = rig(pl.name); c.setParent(workspace); const s = workspace.find("Spawn", true); pivot(c, new CF(s ? s.p.CFrame.Position.add(new V3(0, 3, 0)) : new V3(0, 3, 0))); pl.p.Character = c; pl.path = null; pl.ev.CharacterAdded.fire(c); }
+
+// --- szkriptek betöltése a pályafájllal egyező helyre -----------------------------
+const byPath = {}; const scriptOf = (p) => byPath[p];
+for (const [dir, parentName, folder] of [["shared", "ReplicatedStorage", "Shared"], ["server", "ServerScriptService", "Server"], ["client", "StarterPlayer", "Client"]]) {
+  const f = new Inst("Folder", folder); f.setParent(service(parentName));
+  for (const file of readdirSync(ROOT + dir)) { const s = new Inst("Script", file.replace(/(\.(server|client))?\.luau$/, "")); s.path = `${dir}/${file}`; byPath[s.path] = s; s.setParent(f); }
+}
+const run = (p) => spawn(compile(readFileSync(ROOT + p, "utf8"), p)(R), [], p);
+
+// --- botok ---------------------------------------------------------------------
+const players = []; let endings = 0, lastObjective = "", objectiveSince = 0; const log = (m) => VERBOSE && console.log(`${now.toFixed(1).padStart(7)}  ${m}`);
+function onServerMessage([kind, p]) {
+  if (kind === "Dialogue") log(`${p.m.get("speaker") || "-"}: ${p.m.get("text")}`);
+  else if (kind === "Objective") { log(`CÉL: ${p}`); lastObjective = p; objectiveSince = now; }
+  else if (kind === "Effect" && p === "Caught") { stats.caught++; log("*** elkapta"); } else if (kind === "Sound" && p === "Spotted") { stats.spotted++; log("*** meglátta"); }
+  else if (kind === "Ending") { endings++; log("=== " + p.m.get("Subtitle")); } else if (kind === "Title") log(`=== ${p.m.get("Title")}: ${p.m.get("Subtitle")}`);
+}
+const rootOf = (c) => c?.find("HumanoidRootPart"); const pos = (i) => i.p.CFrame.Position; const flat = (a, b) => Math.hypot(a.X - b.X, a.Z - b.Z);
+function walk(root, target, speed, dt) { const d = target.add(pos(root).mul(-1)); const f = new V3(d.X, 0, d.Z), m = f.Magnitude; if (m < 0.05) { root.p.AssemblyLinearVelocity = new V3(); return true; } const s = Math.min(m, speed * dt); root.p.AssemblyLinearVelocity = f.mul(speed / m); pivot(root.parent, new CF(new V3(pos(root).X + f.X * s / m, 3, pos(root).Z + f.Z * s / m), f.Unit)); return s === m; }
+function bot(pl, dt) {
+  const root = rootOf(pl.p.Character); if (!root) return; const map = workspace.find("Map"); const lumi = rootOf(map?.find("Lumi"));
+  if (pl.attrs.HiddenIn) { pl.hideTime = (pl.hideTime ?? 0) + dt; if (pl.hideTime > 9 && (!lumi || flat(pos(lumi), pos(root)) > 14 || pl.hideTime > 25)) { pl.hideTime = 0; service("ReplicatedStorage").find("StoryEvent").ev.OnServerEvent.fire(pl, "LeaveHide"); } return; }
+  if (root.p.Anchored) { warnings.push("lehorgonyozva maradt"); return; }
+  if (now < (pl.busy ?? 0)) return; const near = lumi ? flat(pos(lumi), pos(root)) : 99, hunt = workspace.attrs.Hunting;
+  const prompts = [...workspace.desc()].filter((i) => i.cls === "ProximityPrompt" && i.p.Enabled);
+  // Üldözésnél, ha közel van, elbújik; különben a feladattal halad.
+  let goal = prompts.filter((q) => !["Hide"].includes(q.p.ActionText) && !(q.p.ObjectText === "Small music box") && !(q.parent.name === "Note" && hunt) && !(q.parent.name === "Note" && lastObjective !== "Read the note") && !(q.parent.name === "StorageDoor" && lastObjective !== "Unlock the storage room") && !(q.parent.name === "FrontDoor" && !lastObjective.startsWith("Escape")) && !(q.parent.name === "FrontDoorKey" && !lastObjective.startsWith("Find the front")));
+  if (hunt && near < 22 && near > 12) { const h = prompts.filter((q) => q.p.ActionText === "Hide" && flat(pos(q.parent), pos(root)) < 24); if (h.length) goal = h; }
+  if (hunt && near < 10) { const c = prompts.filter((q) => q.p.ObjectText === "Small music box" && flat(pos(q.parent), pos(root)) < 9); if (c.length) goal = c; }
+  goal = goal.sort((a, b) => flat(pos(a.parent), pos(root)) - flat(pos(b.parent), pos(root)))[0]; if (!goal) { root.p.AssemblyLinearVelocity = new V3(); return; }
+  if (goal !== pl.goal || !pl.path?.length || now > pl.replan) { pl.goal = goal; pl.replan = now + 1; pl.path = route(pos(root), pos(goal.parent)); if (!pl.path) { if (!pl.warned?.has(goal)) { (pl.warned ??= new Set()).add(goal); errors.push(`A bot nem ér oda: ${goal.parent.name} ${fmt(pos(goal.parent))} innen ${fmt(pos(root))}, cél: ${lastObjective}`); } return; } }
+  const d = pos(goal.parent).add(pos(root).mul(-1)).Magnitude;
+  if (d <= Math.min(goal.p.MaxActivationDistance, 7)) { pl.busy = now + 0.3 + random() * 5; if (goal.p.ActionText === "Hide") stats.hid++; goal.ev.Triggered.fire(pl); pl.path = null; return; }
+  while (pl.path.length > 1 && flat(pl.path[0], pos(root)) < 0.8) pl.path.shift(); walk(root, pl.path[0], pl.p.Character.find("Humanoid").p.WalkSpeed, dt);
+}
+function addPlayer(i) { const pl = new Inst("Player", "Bot" + i); pl.p.DisplayName = "Bot" + i; new Inst("PlayerGui", "PlayerGui").setParent(pl); pl.setParent(services.Players); players.push(pl); services.Players.ev.PlayerAdded.fire(pl); loadCharacter(pl); }
+
+if (START > 1) workspace.attrs.StartChapter = START;
+run("server/Main.server.luau");
+at(0.5, () => { for (let i = 1; i <= PLAYERS; i++) addPlayer(i); services.Players.p.LocalPlayer = players[0]; for (const f of readdirSync(ROOT + "client")) run("client/" + f); });
+const DT = 0.05; let nextTick = 0;
+while (endings < GOAL && now < 3600 && errors.length < 10) {
+  now = nextTick; nextTick += DT;
+  for (;;) { let b = null; for (const q of queue) if (q.t <= now && (!b || q.t < b.t || (q.t === b.t && q.n < b.n))) b = q; if (!b) break; queue.splice(queue.indexOf(b), 1); b.f(); }
+  for (const pl of players) bot(pl, DT);
+  const lumi = workspace.find("Map")?.find("Lumi"); const h = lumi?.find("Humanoid"); if (h?.goal) walk(rootOf(lumi), h.goal, h.p.WalkSpeed, DT);
+  if (lastObjective && now - objectiveSince > 400) { errors.push(`Elakadt ennél a célnál: "${lastObjective}"`); break; }
+}
+console.log(`seed ${arg("seed", 1)}, ${PLAYERS} játékos: ${endings}/${GOAL} fejezet kész ${(now / 60).toFixed(1)} perc alatt; meglátta ${stats.spotted}x, elkapta ${stats.caught}x, elbújt ${stats.hid}x`);
+for (const w of new Set(warnings)) console.log("  figyelmeztetés: " + w);
+for (const e of new Set(errors)) console.log("  HIBA: " + e);
+if (process.argv.includes("--enums")) console.log([...enums].sort().join("\n"));
+process.exit(errors.length || endings < GOAL ? 1 : 0);

@@ -38,23 +38,32 @@ Config.HuntSpeed = 13 -- amikor üldöz (legyen kicsit lassabb a játékosnál)
 Config.FollowDistance = 7 -- ennyire közelít meg követés közben
 Config.CatchDistance = 4 -- ennél közelebb elkap
 
+-- Járőrözés (2. fejezet): ekkor csak akkor üldöz, ha meglát
+Config.PatrolSpeed = 7
+Config.SightDistance = 26 -- ilyen messziről lát meg
+Config.LoseSightTime = 5 -- ennyi mp után adja fel, ha nem lát
+Config.HideMinDistance = 12 -- üldözés közben ennél közelebb nem lehet elbújni előle
+
 -- Üldözés
 Config.HuntGraceTime = 6 -- ennyi mp előnyt kapsz, mielőtt elindul
 Config.CalmDuration = 10 -- egy felhúzott zenedoboz ennyi időre megnyugtatja
 Config.CalmCooldown = 25 -- ennyi idő múlva húzható fel újra ugyanaz a doboz
-Config.CaughtSafeTime = 6 -- elkapás után ennyi ideig nem bánt
+Config.CaughtSafeTime = 10 -- elkapás után ennyi ideig nem bánt
 
 Config.FirstPerson = true -- belső nézet (horrorhoz jobb); false = szabad kamera
-Config.EndingTime = 14 -- a zárókép hossza, utána újraindul a fejezet
+Config.EndingTime = 9 -- a zárókép hossza, utána jön a következő fejezet
 
--- Hangok: "rbxassetid://SZÁM" formában. Üresen hagyva egyszerűen nem szól semmi.
--- A Studio Toolbox > Audio fülén találsz ingyenes hangokat.
+-- Hangok: alapból a Roblox beépített hangjaiból áll össze minden (lásd src/client/Audio.client.luau).
+-- Ha találsz jobbat a Studio Toolbox > Audio fülén, írd ide "rbxassetid://SZÁM" formában,
+-- és azt fogja játszani helyette.
 Config.Sounds = {
-	MusicBox = "", -- a zenedoboz dallama (loopolva)
-	Ambience = "", -- halk háttérzaj az üldözés alatt
+	MusicBox = "", -- a zenedoboz dallama (ismétlődik)
 	LightsOut = "", -- amikor lekapcsolnak a fények
+	Spotted = "", -- amikor meglát
 	Caught = "", -- amikor elkap
 	Pickup = "", -- tárgy felvétele
+	Door = "", -- ajtó, szekrény
+	Knock = "", -- kopogás a falban
 }
 
 return Config
@@ -65,94 +74,169 @@ return Config
         <Properties>
           <string name="Name">Story</string>
           <ProtectedString name="Source"><![CDATA[--!strict
--- A fejezet összes szövege. A játék szövege angol (a Roblox közönsége nemzetközi),
+-- A játék összes szövege, fejezetenként. Angol, mert a Roblox közönsége nemzetközi,
 -- de itt bármit átírhatsz anélkül, hogy a logikához hozzányúlnál.
 -- Minden sor: { beszélő, szöveg }. Üres beszélő = narráció / gondolat.
 
 local Story = {}
 
-Story.Intro = {
-	{ "Lumi", "Oh! You're finally here! I've been waiting all day." },
-	{ "Lumi", "Come in, come in. Make yourself at home, okay?" },
-	{ "Lumi", "I was just about to make tea. Could you find the teacups for me?" },
+-------------------------------------------------------------------------------
+-- Közös: minden fejezet üldözésénél használt mondatok
+-------------------------------------------------------------------------------
+
+Story.Common = {
+	Calmed = { "Lumi", "Oh... that tune..." },
+	TooCloseToHide = { "", "She's right behind you. She would see you hide." },
+	Caught = {
+		{ "Lumi", "You dozed off, silly. You're not leaving already, are you?" },
+		{ "Lumi", "There you are. Let's sit down again." },
+	},
+	Spotted = {
+		{ "Lumi", "Oh! You're awake." },
+		{ "Lumi", "I see you~" },
+	},
+	Taunts = {
+		{ "Lumi", "Where are you going? The tea is getting cold." },
+		{ "Lumi", "I can hear you, you know." },
+		{ "Lumi", "Don't hide. Hiding is rude." },
+		{ "Lumi", "Everyone leaves. You won't. Right?" },
+		{ "Lumi", "Come back. Please." },
+	},
 }
 
-Story.TeaReady = {
-	{ "Lumi", "Three cups! Perfect. Put them on the kitchen table, please." },
+-------------------------------------------------------------------------------
+-- 1. fejezet
+-------------------------------------------------------------------------------
+
+Story.Chapter1 = {
+	Title = "The Guest",
+
+	Objectives = {
+		Welcome = "Listen to Lumi",
+		Cups = "Find the teacups (%d/%d)",
+		Table = "Put the cups on the kitchen table",
+		Plushies = "Find Lumi's plushies (%d/%d)",
+		MusicBox = "Wind up the music box in the music room",
+		Note = "Read the note",
+		StorageKey = "Find the storage key",
+		Storage = "Unlock the storage room",
+		FrontKey = "Find the front door key",
+		Escape = "Escape through the front door",
+	},
+
+	Intro = {
+		{ "Lumi", "Oh! You're finally here! I've been waiting all day." },
+		{ "Lumi", "Come in, come in. Make yourself at home, okay?" },
+		{ "Lumi", "I was just about to make tea. Could you find the teacups for me?" },
+	},
+	TeaReady = {
+		{ "Lumi", "Three cups! Perfect. Put them on the kitchen table, please." },
+	},
+	TeaDone = {
+		{ "Lumi", "It's so nice to have a guest again." },
+		{ "Lumi", "The last one left without even saying goodbye. So rude." },
+		{ "Lumi", "Oh no... my plushies are all over the house. Help me find them?" },
+	},
+	PlushiesDone = {
+		{ "Lumi", "You found them all! They really like you, I can tell." },
+		{ "Lumi", "You're staying for dinner, right?" },
+		{ "Lumi", "Everyone stays for dinner." },
+		{ "Lumi", "...Anyway! My music box is in the music room. Would you wind it up for me?" },
+	},
+	MusicBoxWound = {
+		{ "Lumi", "Ahh, I love this tune. Don't let it stop, okay?" },
+		{ "", "Something is lying on the floor next to the pedestal." },
+	},
+	Note = "Day 12.\n\nShe is kind as long as the tune plays.\nWhen it stops - run. Or hide in a closet.\n\nThe front door key is in the room she never lets you enter.\nThe storage key is under her pillow.\n\nThe small music boxes calm her. Not for long.\n\n- T.",
+	HuntStart = {
+		{ "", "The music box winds down." },
+		{ "Lumi", "...It stopped." },
+		{ "Lumi", "You let it stop." },
+	},
+
+	StorageLocked = { "Lumi", "Not that room! It's just storage. Nothing to see~" },
+	StorageLockedHunt = { "", "Locked. The note said the key is under her pillow." },
+	FrontDoorLocked = { "", "The front door is locked from the inside." },
+	GotStorageKey = { "", "A small key. This must open the storage room." },
+	StorageOpened = { "", "Rows of plushies. Each one has a name tag." },
+	GotFrontKey = { "", "The front door key. Go!" },
+
+	Escape = {
+		{ "", "The lock clicks. The door swings open into cold night air." },
+	},
+	-- Az ajtó mögött újra az előszoba van.
+	Cliffhanger = {
+		{ "", "...You are standing in the hallway. The front door is closed." },
+		{ "", "A new plushie sits on the doormat. The name tag has your name on it." },
+		{ "Lumi", "Welcome back! You're just in time for tea." },
+	},
+	Ending = { Title = "To be continued", Subtitle = "Next: Chapter 2 - The Voice in the Wall" },
 }
 
-Story.TeaDone = {
-	{ "Lumi", "It's so nice to have a guest again." },
-	{ "Lumi", "The last one left without even saying goodbye. So rude." },
-	{ "Lumi", "Oh no... my plushies are all over the house. Help me find them?" },
-}
+-------------------------------------------------------------------------------
+-- 2. fejezet
+-------------------------------------------------------------------------------
 
-Story.PlushiesDone = {
-	{ "Lumi", "You found them all! They really like you, I can tell." },
-	{ "Lumi", "You're staying for dinner, right?" },
-	{ "Lumi", "Everyone stays for dinner." },
-	{ "Lumi", "...Anyway! My music box is in the music room. Would you wind it up for me?" },
-}
+Story.Chapter2 = {
+	Title = "The Voice in the Wall",
 
-Story.MusicBoxWound = {
-	{ "Lumi", "Ahh, I love this tune. Don't let it stop, okay?" },
-	{ "", "Something is lying on the floor next to the pedestal." },
-}
+	Objectives = {
+		Listen = "Listen to Lumi",
+		Tea = "Drink the tea in the kitchen",
+		Voice = "Find the voice in the living room",
+		Gears = "Find the silver gears - don't let her see you (%d/%d)",
+		Repair = "Repair the music box in the music room",
+		Shelf = "Push the bookshelf aside in the living room",
+		BlackBox = "Pick up the black box",
+	},
 
-Story.Note = "Day 12.\n\nShe is kind as long as the tune plays.\nWhen it stops - run.\n\nThe front door key is in the room she never lets you enter.\nThe storage key is under her pillow.\n\nThe small music boxes calm her. Not for long."
-
-Story.HuntStart = {
-	{ "", "The music box winds down." },
-	{ "Lumi", "...It stopped." },
-	{ "Lumi", "You let it stop." },
-}
-
--- Egysoros megjegyzések (nem állítják meg a játékot)
-Story.StorageLocked = { "Lumi", "Not that room! It's just storage. Nothing to see~" }
-Story.StorageLockedHunt = { "", "Locked. The note said the key is under her pillow." }
-Story.FrontDoorLocked = { "", "The front door is locked from the inside." }
-Story.GotStorageKey = { "", "A small key. This must open the storage room." }
-Story.StorageOpened = { "", "Rows of plushies. Each one has a name tag." }
-Story.GotFrontKey = { "", "The front door key. Go!" }
-Story.Calmed = { "Lumi", "Oh... that tune..." }
-Story.Caught = { "Lumi", "You dozed off, silly. You're not leaving already, are you?" }
-
-Story.Objectives = {
-	Welcome = "Listen to Lumi",
-	Cups = "Find the teacups (%d/%d)",
-	Table = "Put the cups on the kitchen table",
-	Plushies = "Find Lumi's plushies (%d/%d)",
-	MusicBox = "Wind up the music box in the music room",
-	Note = "Read the note",
-	StorageKey = "Find the storage key",
-	Storage = "Unlock the storage room",
-	FrontKey = "Find the front door key",
-	Escape = "Escape through the front door",
-}
-
--- Üldözés közben Lumi időnként megszólal (véletlenszerűen egy ezek közül).
-Story.Taunts = {
-	{ "Lumi", "Where are you going? The tea is getting cold." },
-	{ "Lumi", "I can hear you, you know." },
-	{ "Lumi", "Don't hide. Hiding is rude." },
-	{ "Lumi", "Everyone leaves. You won't. Right?" },
-	{ "Lumi", "Come back. Please." },
-}
-
-Story.Escape = {
-	{ "", "The lock clicks. The door swings open into cold night air." },
-}
-
--- A fejezet vége: az ajtó mögött újra az előszoba van.
-Story.Cliffhanger = {
-	{ "", "...You are standing in the hallway. The front door is closed." },
-	{ "", "A new plushie sits on the doormat. The name tag has your name on it." },
-	{ "Lumi", "Welcome back! You're just in time for tea." },
-}
-
-Story.Ending = {
-	Title = "Silvertune",
-	Subtitle = "Chapter 1: The Guest - to be continued",
+	Intro = {
+		{ "Lumi", "You went outside, didn't you? It's all right. Everyone tries once." },
+		{ "Lumi", "I'm not angry. Look, I even made you a plushie." },
+		{ "Lumi", "The tea is on the kitchen table. Drink it while it's warm." },
+	},
+	TeaDrunk = {
+		{ "", "It tastes like honey. And something else." },
+		{ "Lumi", "You look tired. You can sleep here. You can always sleep here." },
+	},
+	Waking = {
+		{ "", "You wake up in the living room. The house is dark." },
+		{ "", "Somewhere in the dark, Lumi is walking in her sleep." },
+	},
+	Knocking = {
+		{ "", "Knock. Knock. Knock. It comes from behind the big bookshelf." },
+		{ "???", "Psst. Over here. Keep your voice down." },
+	},
+	TheoIntro = {
+		{ "???", "You found my note, didn't you? I'm Theo. I was a guest, too." },
+		{ "Theo", "She walks in her sleep. If she sees you, she wakes up. So don't let her see you." },
+		{ "Theo", "Her music box is broken. Three silver gears are missing. That's why the tune always stops." },
+		{ "Theo", "Fix it, and she'll be calm for good. Then you can let me out of here." },
+		{ "Theo", "If she comes too close, hide in a closet." },
+	},
+	GearsDone = { "Theo", "That's all three! Now take them to the music box. Quietly." },
+	Repaired = {
+		{ "", "The gears click into place. The tune goes on, past the point where it always stopped." },
+		{ "Lumi", "...I forgot it had an ending." },
+		{ "Lumi", "Someone made it for me, a long time ago. So I wouldn't be alone when they left." },
+		{ "Lumi", "They said: as long as it plays, nothing can get in." },
+		{ "Lumi", "I took the gears out myself. I didn't want the song to be over." },
+	},
+	TheoCalls = {
+		{ "Theo", "You did it! Now come back to the bookshelf and let me out. Hurry." },
+		{ "Lumi", "...Who are you talking to?" },
+	},
+	Alcove = {
+		{ "", "A tiny room. No window. No bed. Nobody has ever lived here." },
+		{ "", "There is only a plushie, and a small black music box." },
+	},
+	Cliffhanger = {
+		{ "", "The plushie's name tag says: THEO." },
+		{ "Theo", "Thank you. I could never have opened it from this side." },
+		{ "Lumi", "No. No, no, no. The silver one wasn't there to keep you in." },
+		{ "Lumi", "It was there to keep him out." },
+	},
+	Ending = { Title = "To be continued", Subtitle = "End of Chapter 2 - Chapter 3 is coming" },
 }
 
 return Story
@@ -171,14 +255,282 @@ return Story
       </Properties>
       <Item class="ModuleScript" referent="RBX7">
         <Properties>
+          <string name="Name">Chapter1</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- 1. fejezet: The Guest. Fentről lefelé olvasható, minden sor egy lépés a történetben.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Story = require(Shared:WaitForChild("Story"))
+local Text = Story.Chapter1
+
+local Chapter1 = { Title = Text.Title }
+
+function Chapter1.run(stage)
+	local map = stage.map
+	local companion = stage.companion
+
+	-- 1. Érkezés
+	stage.setObjective(Text.Objectives.Welcome)
+	stage.sayAll(Text.Intro)
+
+	-- A raktár ajtaja végig megnyomható; hogy mi történik, az a történet állásától függ.
+	local hasStorageKey = false
+	local lastStorageRemark = 0
+	local storagePrompt = stage.getPrompt(map.storageDoor)
+	storagePrompt.Enabled = true
+	stage.track(storagePrompt.Triggered:Connect(function(player)
+		if hasStorageKey then
+			storagePrompt.Enabled = false
+			stage.openDoor(map.storageDoor)
+			stage.remark(Text.StorageOpened)
+			stage.setObjective(Text.Objectives.FrontKey)
+		elseif os.clock() - lastStorageRemark > 4 then
+			lastStorageRemark = os.clock()
+			stage.remark(if stage.hunting then Text.StorageLockedHunt else Text.StorageLocked, player)
+		end
+	end))
+
+	-- 2. Teázás
+	companion:setMode("Follow")
+	stage.collectAll(map.cups, Text.Objectives.Cups)
+	stage.sayAll(Text.TeaReady)
+	stage.setObjective(Text.Objectives.Table)
+	stage.waitForUse(map.kitchenTable)
+	stage.flicker(map.lamps[3], 4) -- a konyhai lámpa megrebben: az első furcsaság
+	stage.sayAll(Text.TeaDone)
+
+	-- 3. Plüssök
+	stage.collectAll(map.plushies, Text.Objectives.Plushies)
+	for _, lamp in map.lamps do
+		stage.flicker(lamp, 3)
+	end
+	stage.effect("Glitch")
+	stage.sayAll(Text.PlushiesDone)
+
+	-- 4. A zenedoboz
+	stage.setObjective(Text.Objectives.MusicBox)
+	stage.waitForUse(map.musicBox)
+	stage.playTune(map.musicBox, "lullaby")
+	stage.sayAll(Text.MusicBoxWound)
+
+	map.note.Transparency = 0
+	stage.setObjective(Text.Objectives.Note)
+	local reader = stage.waitForUse(map.note)
+	stage.showNote(reader, Text.Note)
+	-- A cetli utána is újraolvasható.
+	local notePrompt = stage.getPrompt(map.note)
+	notePrompt.Enabled = true
+	stage.track(notePrompt.Triggered:Connect(function(player)
+		stage.showNote(player, Text.Note)
+	end))
+	task.wait(8)
+
+	-- 5. Üldözés és szökés
+	companion:setMode("Idle")
+	stage.playTune(map.musicBox, "")
+	stage.say(Text.HuntStart[1])
+	stage.setLighting("dark")
+	companion:setFace("hunt")
+	stage.effect("Glitch")
+	stage.sound("LightsOut")
+	stage.say(Text.HuntStart[2])
+	stage.say(Text.HuntStart[3])
+
+	local escaped = Instance.new("BindableEvent")
+	local hasFrontKey = false
+
+	stage.setObjective(Text.Objectives.StorageKey)
+	local pillowPrompt = stage.getPrompt(map.pillow)
+	pillowPrompt.Enabled = true
+	stage.track(pillowPrompt.Triggered:Connect(function()
+		pillowPrompt.Enabled = false
+		hasStorageKey = true
+		stage.sound("Pickup")
+		stage.remark(Text.GotStorageKey)
+		stage.setObjective(Text.Objectives.Storage)
+	end))
+
+	local keyPrompt = stage.getPrompt(map.frontDoorKey)
+	keyPrompt.Enabled = true
+	stage.track(keyPrompt.Triggered:Connect(function()
+		hasFrontKey = true
+		stage.sound("Pickup")
+		map.frontDoorKey:Destroy()
+		stage.remark(Text.GotFrontKey)
+		stage.setObjective(Text.Objectives.Escape)
+	end))
+
+	local frontPrompt = stage.getPrompt(map.frontDoor)
+	frontPrompt.Enabled = true
+	stage.track(frontPrompt.Triggered:Connect(function(player)
+		if hasFrontKey then
+			frontPrompt.Enabled = false
+			escaped:Fire()
+		else
+			stage.remark(Text.FrontDoorLocked, player)
+		end
+	end))
+
+	stage.startHunt("Hunt", Config.HuntGraceTime)
+	escaped.Event:Wait()
+	escaped:Destroy()
+	stage.stopHunt()
+
+	-- 6. Cliffhanger: a kép elsötétül, és mire visszajön, minden olyan, mint érkezéskor.
+	stage.openDoor(map.frontDoor)
+	stage.setObjective("")
+	stage.sayAll(Text.Escape)
+	stage.effect("Blackout")
+	task.wait(1.2) -- eddigre a képernyő már fekete, a játékos nem látja az átrendezést
+
+	stage.closeDoor(map.frontDoor)
+	stage.closeDoor(map.storageDoor)
+	stage.setLighting("cozy")
+	stage.setPlayerLights(false)
+	companion:setFace("kind")
+	companion:teleport(map.companionStart)
+	stage.gatherPlayers(map.spawn.Position)
+	stage.giveNamePlushies()
+
+	task.wait(3.5)
+	stage.sayAll(Text.Cliffhanger)
+	stage.ending(Text.Ending)
+end
+
+return Chapter1
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX8">
+        <Properties>
+          <string name="Name">Chapter2</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- 2. fejezet: The Voice in the Wall. Lopakodós: Lumi alvajáróként járőrözik,
+-- és csak akkor üldöz, ha meglát. A hang a falból segít... vagy mégsem.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Story = require(Shared:WaitForChild("Story"))
+local Text = Story.Chapter2
+
+local GEAR_SPOTS = {
+	Vector3.new(34, 1.9, -24.5), -- zongoraszék
+	Vector3.new(-37, 2.4, -27), -- éjjeliszekrény
+	Vector3.new(37, 3.7, 24), -- konyhapult
+}
+local LIVING_ROOM = Vector3.new(-26, 0, 11)
+
+local Chapter2 = { Title = Text.Title }
+
+function Chapter2.run(stage)
+	local map = stage.map
+	local companion = stage.companion
+
+	-- Díszlet: a tea már az asztalon van, a csészék nem kallódnak szerteszét.
+	for _, cup in map.cups do
+		cup:Destroy()
+	end
+	for _, x in { 22.5, 24, 25.5 } do
+		MapBuilder.cup(map.folder, Vector3.new(x, 3.6, 18))
+	end
+	stage.giveNamePlushies()
+
+	-- 1. Teaidő
+	stage.setObjective(Text.Objectives.Listen)
+	stage.sayAll(Text.Intro)
+	companion:setMode("Follow")
+	stage.setObjective(Text.Objectives.Tea)
+	stage.waitForUse(map.kitchenTable, "Drink the tea")
+	stage.sound("Pickup")
+	stage.sayAll(Text.TeaDrunk)
+
+	-- 2. Éjszaka, a nappaliban ébredsz
+	companion:setMode("Idle")
+	stage.setObjective("")
+	stage.effect("Blackout")
+	task.wait(1.2)
+	stage.setLighting("night")
+	stage.setPlayerLights(true)
+	stage.checkpoint = LIVING_ROOM
+	stage.gatherPlayers(LIVING_ROOM)
+	companion:setFace("sleep")
+	companion:teleport(CFrame.new(26, 3, -12))
+	task.wait(4.5)
+
+	stage.sayAll(Text.Waking)
+	stage.sound("Knock")
+	stage.sayAll(Text.Knocking)
+	stage.setObjective(Text.Objectives.Voice)
+	stage.waitForUse(map.secretShelf, "Listen")
+	stage.sayAll(Text.TheoIntro)
+
+	-- 3. Fogaskerekek, miközben Lumi járőrözik
+	local gears = {}
+	for _, position in GEAR_SPOTS do
+		table.insert(gears, MapBuilder.gear(map.folder, position))
+	end
+	stage.startHunt("Patrol", 2)
+	stage.collectAll(gears, Text.Objectives.Gears)
+	stage.remark(Text.GearsDone)
+	stage.setObjective(Text.Objectives.Repair)
+	stage.waitForUse(map.musicBox, "Repair")
+	stage.stopHunt()
+
+	-- 4. Az igazi dallam
+	stage.sound("Pickup")
+	stage.playTune(map.musicBox, "full")
+	stage.setLighting("cozy")
+	stage.setPlayerLights(false)
+	companion:setFace("kind")
+	stage.setObjective(Text.Objectives.Listen)
+	companion:setMode("Follow")
+	stage.sayAll(Text.Repaired)
+
+	-- 5. A titkos ajtó
+	stage.sound("Knock")
+	stage.sayAll(Text.TheoCalls)
+	stage.setObjective(Text.Objectives.Shelf)
+	stage.waitForUse(map.secretShelf, "Push aside")
+	stage.sound("Door")
+	stage.slide(map.secretShelf, Vector3.new(7, 0, 0), 2)
+	stage.openDoor(map.secretPanel)
+	stage.sayAll(Text.Alcove)
+	stage.setObjective(Text.Objectives.BlackBox)
+	stage.waitForUse(map.blackBox, "Pick up")
+
+	-- 6. Cliffhanger
+	stage.setObjective("")
+	companion:setMode("Idle")
+	stage.playTune(map.musicBox, "")
+	stage.playTune(map.blackBox, "dark")
+	stage.setLighting("dark")
+	stage.setPlayerLights(true)
+	stage.effect("Glitch")
+	stage.sound("LightsOut")
+	stage.sayAll(Text.Cliffhanger)
+	stage.ending(Text.Ending)
+end
+
+return Chapter2
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX9">
+        <Properties>
           <string name="Name">Companion</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
 -- A lány (NPC): létrehozás, animáció és mozgás.
--- Négy állapota van:
+-- Öt állapota van:
 --   Idle   - áll egy helyben
 --   Follow - kedvesen követi a legközelebbi játékost
 --   Hunt   - üldözi a legközelebbi játékost, és elkapja, ha odaér
---   Calm   - megnyugodott (zenedoboz), egy ideig áll, aztán újra Hunt
+--   Patrol - szobáról szobára járkál, és csak akkor üldöz, ha meglát valakit
+--   Calm   - megnyugodott (zenedoboz), egy ideig áll, aztán folytatja, amit előtte csinált
 
 local Players = game:GetService("Players")
 local PathfindingService = game:GetService("PathfindingService")
@@ -191,6 +543,18 @@ local IDLE_ANIMATION = "rbxassetid://507766388"
 local WALK_ANIMATION = "rbxassetid://507777826"
 
 local STEP_INTERVAL = 0.15
+
+-- Ezek között járkál járőrözéskor (és üldözéskor, ha mindenki elbújt).
+local PATROL_POINTS = {
+	Vector3.new(26, 3, -11), -- zeneszoba
+	Vector3.new(20, 3, 0), -- folyosó, kelet
+	Vector3.new(29, 3, 11), -- konyha
+	Vector3.new(0, 3, 0), -- folyosó, közép
+	Vector3.new(0, 3, 14), -- előszoba
+	Vector3.new(-20, 3, 0), -- folyosó, nyugat
+	Vector3.new(-26, 3, -11), -- hálószoba
+	Vector3.new(-26, 3, 11), -- nappali
+}
 
 local Companion = {}
 Companion.__index = Companion
@@ -253,6 +617,23 @@ local function attach(model: Model, base: BasePart, name: string, size: Vector3,
 	weld.Parent = part
 end
 
+-- Arc: nagy szemek, pír és kis száj apró lapkákból. A nevük alapján tudja a setFace átszínezni.
+local function buildFace(model: Model, head: BasePart)
+	for _, child in head:GetChildren() do
+		if child:IsA("Decal") then
+			child:Destroy()
+		end
+	end
+	local front = -(head.Size.Z / 2 + 0.01)
+	for _, side in { -1, 1 } do
+		attach(model, head, "FaceEye", Vector3.new(0.24, 0.34, 0.08), Vector3.new(side * 0.27, 0.02, front), Color3.fromRGB(110, 80, 150))
+		attach(model, head, "FaceShine", Vector3.new(0.09, 0.1, 0.08), Vector3.new(side * 0.27 + 0.05, 0.1, front - 0.02), Color3.fromRGB(255, 255, 255))
+		attach(model, head, "FaceLash", Vector3.new(0.3, 0.06, 0.08), Vector3.new(side * 0.27, 0.2, front - 0.01), Color3.fromRGB(45, 35, 50))
+		attach(model, head, "FaceBlush", Vector3.new(0.18, 0.07, 0.06), Vector3.new(side * 0.36, -0.22, front + 0.01), Color3.fromRGB(255, 165, 175))
+	end
+	attach(model, head, "FaceMouth", Vector3.new(0.16, 0.05, 0.08), Vector3.new(0, -0.32, front), Color3.fromRGB(150, 60, 80))
+end
+
 -- Beépített kinézet: ezüst haj két copffal, masni és szoknya, katalógus nélkül.
 -- A karakter -Z irányba néz, tehát a +Z a háta.
 local function decorate(model: Model)
@@ -273,6 +654,7 @@ local function decorate(model: Model)
 			attach(model, head, "Ponytail", Vector3.new(0.45, 2.3, 0.45), Vector3.new(side * (s.X / 2 + 0.4), -1.05, 0.2), hair)
 			attach(model, head, "BowLoop", Vector3.new(0.55, 0.4, 0.2), Vector3.new(side * 0.35, s.Y / 2 + 0.45, 0), accent)
 		end
+		buildFace(model, head)
 		attach(model, head, "BowKnot", Vector3.new(0.25, 0.3, 0.25), Vector3.new(0, s.Y / 2 + 0.42, 0), accent)
 	end
 
@@ -352,6 +734,11 @@ function Companion.new(startCFrame: CFrame, parent: Instance)
 	self.root = root
 	self.mode = "Idle"
 	self.calmUntil = 0
+	self.calmNext = "Hunt" -- ezt folytatja, ha lejár a nyugalom
+	self.patrolIndex = 1
+	self.chaseTarget = nil :: Player?
+	self.lastSeen = 0
+	self.onSpot = nil :: ((Player) -> ())?
 	self.alive = true
 	self.onCatch = nil :: ((Player) -> ())?
 	self.path = PathfindingService:CreatePath({
@@ -416,19 +803,57 @@ end
 
 function Companion:setMode(mode: string)
 	self.mode = mode
+	self.chaseTarget = nil
 	if mode == "Follow" then
 		self.humanoid.WalkSpeed = Config.FollowSpeed
 	elseif mode == "Hunt" then
 		self.humanoid.WalkSpeed = Config.HuntSpeed
+	elseif mode == "Patrol" then
+		self.humanoid.WalkSpeed = Config.PatrolSpeed
 	else
 		self:_stop()
 	end
 end
 
--- Megnyugtatás: ennyi másodpercig áll, utána magától újra üldöz.
-function Companion:calm(seconds: number)
+-- Megnyugtatás: ennyi másodpercig áll, utána magától folytatja (nextMode vagy az előző állapot).
+function Companion:calm(seconds: number, nextMode: string?)
+	if self.chaseTarget and self.mode == "Patrol" then
+		self:setFace("sleep")
+	end
+	if nextMode then
+		self.calmNext = nextMode
+	elseif self.mode == "Hunt" or self.mode == "Patrol" then
+		self.calmNext = self.mode
+	end
 	self.calmUntil = os.clock() + seconds
 	self:setMode("Calm")
+end
+
+function Companion:teleport(target: CFrame)
+	self.model:PivotTo(target)
+	self:_stop()
+end
+
+-- Éppen ezt a játékost üldözi?
+function Companion:isChasing(player: Player): boolean
+	return self.chaseTarget == player
+end
+
+-- Arckifejezés: "kind" (kedves), "hunt" (izzó piros szem), "sleep" (csukott szem).
+function Companion:setFace(expression: string)
+	for _, part in self.model:GetChildren() do
+		if part:IsA("BasePart") then
+			if part.Name == "FaceEye" then
+				part.Transparency = if expression == "sleep" then 1 else 0
+				part.Color = if expression == "hunt" then Color3.fromRGB(255, 30, 60) else Color3.fromRGB(110, 80, 150)
+				part.Material = if expression == "hunt" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			elseif part.Name == "FaceShine" then
+				part.Transparency = if expression == "kind" then 0 else 1
+			elseif part.Name == "FaceBlush" then
+				part.Transparency = if expression == "hunt" then 1 else 0
+			end
+		end
+	end
 end
 
 function Companion:destroy()
@@ -440,24 +865,74 @@ function Companion:_stop()
 	self.humanoid:MoveTo(self.root.Position)
 end
 
--- A legközelebbi élő, nem védett játékos.
-function Companion:_nearestPlayer(): (Player?, Vector3?, number)
+-- A játékos helye, ha most célpont lehet: él, nincs elbújva, és nem most kapták el.
+function Companion:_targetPosition(player: Player): Vector3?
+	local character = player.Character
+	local playerRoot = character and character:FindFirstChild("HumanoidRootPart")
+	local playerHumanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not playerRoot or not playerHumanoid or playerHumanoid.Health <= 0 then
+		return nil
+	end
+	if self.mode ~= "Follow" then
+		local safeUntil = player:GetAttribute("SafeUntil") or 0
+		local hiddenIn = player:GetAttribute("HiddenIn") or ""
+		if safeUntil > os.clock() or hiddenIn ~= "" then
+			return nil
+		end
+	end
+	return playerRoot.Position
+end
+
+-- A legközelebbi lehetséges célpont. Ha onlyVisible, akkor csak az számít, akit lát is.
+function Companion:_nearestPlayer(onlyVisible: boolean?): (Player?, Vector3?, number)
 	local bestPlayer, bestPosition, bestDistance = nil, nil, math.huge
-	local now = os.clock()
 	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local playerRoot = character and character:FindFirstChild("HumanoidRootPart")
-		local playerHumanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local safeUntil = player:GetAttribute("SafeUntil")
-		local isSafe = self.mode == "Hunt" and typeof(safeUntil) == "number" and safeUntil > now
-		if playerRoot and playerRoot:IsA("BasePart") and playerHumanoid and playerHumanoid.Health > 0 and not isSafe then
-			local distance = (playerRoot.Position - self.root.Position).Magnitude
-			if distance < bestDistance then
-				bestPlayer, bestPosition, bestDistance = player, playerRoot.Position, distance
+		local position = self:_targetPosition(player)
+		if position then
+			local distance = (position - self.root.Position).Magnitude
+			if distance < bestDistance and (not onlyVisible or self:_canSee(position)) then
+				bestPlayer, bestPosition, bestDistance = player, position, distance
 			end
 		end
 	end
 	return bestPlayer, bestPosition, bestDistance
+end
+
+-- Látja-e ezt a pontot: elég közel van, előtte van (vagy egészen mellette), és nincs köztük fal.
+function Companion:_canSee(position: Vector3): boolean
+	local origin = self.root.Position + Vector3.new(0, 1.5, 0)
+	local offset = position + Vector3.new(0, 1, 0) - origin
+	local distance = offset.Magnitude
+	if distance > Config.SightDistance then
+		return false
+	end
+	if distance > 6 and self.root.CFrame.LookVector:Dot(offset.Unit) < 0.25 then
+		return false
+	end
+
+	-- A karakterek nem takarnak, csak a falak és a bútorok.
+	local ignore = { self.model }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignore, player.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignore
+	return workspace:Raycast(origin, offset, params) == nil
+end
+
+-- Elindul a következő járőrpont felé; ha odaért, jön az utána következő.
+function Companion:_patrol()
+	self.humanoid.WalkSpeed = Config.PatrolSpeed
+	local goal = PATROL_POINTS[self.patrolIndex]
+	local offset = goal - self.root.Position
+	if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
+		self.patrolIndex = self.patrolIndex % #PATROL_POINTS + 1
+		goal = PATROL_POINTS[self.patrolIndex]
+	end
+	self:_moveToward(goal)
 end
 
 -- Útvonalkeresés a falak körül: mindig a következő útpont felé indul.
@@ -482,603 +957,142 @@ function Companion:_moveToward(goal: Vector3)
 	self.humanoid:MoveTo(goal)
 end
 
+-- Üldözi a célpontot, és elkapja, ha odaér.
+function Companion:_chase(player: Player, position: Vector3)
+	self.humanoid.WalkSpeed = Config.HuntSpeed
+	if (position - self.root.Position).Magnitude <= Config.CatchDistance then
+		if self.onCatch then
+			self.onCatch(player)
+		end
+	else
+		self:_moveToward(position)
+	end
+end
+
 function Companion:_step()
 	if self.mode == "Idle" then
 		return
-	end
-
-	if self.mode == "Calm" then
+	elseif self.mode == "Calm" then
 		if os.clock() >= self.calmUntil then
-			self:setMode("Hunt")
+			self:setMode(self.calmNext)
 		end
-		return
-	end
-
-	local player, position, distance = self:_nearestPlayer()
-	if not player or not position then
-		self:_stop()
-		return
-	end
-
-	if self.mode == "Follow" then
-		if distance <= Config.FollowDistance then
+	elseif self.mode == "Follow" then
+		local _, position, distance = self:_nearestPlayer()
+		if position and distance > Config.FollowDistance then
+			self:_moveToward(position)
+		else
 			self:_stop()
-			return
 		end
 	elseif self.mode == "Hunt" then
-		if distance <= Config.CatchDistance then
-			if self.onCatch then
-				self.onCatch(player)
-			end
-			return
+		local player, position = self:_nearestPlayer()
+		self.chaseTarget = player
+		if player and position then
+			self:_chase(player, position)
+		else
+			self:_patrol() -- mindenki elbújt: keresgél
 		end
+	elseif self.mode == "Patrol" then
+		self:_stepPatrol()
+	end
+end
+
+function Companion:_stepPatrol()
+	local now = os.clock()
+	local seen = self:_nearestPlayer(true)
+	if seen then
+		if self.chaseTarget == nil then
+			self:setFace("hunt")
+			if self.onSpot then
+				self.onSpot(seen)
+			end
+		end
+		self.chaseTarget = seen
+		self.lastSeen = now
 	end
 
-	self:_moveToward(position)
+	local target = self.chaseTarget
+	local position = target and target.Parent and self:_targetPosition(target)
+	if target and position and now - self.lastSeen < Config.LoseSightTime then
+		self:_chase(target, position)
+	else
+		if target then
+			self.chaseTarget = nil
+			self:setFace("sleep")
+		end
+		self:_patrol()
+	end
 end
 
 return Companion
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX8">
-        <Properties>
-          <string name="Name">Director</string>
-          <ProtectedString name="Source"><![CDATA[--!nonstrict
--- A "rendező": az első fejezet története fentről lefelé olvasható formában.
--- A Director.run() addig fut, amíg a játékosok ki nem jutnak, utána visszatér,
--- és a Main újraindítja a fejezetet.
-
-local Lighting = game:GetService("Lighting")
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
-local Story = require(Shared:WaitForChild("Story"))
-local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
-
-local LAMP_COLOR = Color3.fromRGB(255, 220, 170)
-
-local Director = {}
-
-type Line = { string }
-
-function Director.run(map: any, companion: any, storyEvent: RemoteEvent)
-	local connections: { RBXScriptConnection } = {}
-	local sounds: { Sound } = {}
-	local currentObjective = ""
-	local hunting = false
-
-	local function track(connection: RBXScriptConnection)
-		table.insert(connections, connection)
-	end
-
-	---------------------------------------------------------------------------
-	-- Segédfüggvények
-	---------------------------------------------------------------------------
-
-	-- Hang lejátszása; ha nincs beállítva ID a Configban, nem csinál semmit.
-	local function playSound(id: string, parent: Instance, looped: boolean?): Sound?
-		if id == "" then
-			return nil
-		end
-		local sound = Instance.new("Sound")
-		sound.SoundId = id
-		sound.Looped = looped == true
-		sound.Parent = parent
-		sound:Play()
-		table.insert(sounds, sound)
-		return sound
-	end
-
-	-- Egy sor szöveg mindenkinek; megvárja, amíg el lehet olvasni.
-	local function say(line: Line)
-		local duration = 1.5 + #line[2] * 0.05
-		storyEvent:FireAllClients("Dialogue", { speaker = line[1], text = line[2], duration = duration })
-		task.wait(duration + 0.3)
-	end
-
-	local function sayAll(lines: { Line })
-		for _, line in lines do
-			say(line)
-		end
-	end
-
-	-- Megjegyzés, ami nem állítja meg a történetet (egy játékosnak vagy mindenkinek).
-	local function remark(line: Line, player: Player?)
-		local payload = { speaker = line[1], text = line[2], duration = 3.5 }
-		if player then
-			storyEvent:FireClient(player, "Dialogue", payload)
-		else
-			storyEvent:FireAllClients("Dialogue", payload)
-		end
-	end
-
-	local function setObjective(text: string)
-		currentObjective = text
-		storyEvent:FireAllClients("Objective", text)
-	end
-
-	local function getPrompt(part: Instance): ProximityPrompt
-		return part:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
-	end
-
-	-- Megvárja, amíg valaki használja a tárgyat, és visszaadja, hogy ki volt az.
-	local function waitForUse(part: Instance): Player
-		local prompt = getPrompt(part)
-		prompt.Enabled = true
-		local player = prompt.Triggered:Wait()
-		prompt.Enabled = false
-		return player
-	end
-
-	-- Megvárja, amíg az összes tárgyat összeszedik; közben számolja a célkiírásban.
-	local function collectAll(items: { Part }, objectiveFormat: string)
-		local total = #items
-		local count = 0
-		local finished = Instance.new("BindableEvent")
-		setObjective(string.format(objectiveFormat, count, total))
-
-		for _, item in items do
-			local prompt = getPrompt(item)
-			prompt.Enabled = true
-			prompt.Triggered:Once(function()
-				count += 1
-				playSound(Config.Sounds.Pickup, map.folder)
-				item:Destroy()
-				setObjective(string.format(objectiveFormat, count, total))
-				if count >= total then
-					finished:Fire()
-				end
-			end)
-		end
-
-		finished.Event:Wait()
-		finished:Destroy()
-	end
-
-	local function flicker(lamp: any, times: number)
-		task.spawn(function()
-			for _ = 1, times do
-				lamp.light.Enabled = false
-				task.wait(0.08 + math.random() * 0.15)
-				lamp.light.Enabled = true
-				task.wait(0.05 + math.random() * 0.2)
-			end
-		end)
-	end
-
-	-- Ajtó "kinyitása": eltűnik a kilinccsel együtt, és át lehet menni rajta.
-	local function openDoor(door: BasePart)
-		door.CanCollide = false
-		door.Transparency = 1
-		for _, child in door:GetDescendants() do
-			if child:IsA("BasePart") then
-				child.Transparency = 1
-			end
-		end
-	end
-
-	local function closeDoor(door: BasePart)
-		door.CanCollide = true
-		door.Transparency = 0
-		for _, child in door:GetDescendants() do
-			if child:IsA("BasePart") then
-				child.Transparency = 0
-			end
-		end
-	end
-
-	-- Színhangulat: meleg és telt, amíg kedves; hideg és fakó, amikor üldöz.
-	local function colorGrade(saturation: number, contrast: number, tint: Color3)
-		local effect = Lighting:FindFirstChild("StoryColor")
-		if not effect then
-			effect = Instance.new("ColorCorrectionEffect")
-			effect.Name = "StoryColor"
-			effect.Parent = Lighting
-		end
-		effect.Saturation = saturation
-		effect.Contrast = contrast
-		effect.TintColor = tint
-	end
-
-	local function setCozyLighting()
-		colorGrade(0.1, 0.05, Color3.fromRGB(255, 244, 238))
-		Lighting.ClockTime = 0
-		Lighting.Brightness = 1
-		Lighting.Ambient = Color3.fromRGB(42, 36, 44)
-		Lighting.ExposureCompensation = -0.4
-		Lighting.OutdoorAmbient = Color3.fromRGB(30, 30, 45)
-		Lighting.FogStart = 0
-		Lighting.FogEnd = 100000
-		-- Ha az üldözés után állunk vissza, a lámpák is kapják vissza a meleg fényüket.
-		for _, lamp in map.lamps do
-			local base = lamp.light:GetAttribute("BaseBrightness")
-			if base then
-				lamp.light.Brightness = base
-			end
-			lamp.light.Color = LAMP_COLOR
-			lamp.part.Color = LAMP_COLOR
-		end
-	end
-
-	local function setDarkLighting()
-		colorGrade(-0.45, 0.15, Color3.fromRGB(205, 215, 255))
-		Lighting.Ambient = Color3.fromRGB(4, 4, 8)
-		Lighting.OutdoorAmbient = Color3.fromRGB(2, 2, 5)
-		Lighting.FogColor = Color3.fromRGB(0, 0, 0)
-		Lighting.FogStart = 8
-		Lighting.FogEnd = 45
-		Lighting.ExposureCompensation = -1.1
-		for _, lamp in map.lamps do
-			if lamp.light:GetAttribute("BaseBrightness") == nil then
-				lamp.light:SetAttribute("BaseBrightness", lamp.light.Brightness)
-			end
-			lamp.light.Brightness = 0.05
-			lamp.light.Color = Color3.fromRGB(255, 70, 90)
-			lamp.part.Color = Color3.fromRGB(120, 30, 45)
-		end
-	end
-
-	-- Zseblámpa-szerű fény a játékoson az üldözés alatt.
-	local function giveLight(character: Model)
-		local root = character:WaitForChild("HumanoidRootPart", 5)
-		if root and not root:FindFirstChild("HuntLight") then
-			local light = Instance.new("PointLight")
-			light.Name = "HuntLight"
-			light.Range = 14
-			light.Brightness = 0.6
-			light.Color = Color3.fromRGB(230, 235, 255)
-			light.Parent = root
-		end
-	end
-
-	local function setupCharacter(player: Player, character: Model)
-		local humanoid = character:WaitForChild("Humanoid", 5)
-		if humanoid and humanoid:IsA("Humanoid") then
-			humanoid.WalkSpeed = Config.PlayerWalkSpeed
-		end
-		if hunting then
-			giveLight(character)
-		end
-	end
-
-	local function setupPlayer(player: Player)
-		player.CameraMode = if Config.FirstPerson then Enum.CameraMode.LockFirstPerson else Enum.CameraMode.Classic
-		player:SetAttribute("SafeUntil", 0)
-		track(player.CharacterAdded:Connect(function(character)
-			setupCharacter(player, character)
-		end))
-		if player.Character then
-			setupCharacter(player, player.Character)
-		end
-		-- Aki később csatlakozik, az is lássa az aktuális célt.
-		if currentObjective ~= "" then
-			storyEvent:FireClient(player, "Objective", currentObjective)
-		end
-	end
-
-	---------------------------------------------------------------------------
-	-- Előkészítés
-	---------------------------------------------------------------------------
-
-	setCozyLighting()
-	workspace:SetAttribute("Hunting", false)
-
-	for _, player in Players:GetPlayers() do
-		setupPlayer(player)
-	end
-	track(Players.PlayerAdded:Connect(setupPlayer))
-
-	-- Megvárjuk az első játékost és a karakterét.
-	while #Players:GetPlayers() == 0 do
-		Players.PlayerAdded:Wait()
-	end
-	local firstPlayer = Players:GetPlayers()[1]
-	if firstPlayer and not firstPlayer.Character then
-		firstPlayer.CharacterAdded:Wait()
-	end
-	task.wait(2)
-
-	---------------------------------------------------------------------------
-	-- 1. Érkezés
-	---------------------------------------------------------------------------
-
-	setObjective(Story.Objectives.Welcome)
-	sayAll(Story.Intro)
-
-	-- A raktár ajtaja végig megnyomható; hogy mi történik, az a történet állásától függ.
-	local hasStorageKey = false
-	local lastStorageRemark = 0
-	local storagePrompt = getPrompt(map.storageDoor)
-	storagePrompt.Enabled = true
-	track(storagePrompt.Triggered:Connect(function(player)
-		if hasStorageKey then
-			storagePrompt.Enabled = false
-			openDoor(map.storageDoor)
-			remark(Story.StorageOpened)
-			setObjective(Story.Objectives.FrontKey)
-		elseif os.clock() - lastStorageRemark > 4 then
-			lastStorageRemark = os.clock()
-			remark(if hunting then Story.StorageLockedHunt else Story.StorageLocked, player)
-		end
-	end))
-
-	---------------------------------------------------------------------------
-	-- 2. Teázás
-	---------------------------------------------------------------------------
-
-	companion:setMode("Follow")
-	collectAll(map.cups, Story.Objectives.Cups)
-	sayAll(Story.TeaReady)
-
-	setObjective(Story.Objectives.Table)
-	waitForUse(map.kitchenTable)
-	flicker(map.lamps[3], 4) -- a konyhai lámpa megrebben: az első furcsaság
-	sayAll(Story.TeaDone)
-
-	---------------------------------------------------------------------------
-	-- 3. Plüssök
-	---------------------------------------------------------------------------
-
-	collectAll(map.plushies, Story.Objectives.Plushies)
-	for _, lamp in map.lamps do
-		flicker(lamp, 3)
-	end
-	storyEvent:FireAllClients("Effect", "Glitch")
-	sayAll(Story.PlushiesDone)
-
-	---------------------------------------------------------------------------
-	-- 4. A zenedoboz
-	---------------------------------------------------------------------------
-
-	setObjective(Story.Objectives.MusicBox)
-	waitForUse(map.musicBox)
-	local tune = playSound(Config.Sounds.MusicBox, map.musicBox, true)
-	sayAll(Story.MusicBoxWound)
-
-	map.note.Transparency = 0
-	setObjective(Story.Objectives.Note)
-	local reader = waitForUse(map.note)
-	storyEvent:FireClient(reader, "Note", Story.Note)
-	-- A cetli utána is újraolvasható.
-	local notePrompt = getPrompt(map.note)
-	notePrompt.Enabled = true
-	track(notePrompt.Triggered:Connect(function(player)
-		storyEvent:FireClient(player, "Note", Story.Note)
-	end))
-	task.wait(8)
-
-	---------------------------------------------------------------------------
-	-- 5. Üldözés és szökés
-	---------------------------------------------------------------------------
-
-	companion:setMode("Idle")
-	if tune then
-		tune:Stop()
-	end
-	say(Story.HuntStart[1])
-
-	hunting = true
-	workspace:SetAttribute("Hunting", true) -- a kliens ebből tudja, hogy mutassa a közelségjelzőt
-	setDarkLighting()
-	playSound(Config.Sounds.LightsOut, map.folder)
-	playSound(Config.Sounds.Ambience, map.folder, true)
-	storyEvent:FireAllClients("Effect", "Glitch")
-	for _, player in Players:GetPlayers() do
-		if player.Character then
-			giveLight(player.Character)
-		end
-	end
-
-	say(Story.HuntStart[2])
-	say(Story.HuntStart[3])
-
-	local escaped = Instance.new("BindableEvent")
-	local hasFrontKey = false
-
-	-- Ha elkap: nem halsz meg, csak "felébredsz" az előszobában.
-	companion.onCatch = function(player: Player)
-		player:SetAttribute("SafeUntil", os.clock() + Config.CaughtSafeTime)
-		playSound(Config.Sounds.Caught, map.folder)
-		storyEvent:FireClient(player, "Effect", "Caught")
-		companion:calm(3)
-		task.delay(0.5, function()
-			local character = player.Character
-			if character then
-				character:PivotTo(map.spawn.CFrame + Vector3.new(0, 4, 0))
-			end
-			remark(Story.Caught, player)
-		end)
-	end
-
-	-- Kis zenedobozok: megnyugtatják, de utána egy ideig nem húzhatók fel újra.
-	for _, calmBox in map.calmBoxes do
-		local prompt = getPrompt(calmBox)
-		prompt.Enabled = true
-		track(prompt.Triggered:Connect(function()
-			prompt.Enabled = false
-			companion:calm(Config.CalmDuration)
-			remark(Story.Calmed)
-			local chime = playSound(Config.Sounds.MusicBox, calmBox, false)
-			task.delay(Config.CalmDuration, function()
-				if chime then
-					chime:Stop()
-				end
-			end)
-			task.delay(Config.CalmCooldown, function()
-				if hunting then
-					prompt.Enabled = true
-				end
-			end)
-		end))
-	end
-
-	-- Raktárkulcs a párna alatt
-	setObjective(Story.Objectives.StorageKey)
-	local pillowPrompt = getPrompt(map.pillow)
-	pillowPrompt.Enabled = true
-	track(pillowPrompt.Triggered:Connect(function()
-		pillowPrompt.Enabled = false
-		hasStorageKey = true
-		playSound(Config.Sounds.Pickup, map.folder)
-		remark(Story.GotStorageKey)
-		setObjective(Story.Objectives.Storage)
-	end))
-
-	-- Bejárati kulcs a raktárban
-	local keyPrompt = getPrompt(map.frontDoorKey)
-	keyPrompt.Enabled = true
-	track(keyPrompt.Triggered:Connect(function()
-		hasFrontKey = true
-		playSound(Config.Sounds.Pickup, map.folder)
-		map.frontDoorKey:Destroy()
-		remark(Story.GotFrontKey)
-		setObjective(Story.Objectives.Escape)
-	end))
-
-	-- Bejárati ajtó
-	local frontPrompt = getPrompt(map.frontDoor)
-	frontPrompt.Enabled = true
-	track(frontPrompt.Triggered:Connect(function(player)
-		if hasFrontKey then
-			frontPrompt.Enabled = false
-			escaped:Fire()
-		else
-			remark(Story.FrontDoorLocked, player)
-		end
-	end))
-
-	companion:calm(Config.HuntGraceTime) -- rövid előny, utána magától üldözni kezd
-
-	-- Üldözés közben időnként megszólal.
-	task.spawn(function()
-		while hunting do
-			task.wait(math.random(10, 16))
-			if hunting and companion.mode == "Hunt" then
-				remark(Story.Taunts[math.random(#Story.Taunts)])
-			end
-		end
-	end)
-
-	escaped.Event:Wait()
-	escaped:Destroy()
-
-	---------------------------------------------------------------------------
-	-- Vége
-	---------------------------------------------------------------------------
-
-	hunting = false
-	workspace:SetAttribute("Hunting", false)
-	companion.onCatch = nil
-	companion:setMode("Idle")
-	openDoor(map.frontDoor)
-	setObjective("")
-	sayAll(Story.Escape)
-
-	-- Cliffhanger: a kép elsötétül, és mire visszajön, minden olyan, mint érkezéskor.
-	storyEvent:FireAllClients("Effect", "Blackout")
-	task.wait(1.2) -- eddigre a képernyő már fekete, a játékos nem látja az átrendezést
-
-	closeDoor(map.frontDoor)
-	closeDoor(map.storageDoor)
-	setCozyLighting()
-	for _, sound in sounds do
-		sound:Stop()
-	end
-	companion.model:PivotTo(map.companionStart)
-
-	-- Mindenki visszakerül az előszobába, és kap egy plüsst a saját nevével a lábtörlőn.
-	local players = Players:GetPlayers()
-	for index, player in players do
-		local offset = (index - (#players + 1) / 2) * 2.4
-		local character = player.Character
-		if character then
-			local light = character:FindFirstChild("HuntLight", true)
-			if light then
-				light:Destroy()
-			end
-			character:PivotTo(CFrame.new(map.spawn.Position + Vector3.new(offset, 4, 0)))
-		end
-
-		local plush = MapBuilder.plushie(map.folder, Vector3.new(offset, 1, 26.5), Color3.fromRGB(226, 228, 242), -1)
-		local tag = Instance.new("BillboardGui")
-		tag.Size = UDim2.new(0, 130, 0, 30)
-		tag.StudsOffset = Vector3.new(0, 2.8, 0)
-		tag.MaxDistance = 40
-		tag.Parent = plush
-		local name = Instance.new("TextLabel")
-		name.Size = UDim2.new(1, 0, 1, 0)
-		name.BackgroundColor3 = Color3.fromRGB(250, 245, 230)
-		name.TextColor3 = Color3.fromRGB(50, 40, 40)
-		name.Font = Enum.Font.IndieFlower
-		name.TextSize = 22
-		name.Text = player.DisplayName
-		name.Parent = tag
-	end
-
-	task.wait(3.5)
-	sayAll(Story.Cliffhanger)
-	storyEvent:FireAllClients("Ending", Story.Ending)
-	task.wait(Config.EndingTime)
-
-	for _, connection in connections do
-		connection:Disconnect()
-	end
-	for _, sound in sounds do
-		sound:Destroy()
-	end
-end
-
-return Director
-]]></ProtectedString>
-        </Properties>
-      </Item>
-      <Item class="Script" referent="RBX9">
+      <Item class="Script" referent="RBX10">
         <Properties>
           <string name="Name">Main</string>
-          <ProtectedString name="Source"><![CDATA[--!strict
--- Belépési pont a szerveren: felépíti a pályát, létrehozza a lányt, lejátssza
--- a fejezetet, majd mindent töröl és elölről kezdi.
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Belépési pont a szerveren: felépíti a pályát, létrehozza a lányt, lejátssza a fejezetet,
+-- majd mindent töröl, és jön a következő fejezet.
+--
+-- Teszteléshez a kezdő fejezet a Studio parancssorából állítható (Play előtt):
+--   workspace:SetAttribute("StartChapter", 2)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
 local Companion = require(script.Parent:WaitForChild("Companion"))
-local Director = require(script.Parent:WaitForChild("Director"))
+local Stage = require(script.Parent:WaitForChild("Stage"))
 
--- Ezen az egy csatornán küld a szerver mindent a klienseknek (szöveg, cél, effektek).
+local CHAPTERS = {
+	require(script.Parent:WaitForChild("Chapter1")),
+	require(script.Parent:WaitForChild("Chapter2")),
+}
+
+-- Ezen az egy csatornán beszél a szerver és a kliens (szöveg, cél, hang, effektek).
 local storyEvent = Instance.new("RemoteEvent")
 storyEvent.Name = "StoryEvent"
 storyEvent.Parent = ReplicatedStorage
 
+local current = workspace:GetAttribute("StartChapter")
+if type(current) ~= "number" or not CHAPTERS[current] then
+	current = 1
+end
+
 while true do
+	local chapter = CHAPTERS[current]
 	local map = MapBuilder.build()
 	local companion = Companion.new(map.companionStart, map.folder)
+	local stage = Stage.new(map, companion, storyEvent)
 
 	-- Mindenki friss karakterrel indul az előszobában.
+	storyEvent:FireAllClients("Reset")
 	for _, player in Players:GetPlayers() do
 		task.spawn(function()
 			player:LoadCharacter()
 		end)
 	end
-	storyEvent:FireAllClients("Reset")
 
-	local ok, problem = pcall(Director.run, map, companion, storyEvent)
-	if not ok then
-		warn("[Main] Hiba a fejezet futása közben:", problem)
-		task.wait(5)
-	end
-
+	local ok, problem = pcall(function()
+		stage.begin(current, chapter.Title)
+		chapter.run(stage)
+	end)
+	stage.cleanup()
 	companion:destroy()
 	map.folder:Destroy()
+
+	if ok then
+		current = current % #CHAPTERS + 1
+	else
+		-- Hiba után ugyanaz a fejezet indul újra.
+		warn("[Main] Hiba a fejezet futása közben:", problem)
+		task.wait(3)
+	end
 end
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX10">
+      <Item class="ModuleScript" referent="RBX11">
         <Properties>
           <string name="Name">MapBuilder</string>
           <ProtectedString name="Source"><![CDATA[--!strict
@@ -1096,6 +1110,7 @@ end
 --   +-----------+-[bejárat]-+-----------+  z = 30
 --  x = -40     -12          12          40
 
+local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local MapBuilder = {}
@@ -1122,6 +1137,8 @@ local LAMP_COLOR = Color3.fromRGB(255, 220, 170)
 
 export type Lamp = { part: Part, light: PointLight }
 
+export type HideSpot = { part: Part, inside: CFrame, outside: CFrame }
+
 export type Map = {
 	folder: Folder,
 	spawn: SpawnLocation,
@@ -1137,6 +1154,10 @@ export type Map = {
 	frontDoorKey: Part,
 	frontDoor: Part,
 	calmBoxes: { Part },
+	hideSpots: { HideSpot },
+	secretShelf: Part,
+	secretPanel: Part,
+	blackBox: Part,
 }
 
 local function box(parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3, material: Enum.Material?): Part
@@ -1261,6 +1282,44 @@ end
 
 MapBuilder.plushie = plushie
 
+local function cup(parent: Instance, position: Vector3): Part
+	local part = box(parent, "Teacup", Vector3.new(0.8, 1, 0.8), position, Color3.fromRGB(255, 255, 255))
+	deco(part, "Rim", Vector3.new(0.9, 0.15, 0.9), position + Vector3.new(0, 0.45, 0), PINK_COLOR)
+	return part
+end
+MapBuilder.cup = cup
+
+-- Ezüst fogaskerék: két egymásra forgatott lapka, halvány fénnyel, hogy sötétben is meglásd.
+function MapBuilder.gear(parent: Instance, position: Vector3): Part
+	local part = box(parent, "Gear", Vector3.new(0.9, 0.25, 0.9), position, SILVER_COLOR, Enum.Material.Metal)
+	local teeth = deco(part, "Teeth", Vector3.new(0.9, 0.24, 0.9), position, SILVER_COLOR, Enum.Material.Metal)
+	teeth.CFrame = CFrame.new(position) * CFrame.Angles(0, math.rad(45), 0)
+	local glow = Instance.new("PointLight")
+	glow.Range = 6
+	glow.Brightness = 0.8
+	glow.Color = Color3.fromRGB(200, 220, 255)
+	glow.Parent = part
+	addPrompt(part, "Take", "Silver gear")
+	return part
+end
+
+-- Lebegő névcédula egy plüss fölött.
+function MapBuilder.nameTag(plush: Part, text: string)
+	local tag = Instance.new("BillboardGui")
+	tag.Size = UDim2.new(0, 130, 0, 30)
+	tag.StudsOffset = Vector3.new(0, 2.8, 0)
+	tag.MaxDistance = 40
+	tag.Parent = plush
+	local name = Instance.new("TextLabel")
+	name.Size = UDim2.new(1, 0, 1, 0)
+	name.BackgroundColor3 = Color3.fromRGB(250, 245, 230)
+	name.TextColor3 = Color3.fromRGB(50, 40, 40)
+	name.Font = Enum.Font.IndieFlower
+	name.TextSize = 22
+	name.Text = text
+	name.Parent = tag
+end
+
 function MapBuilder.build(): Map
 	local folder = Instance.new("Folder")
 	folder.Name = "Map"
@@ -1278,7 +1337,8 @@ function MapBuilder.build(): Map
 	wall(structure, -40, -30, 40, -30)
 	wall(structure, -40, -30, -40, 30)
 	wall(structure, 40, -30, 40, 30)
-	wall(structure, -40, 30, -4, 30)
+	wall(structure, -40, 30, -29, 30) -- itt nyílik a titkos fülke (2. fejezet)
+	wall(structure, -23, 30, -4, 30)
 	wall(structure, 4, 30, 40, 30)
 
 	-- A folyosó északi fala (ajtónyílások: hálószoba, raktár, zeneszoba)
@@ -1415,8 +1475,6 @@ function MapBuilder.build(): Map
 	box(props, "Nightstand", Vector3.new(3, 2, 3), Vector3.new(-37, 1, -27), WOOD_COLOR, Enum.Material.Wood)
 	local pillow = box(props, "Pillow", Vector3.new(5, 0.8, 2.5), Vector3.new(-30, 2.4, -26.5), Color3.fromRGB(255, 255, 255), Enum.Material.Fabric)
 	addPrompt(pillow, "Look under", "Pillow")
-	box(props, "Wardrobe", Vector3.new(2.5, 8, 6), Vector3.new(-14, 4, -20), WOOD_COLOR, Enum.Material.Wood)
-	deco(props, "WardrobeGap", Vector3.new(0.1, 7.4, 0.15), Vector3.new(-15.3, 4, -20), DARK_WOOD_COLOR)
 	window(props, Vector3.new(-39.5, 6.5, -14), "x+", 6, 3)
 
 	---------------------------------------------------------------------------
@@ -1446,10 +1504,9 @@ function MapBuilder.build(): Map
 
 	local cups = {}
 	for _, position in { Vector3.new(37, 3.8, 12), Vector3.new(-26, 2.5, 18), Vector3.new(-37, 2.5, -27) } do
-		local cup = box(props, "Teacup", Vector3.new(0.8, 1, 0.8), position, Color3.fromRGB(255, 255, 255))
-		deco(cup, "Rim", Vector3.new(0.9, 0.15, 0.9), position + Vector3.new(0, 0.45, 0), PINK_COLOR)
-		addPrompt(cup, "Take", "Teacup")
-		table.insert(cups, cup)
+		local teacup = cup(props, position)
+		addPrompt(teacup, "Take", "Teacup")
+		table.insert(cups, teacup)
 	end
 
 	local plushies = {}
@@ -1484,7 +1541,7 @@ function MapBuilder.build(): Map
 		Color3.fromRGB(220, 190, 255),
 	}
 	local index = 0
-	for x = -9, 9, 4.5 do
+	for _, x in { -10, -6.5, 6.5, 10 } do -- középen széles folyosó marad
 		for z = -22, -10, 4 do
 			index += 1
 			local plush = plushie(props, Vector3.new(x, 1, z), pastel[index % #pastel + 1])
@@ -1513,6 +1570,71 @@ function MapBuilder.build(): Map
 		table.insert(calmBoxes, calmBox)
 	end
 
+	---------------------------------------------------------------------------
+	-- Búvóhelyek: szekrények, amikbe üldözés közben el lehet bújni.
+	-- direction: merre nyílik (1 = kelet felé, -1 = nyugat felé)
+	---------------------------------------------------------------------------
+
+	local hideSpots = {}
+	local closets = {
+		{ Vector3.new(-14, 4, -20), -1 }, -- hálószoba
+		{ Vector3.new(-14, 4, 23), -1 }, -- nappali
+		{ Vector3.new(14, 4, 13), 1 }, -- konyha
+		{ Vector3.new(14, 4, -14), 1 }, -- zeneszoba
+	}
+	for index, closet in closets do
+		local position, direction = closet[1], closet[2]
+		local part = box(props, "Closet" .. index, Vector3.new(2.5, 8, 5), position, WOOD_COLOR, Enum.Material.Wood)
+		local front = position + Vector3.new(direction * 1.3, 0, 0)
+		deco(part, "Gap", Vector3.new(0.1, 7.4, 0.15), front, DARK_WOOD_COLOR)
+		for _, side in { -1, 1 } do
+			deco(part, "Knob", Vector3.new(0.3, 0.3, 0.3), front + Vector3.new(0, 0, side * 0.5), SILVER_COLOR, Enum.Material.Metal)
+			for slat = 0, 3 do
+				deco(part, "Slat", Vector3.new(0.12, 0.15, 1.6), front + Vector3.new(0, 1.6 + slat * 0.45, side * 1.25), DARK_WOOD_COLOR)
+			end
+		end
+		addPrompt(part, "Hide", "Closet")
+		local look = Vector3.new(direction * 10, 0, 0)
+		local inside = Vector3.new(position.X, 3, position.Z)
+		local outside = inside + Vector3.new(direction * 3.5, 0, 0)
+		table.insert(hideSpots, {
+			part = part,
+			inside = CFrame.lookAt(inside, inside + look),
+			outside = CFrame.lookAt(outside, outside + look),
+		})
+	end
+
+	---------------------------------------------------------------------------
+	-- Titkos fülke a nappali déli fala mögött, egy nagy könyvespolccal eltakarva.
+	-- Az 1. fejezetben csak bútor; a 2. fejezetben kinyílik.
+	---------------------------------------------------------------------------
+
+	local alcoveColor = Color3.fromRGB(70, 62, 70)
+	box(structure, "AlcoveFloor", Vector3.new(8, 1, 9), Vector3.new(-26, -0.5, 34.5), Color3.fromRGB(95, 95, 105), Enum.Material.Concrete)
+	box(structure, "AlcoveCeiling", Vector3.new(8, 1, 9), Vector3.new(-26, WALL_HEIGHT + 0.5, 34.5), alcoveColor)
+	box(structure, "AlcoveWall", Vector3.new(1, WALL_HEIGHT, 9), Vector3.new(-29.5, WALL_HEIGHT / 2, 35), alcoveColor)
+	box(structure, "AlcoveWall", Vector3.new(1, WALL_HEIGHT, 9), Vector3.new(-22.5, WALL_HEIGHT / 2, 35), alcoveColor)
+	box(structure, "AlcoveWall", Vector3.new(8, WALL_HEIGHT, 1), Vector3.new(-26, WALL_HEIGHT / 2, 39), alcoveColor)
+
+	local secretPanel = box(props, "SecretPanel", Vector3.new(6, WALL_HEIGHT, 1), Vector3.new(-26, WALL_HEIGHT / 2, 30), WALL_COLOR)
+	local secretShelf = box(props, "SecretShelf", Vector3.new(7, 8, 1.4), Vector3.new(-26, 4, 28.7), DARK_WOOD_COLOR, Enum.Material.Wood)
+	for row, color in { LILAC_COLOR, PINK_COLOR, MINT_COLOR } do
+		deco(secretShelf, "Books", Vector3.new(6, 1.3, 0.3), Vector3.new(-26, row * 2.3 - 0.3, 28), color)
+	end
+	addPrompt(secretShelf, "Listen", "Bookshelf")
+
+	box(props, "AlcoveTable", Vector3.new(3, 2, 2), Vector3.new(-26, 1, 37), DARK_WOOD_COLOR, Enum.Material.Wood)
+	local blackBox = box(props, "BlackBox", Vector3.new(1.4, 0.9, 1.1), Vector3.new(-26, 2.45, 37), Color3.fromRGB(25, 22, 28), Enum.Material.Metal)
+	deco(blackBox, "Crank", Vector3.new(0.15, 0.15, 0.5), Vector3.new(-25.2, 2.45, 37), Color3.fromRGB(150, 30, 45), Enum.Material.Metal)
+	addPrompt(blackBox, "Pick up", "Black music box")
+	local theo = plushie(props, Vector3.new(-28, 1, 37), Color3.fromRGB(75, 80, 100), -1)
+	deco(theo, "NameTag", Vector3.new(0.7, 0.4, 0.05), Vector3.new(-28, 0.9, 36.2), Color3.fromRGB(250, 245, 230))
+
+	-- A kliens hangmotorja ezekről a dobozokról tudja, honnan szólhat zene.
+	for _, source in { musicBox, blackBox, calmBoxes[1], calmBoxes[2] } do
+		CollectionService:AddTag(source, "MusicBox")
+	end
+
 	folder.Parent = Workspace
 
 	return {
@@ -1530,6 +1652,10 @@ function MapBuilder.build(): Map
 		frontDoorKey = frontDoorKey,
 		frontDoor = frontDoor,
 		calmBoxes = calmBoxes,
+		hideSpots = hideSpots,
+		secretShelf = secretShelf,
+		secretPanel = secretPanel,
+		blackBox = blackBox,
 	}
 end
 
@@ -1537,21 +1663,723 @@ return MapBuilder
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="RBX12">
+        <Properties>
+          <string name="Name">Stage</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A "színpad": minden, amit egy fejezet használhat (párbeszéd, célok, fények, ajtók,
+-- üldözés, búvóhelyek). A fejezetek (Chapter1, Chapter2...) csak ezeket hívják sorban,
+-- így egy új fejezet nagyrészt csak történet.
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Story = require(Shared:WaitForChild("Story"))
+local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
+
+local LAMP_COLOR = Color3.fromRGB(255, 220, 170)
+
+local Stage = {}
+
+function Stage.new(map, companion, storyEvent: RemoteEvent)
+	local stage = {
+		map = map,
+		companion = companion,
+		active = true, -- hamis lesz, amint a fejezetnek vége: a háttérben futó ciklusok ebből tudják
+		hunting = false,
+		checkpoint = map.spawn.Position, -- ide kerülsz, ha elkap
+	}
+
+	local connections: { RBXScriptConnection } = {}
+	local currentObjective = ""
+
+	local function track(connection: RBXScriptConnection)
+		table.insert(connections, connection)
+	end
+	stage.track = track
+
+	---------------------------------------------------------------------------
+	-- Szöveg, célok, hangok
+	---------------------------------------------------------------------------
+
+	-- Egy sor szöveg mindenkinek; megvárja, amíg el lehet olvasni.
+	function stage.say(line)
+		local duration = 1.5 + #line[2] * 0.05
+		storyEvent:FireAllClients("Dialogue", { speaker = line[1], text = line[2], duration = duration })
+		task.wait(duration + 0.3)
+	end
+
+	function stage.sayAll(lines)
+		for _, line in lines do
+			stage.say(line)
+		end
+	end
+
+	-- Megjegyzés, ami nem állítja meg a történetet (egy játékosnak vagy mindenkinek).
+	function stage.remark(line, player: Player?)
+		local payload = { speaker = line[1], text = line[2], duration = 3.5 }
+		if player then
+			storyEvent:FireClient(player, "Dialogue", payload)
+		else
+			storyEvent:FireAllClients("Dialogue", payload)
+		end
+	end
+
+	function stage.setObjective(text: string)
+		currentObjective = text
+		storyEvent:FireAllClients("Objective", text)
+	end
+
+	-- Rövid hang mindenkinél (a nevek a src/client/Audio.client.luau elején vannak).
+	function stage.sound(name: string)
+		storyEvent:FireAllClients("Sound", name)
+	end
+
+	function stage.effect(name: string)
+		storyEvent:FireAllClients("Effect", name)
+	end
+
+	function stage.showNote(player: Player, text: string)
+		storyEvent:FireClient(player, "Note", text)
+	end
+
+	-- Zenedoboz indítása / leállítása. tune: "lullaby", "full", "dark" vagy "" (csend).
+	function stage.playTune(box: BasePart, tune: string)
+		box:SetAttribute("Tune", tune)
+	end
+
+	---------------------------------------------------------------------------
+	-- Tárgyak
+	---------------------------------------------------------------------------
+
+	local function getPrompt(part: Instance): ProximityPrompt
+		return part:FindFirstChildOfClass("ProximityPrompt") :: ProximityPrompt
+	end
+	stage.getPrompt = getPrompt
+
+	-- Megvárja, amíg valaki használja a tárgyat, és visszaadja, hogy ki volt az.
+	function stage.waitForUse(part: Instance, actionText: string?): Player
+		local prompt = getPrompt(part)
+		if actionText then
+			prompt.ActionText = actionText
+		end
+		prompt.Enabled = true
+		local player = prompt.Triggered:Wait()
+		prompt.Enabled = false
+		return player
+	end
+
+	-- Megvárja, amíg az összes tárgyat összeszedik; közben számolja a célkiírásban.
+	function stage.collectAll(items, objectiveFormat: string)
+		local total = #items
+		local count = 0
+		local finished = Instance.new("BindableEvent")
+		stage.setObjective(string.format(objectiveFormat, count, total))
+
+		for _, item in items do
+			local prompt = getPrompt(item)
+			prompt.Enabled = true
+			prompt.Triggered:Once(function()
+				count += 1
+				stage.sound("Pickup")
+				item:Destroy()
+				stage.setObjective(string.format(objectiveFormat, count, total))
+				if count >= total then
+					finished:Fire()
+				end
+			end)
+		end
+
+		finished.Event:Wait()
+		finished:Destroy()
+	end
+
+	-- Ajtó "kinyitása": eltűnik a kilinccsel együtt, és át lehet menni rajta.
+	local function setDoor(door: BasePart, open: boolean)
+		door.CanCollide = not open
+		door.Transparency = if open then 1 else 0
+		for _, child in door:GetDescendants() do
+			if child:IsA("BasePart") then
+				child.Transparency = if open then 1 else 0
+			end
+		end
+	end
+
+	function stage.openDoor(door: BasePart)
+		setDoor(door, true)
+		stage.sound("Door")
+	end
+
+	function stage.closeDoor(door: BasePart)
+		setDoor(door, false)
+	end
+
+	-- Egy bútor elcsúsztatása a rajta lévő díszekkel együtt (titkos ajtó).
+	function stage.slide(part: BasePart, offset: Vector3, seconds: number)
+		local info = TweenInfo.new(seconds, Enum.EasingStyle.Sine)
+		TweenService:Create(part, info, { Position = part.Position + offset }):Play()
+		for _, child in part:GetDescendants() do
+			if child:IsA("BasePart") then
+				TweenService:Create(child, info, { Position = child.Position + offset }):Play()
+			end
+		end
+		task.wait(seconds)
+	end
+
+	---------------------------------------------------------------------------
+	-- Fények
+	---------------------------------------------------------------------------
+
+	for _, lamp in map.lamps do
+		lamp.light:SetAttribute("BaseBrightness", lamp.light.Brightness)
+	end
+
+	function stage.flicker(lamp, times: number)
+		task.spawn(function()
+			for _ = 1, times do
+				lamp.light.Enabled = false
+				task.wait(0.08 + math.random() * 0.15)
+				lamp.light.Enabled = true
+				task.wait(0.05 + math.random() * 0.2)
+			end
+		end)
+	end
+
+	local function colorGrade(saturation: number, contrast: number, tint: Color3)
+		local effect = Lighting:FindFirstChild("StoryColor")
+		if not effect then
+			effect = Instance.new("ColorCorrectionEffect")
+			effect.Name = "StoryColor"
+			effect.Parent = Lighting
+		end
+		effect.Saturation = saturation
+		effect.Contrast = contrast
+		effect.TintColor = tint
+	end
+
+	local function setLamps(factor: number, light: Color3, shade: Color3)
+		for _, lamp in map.lamps do
+			lamp.light.Brightness = lamp.light:GetAttribute("BaseBrightness") * factor
+			lamp.light.Color = light
+			lamp.part.Color = shade
+		end
+	end
+
+	-- Három hangulat: "cozy" (meleg nappal), "night" (kék félhomály), "dark" (üldözés).
+	function stage.setLighting(mood: string)
+		Lighting.ClockTime = 0
+		Lighting.Brightness = 1
+		Lighting.FogColor = Color3.fromRGB(0, 0, 0)
+		if mood == "cozy" then
+			colorGrade(0.1, 0.05, Color3.fromRGB(255, 244, 238))
+			Lighting.Ambient = Color3.fromRGB(42, 36, 44)
+			Lighting.OutdoorAmbient = Color3.fromRGB(30, 30, 45)
+			Lighting.ExposureCompensation = -0.4
+			Lighting.FogStart = 0
+			Lighting.FogEnd = 100000
+			setLamps(1, LAMP_COLOR, LAMP_COLOR)
+		elseif mood == "night" then
+			colorGrade(-0.25, 0.1, Color3.fromRGB(205, 218, 255))
+			Lighting.Ambient = Color3.fromRGB(12, 13, 24)
+			Lighting.OutdoorAmbient = Color3.fromRGB(6, 7, 14)
+			Lighting.ExposureCompensation = -0.8
+			Lighting.FogStart = 14
+			Lighting.FogEnd = 65
+			setLamps(0.2, Color3.fromRGB(130, 150, 230), Color3.fromRGB(50, 55, 90))
+		else
+			colorGrade(-0.45, 0.15, Color3.fromRGB(205, 215, 255))
+			Lighting.Ambient = Color3.fromRGB(4, 4, 8)
+			Lighting.OutdoorAmbient = Color3.fromRGB(2, 2, 5)
+			Lighting.ExposureCompensation = -1.1
+			Lighting.FogStart = 8
+			Lighting.FogEnd = 45
+			setLamps(0.11, Color3.fromRGB(255, 70, 90), Color3.fromRGB(120, 30, 45))
+		end
+	end
+
+	-- Zseblámpa-szerű fény a játékosoknál, amíg sötét van.
+	local lightsGiven = false
+
+	local function giveLight(character: Model)
+		local root = character:WaitForChild("HumanoidRootPart", 5)
+		if root and not root:FindFirstChild("HuntLight") then
+			local light = Instance.new("PointLight")
+			light.Name = "HuntLight"
+			light.Range = 14
+			light.Brightness = 0.6
+			light.Color = Color3.fromRGB(230, 235, 255)
+			light.Parent = root
+		end
+	end
+
+	function stage.setPlayerLights(on: boolean)
+		lightsGiven = on
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			if character then
+				if on then
+					giveLight(character)
+				else
+					local light = character:FindFirstChild("HuntLight", true)
+					if light then
+						light:Destroy()
+					end
+				end
+			end
+		end
+	end
+
+	---------------------------------------------------------------------------
+	-- Játékosok
+	---------------------------------------------------------------------------
+
+	local occupants: { [any]: Player } = {} -- melyik búvóhelyen ki van
+
+	-- Kijön a búvóhelyről (ha bent van).
+	local function leaveHiding(player: Player)
+		for spot, occupant in occupants do
+			if occupant == player then
+				occupants[spot] = nil
+				getPrompt(spot.part).Enabled = stage.hunting
+				local character = player.Character
+				local root = character and character:FindFirstChild("HumanoidRootPart")
+				if character and root then
+					character:PivotTo(spot.outside)
+					root.Anchored = false
+				end
+			end
+		end
+		player:SetAttribute("HiddenIn", "")
+	end
+
+	-- Mindenkit egy pont köré tesz, egymás mellé.
+	function stage.gatherPlayers(position: Vector3)
+		local players = Players:GetPlayers()
+		for index, player in players do
+			leaveHiding(player)
+			local offset = (index - (#players + 1) / 2) * 2.4
+			if player.Character then
+				player.Character:PivotTo(CFrame.new(position + Vector3.new(offset, 4, 0)))
+			end
+		end
+	end
+
+	-- Ezüst plüss a lábtörlőn mindenkinek, a saját nevével.
+	function stage.giveNamePlushies()
+		local players = Players:GetPlayers()
+		for index, player in players do
+			local offset = (index - (#players + 1) / 2) * 2.4
+			local plush = MapBuilder.plushie(map.folder, Vector3.new(offset, 1, 26.5), Color3.fromRGB(226, 228, 242), -1)
+			MapBuilder.nameTag(plush, player.DisplayName)
+		end
+	end
+
+	local function setupCharacter(player: Player, character: Model)
+		-- Új karakter sosem lehet elbújva: ha közben újraéledt, a helye felszabadul.
+		leaveHiding(player)
+		local humanoid = character:WaitForChild("Humanoid", 5)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.WalkSpeed = Config.PlayerWalkSpeed
+		end
+		if lightsGiven then
+			giveLight(character)
+		end
+	end
+
+	local function setupPlayer(player: Player)
+		player.CameraMode = if Config.FirstPerson then Enum.CameraMode.LockFirstPerson else Enum.CameraMode.Classic
+		player:SetAttribute("SafeUntil", 0)
+		player:SetAttribute("HiddenIn", "")
+		track(player.CharacterAdded:Connect(function(character)
+			setupCharacter(player, character)
+		end))
+		if player.Character then
+			setupCharacter(player, player.Character)
+		end
+		-- Aki később csatlakozik, az is lássa az aktuális célt.
+		if currentObjective ~= "" then
+			storyEvent:FireClient(player, "Objective", currentObjective)
+		end
+	end
+
+	-- A fejezet eleje: megvárja az első játékost, és kiírja a fejezet címét.
+	function stage.begin(number: number, title: string)
+		stage.setLighting("cozy")
+		workspace:SetAttribute("Hunting", false)
+
+		track(Players.PlayerAdded:Connect(setupPlayer))
+		track(Players.PlayerRemoving:Connect(leaveHiding))
+		for _, player in Players:GetPlayers() do
+			task.spawn(setupPlayer, player)
+		end
+
+		while true do
+			local first = Players:GetPlayers()[1]
+			if first and first.Character then
+				break
+			end
+			task.wait(0.2)
+		end
+		task.wait(1)
+		storyEvent:FireAllClients("Title", { Title = "Chapter " .. number, Subtitle = title })
+		task.wait(4)
+	end
+
+	function stage.ending(payload)
+		storyEvent:FireAllClients("Ending", payload)
+		task.wait(Config.EndingTime)
+	end
+
+	---------------------------------------------------------------------------
+	-- Búvóhelyek
+	---------------------------------------------------------------------------
+
+	for _, spot in map.hideSpots do
+		track(getPrompt(spot.part).Triggered:Connect(function(player: Player)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not stage.hunting or occupants[spot] or not character or not root then
+				return
+			end
+			-- Ha épp a sarkadban van, látná, hová bújsz.
+			if companion:isChasing(player) and (companion.root.Position - root.Position).Magnitude < Config.HideMinDistance then
+				stage.remark(Story.Common.TooCloseToHide, player)
+				return
+			end
+			occupants[spot] = player
+			getPrompt(spot.part).Enabled = false
+			root.Anchored = true
+			character:PivotTo(spot.inside)
+			player:SetAttribute("HiddenIn", spot.part.Name)
+			stage.sound("Door")
+		end))
+	end
+
+	-- A kijövést a kliens kéri (E gomb vagy a képernyőn lévő gomb).
+	track(storyEvent.OnServerEvent:Connect(function(player: Player, kind: any)
+		if kind == "LeaveHide" and player:GetAttribute("HiddenIn") ~= "" then
+			leaveHiding(player)
+		end
+	end))
+
+	---------------------------------------------------------------------------
+	-- Üldözés
+	---------------------------------------------------------------------------
+
+	-- Kis zenedobozok: megnyugtatják, de utána egy ideig nem húzhatók fel újra.
+	for _, calmBox in map.calmBoxes do
+		local prompt = getPrompt(calmBox)
+		track(prompt.Triggered:Connect(function()
+			if not stage.hunting then
+				return
+			end
+			prompt.Enabled = false
+			companion:calm(Config.CalmDuration)
+			stage.playTune(calmBox, "lullaby")
+			stage.remark(Story.Common.Calmed)
+			task.delay(Config.CalmDuration, function()
+				stage.playTune(calmBox, "")
+			end)
+			task.delay(Config.CalmCooldown, function()
+				if stage.active and stage.hunting then
+					prompt.Enabled = true
+				end
+			end)
+		end))
+	end
+
+	-- mode: "Hunt" = mindig tudja, hol vagy; "Patrol" = járőrözik, és csak akkor üldöz, ha meglát.
+	function stage.startHunt(mode: string, graceTime: number)
+		stage.hunting = true
+		workspace:SetAttribute("Hunting", true) -- a kliens ebből tudja, hogy mutassa a közelségjelzőt
+		stage.setPlayerLights(true)
+		for _, calmBox in map.calmBoxes do
+			getPrompt(calmBox).Enabled = true
+		end
+		for _, spot in map.hideSpots do
+			getPrompt(spot.part).Enabled = true
+		end
+
+		-- Ha elkap: nem halsz meg, csak "felébredsz" az ellenőrzőponton.
+		companion.onCatch = function(player: Player)
+			player:SetAttribute("SafeUntil", os.clock() + Config.CaughtSafeTime)
+			storyEvent:FireClient(player, "Effect", "Caught")
+			storyEvent:FireClient(player, "Sound", "Caught")
+			companion:calm(3)
+			task.delay(0.5, function()
+				if player.Character then
+					player.Character:PivotTo(CFrame.new(stage.checkpoint + Vector3.new(0, 4, 0)))
+				end
+				stage.remark(Story.Common.Caught[math.random(#Story.Common.Caught)], player)
+			end)
+		end
+		companion.onSpot = function(player: Player)
+			stage.sound("Spotted")
+			stage.remark(Story.Common.Spotted[math.random(#Story.Common.Spotted)])
+		end
+
+		companion:calm(graceTime, mode)
+
+		-- Üldözés közben időnként megszólal.
+		task.spawn(function()
+			while stage.active and stage.hunting do
+				task.wait(math.random(12, 20))
+				if stage.active and stage.hunting and (companion.mode == "Hunt" or companion.mode == "Patrol") then
+					stage.remark(Story.Common.Taunts[math.random(#Story.Common.Taunts)])
+				end
+			end
+		end)
+	end
+
+	function stage.stopHunt()
+		stage.hunting = false
+		workspace:SetAttribute("Hunting", false)
+		companion.onCatch = nil
+		companion.onSpot = nil
+		companion:setMode("Idle")
+		for _, player in Players:GetPlayers() do
+			leaveHiding(player)
+		end
+		for _, calmBox in map.calmBoxes do
+			getPrompt(calmBox).Enabled = false
+			stage.playTune(calmBox, "")
+		end
+		for _, spot in map.hideSpots do
+			getPrompt(spot.part).Enabled = false
+		end
+	end
+
+	-- A fejezet végén (hiba esetén is) mindent elenged.
+	function stage.cleanup()
+		stage.active = false
+		stage.hunting = false
+		workspace:SetAttribute("Hunting", false)
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+	end
+
+	return stage
+end
+
+return Stage
+]]></ProtectedString>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX11">
+  <Item class="StarterPlayer" referent="RBX13">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX12">
+    <Item class="StarterPlayerScripts" referent="RBX14">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="RBX13">
+      <Item class="Folder" referent="RBX15">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX14">
+        <Item class="LocalScript" referent="RBX16">
+          <Properties>
+            <string name="Name">Audio</string>
+            <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Hangok. Minden a Roblox beépített hangfájljaiból készül (rbxasset://sounds/...), így
+-- semmit nem kell feltölteni: a zenedoboz dallamát hangonként, egyetlen csilingelésből játssza.
+-- Bármelyik hang lecserélhető a Config.Sounds táblában.
+
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local storyEvent = ReplicatedStorage:WaitForChild("StoryEvent")
+local player = Players.LocalPlayer
+
+local PING = "rbxasset://sounds/electronicpingshort.wav"
+local BASS = "rbxasset://sounds/bass.wav"
+local FOOTSTEPS = "rbxasset://sounds/action_footsteps_plastic.mp3"
+
+-- Rövid hangok: { fájl, sebesség (magasság), hangerő }
+local EFFECTS = {
+	Pickup = { PING, 1.6, 0.35 },
+	Spotted = { PING, 0.35, 0.9 },
+	Caught = { BASS, 0.4, 1 },
+	LightsOut = { "rbxasset://sounds/switch.wav", 0.6, 0.9 },
+	Door = { "rbxasset://sounds/switch.wav", 0.45, 0.6 },
+	Knock = { "rbxasset://sounds/action_jump_land.mp3", 0.8, 1 },
+}
+
+-- Dallamok: { félhang, hossz ütésben }. A félhang az alaphanghoz képest értendő, false = szünet.
+local PHRASE_A = { { 0, 1 }, { 4, 1 }, { 7, 1 }, { 11, 2 }, { 9, 1 }, { 7, 1 }, { 4, 1 }, { 5, 1 }, { 2, 3 } }
+local PHRASE_B = { { 2, 1 }, { 5, 1 }, { 9, 1 }, { 12, 2 }, { 11, 1 }, { 9, 1 }, { 7, 1 }, { 6, 1 }, { 7, 3 } }
+local PHRASE_END = { { 12, 1 }, { 11, 1 }, { 7, 1 }, { 9, 2 }, { 5, 1 }, { 4, 1 }, { 2, 1 }, { -1, 1 }, { 0, 4 } }
+local TUNES = {
+	-- Az altatódal vége hiányzik: mindig ugyanott akad el.
+	lullaby = { beat = 0.36, base = 1, phrases = { PHRASE_A, PHRASE_B } },
+	-- Megjavítva: végre lezárul.
+	full = { beat = 0.36, base = 1, phrases = { PHRASE_A, PHRASE_B, PHRASE_A, PHRASE_END } },
+	-- A fekete doboz: ugyanaz a dallam lassan és mélyen.
+	dark = { beat = 0.6, base = 0.45, phrases = { PHRASE_A, PHRASE_END } },
+}
+
+local function play(id: string, speed: number, volume: number, parent: Instance)
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.PlaybackSpeed = speed
+	sound.Volume = volume
+	sound.RollOffMinDistance = 8
+	sound.RollOffMaxDistance = 70
+	sound.Parent = parent
+	sound:Play()
+	Debris:AddItem(sound, 4)
+	return sound
+end
+
+local function playEffect(name: string)
+	local effect = EFFECTS[name]
+	if not effect then
+		return
+	end
+	local custom = Config.Sounds[name]
+	if custom and custom ~= "" then
+		play(custom, 1, 1, SoundService)
+	elseif name == "Knock" then
+		for _ = 1, 3 do
+			play(effect[1], effect[2], effect[3], SoundService)
+			task.wait(0.45)
+		end
+	else
+		play(effect[1], effect[2], effect[3], SoundService)
+	end
+end
+
+storyEvent.OnClientEvent:Connect(function(kind, payload)
+	if kind == "Sound" then
+		playEffect(payload)
+	end
+end)
+
+-------------------------------------------------------------------------------
+-- Zenedobozok: a szerver a "Tune" attribútumba írja, mit játsszon a doboz
+-------------------------------------------------------------------------------
+
+local function runTune(box: BasePart, name: string)
+	local function stillPlaying(): boolean
+		return box.Parent ~= nil and box:GetAttribute("Tune") == name
+	end
+
+	if name ~= "dark" and Config.Sounds.MusicBox ~= "" then
+		local sound = Instance.new("Sound")
+		sound.SoundId = Config.Sounds.MusicBox
+		sound.Looped = true
+		sound.RollOffMaxDistance = 70
+		sound.Parent = box
+		sound:Play()
+		while stillPlaying() do
+			task.wait(0.2)
+		end
+		sound:Destroy()
+		return
+	end
+
+	local tune = TUNES[name]
+	while tune and stillPlaying() do
+		for _, phrase in tune.phrases do
+			for _, note in phrase do
+				if not stillPlaying() then
+					return
+				end
+				play(PING, tune.base * 2 ^ (note[1] / 12), 0.5, box)
+				task.wait(note[2] * tune.beat)
+			end
+		end
+		task.wait(tune.beat * 3)
+	end
+end
+
+local function watchBox(box: Instance)
+	local function update()
+		local name = box:GetAttribute("Tune")
+		if type(name) == "string" and name ~= "" then
+			task.spawn(runTune, box, name)
+		end
+	end
+	box:GetAttributeChangedSignal("Tune"):Connect(update)
+	update()
+end
+
+CollectionService:GetInstanceAddedSignal("MusicBox"):Connect(watchBox)
+for _, box in CollectionService:GetTagged("MusicBox") do
+	task.spawn(watchBox, box)
+end
+
+-------------------------------------------------------------------------------
+-- Szívverés és Lumi lépései: üldözés közben hallani, milyen közel van
+-------------------------------------------------------------------------------
+
+local function getLumiRoot(): BasePart?
+	local map = workspace:FindFirstChild("Map")
+	local lumi = map and map:FindFirstChild(Config.Companion.Name)
+	return lumi and lumi:FindFirstChild("HumanoidRootPart")
+end
+
+task.spawn(function()
+	while true do
+		local pause = 0.3
+		local lumiRoot = getLumiRoot()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if workspace:GetAttribute("Hunting") and lumiRoot and root then
+			local closeness = math.clamp(1 - ((lumiRoot.Position - root.Position).Magnitude - 6) / 26, 0, 1)
+			if closeness > 0 then
+				play(BASS, 0.3, 0.25 + closeness * 0.6, SoundService)
+				task.wait(0.18)
+				play(BASS, 0.26, 0.15 + closeness * 0.5, SoundService)
+				pause = 1.1 - closeness * 0.65
+			end
+		end
+		task.wait(pause)
+	end
+end)
+
+task.spawn(function()
+	local steps: Sound? = nil
+	while true do
+		task.wait(0.1)
+		local lumiRoot = getLumiRoot()
+		if lumiRoot then
+			if not steps or steps.Parent ~= lumiRoot then
+				steps = Instance.new("Sound")
+				steps.Name = "Footsteps"
+				steps.SoundId = FOOTSTEPS
+				steps.Looped = true
+				steps.Volume = 0.5
+				steps.RollOffMinDistance = 6
+				steps.RollOffMaxDistance = 45
+				steps.Parent = lumiRoot
+			end
+			local velocity = lumiRoot.AssemblyLinearVelocity
+			local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+			steps.PlaybackSpeed = math.clamp(speed / 9, 0.6, 1.5)
+			if speed > 1 and not steps.IsPlaying then
+				steps:Play()
+			elseif speed <= 1 and steps.IsPlaying then
+				steps:Stop()
+			end
+		end
+	end
+end)
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="RBX17">
           <Properties>
             <string name="Name">Main</string>
             <ProtectedString name="Source"><![CDATA[--!strict
@@ -1576,6 +2404,10 @@ end
 
 local FONT = Enum.Font.GothamMedium
 local PINK = Color3.fromRGB(255, 170, 200)
+local SPEAKER_COLORS = {
+	["???"] = Color3.fromRGB(150, 185, 255),
+	["Theo"] = Color3.fromRGB(150, 185, 255),
+}
 
 -------------------------------------------------------------------------------
 -- Felület felépítése
@@ -1690,7 +2522,7 @@ roundCorners(closeNote, 8)
 closeNote.Activated:Connect(function()
 	note.Visible = false
 end)
--- Billentyűvel is bezárható (X vagy Esc helyett Backspace), kontrolleren a B gombbal.
+-- Billentyűvel is bezárható: X vagy Backspace, kontrolleren a B gomb.
 UserInputService.InputBegan:Connect(function(input)
 	if not note.Visible then
 		return
@@ -1701,7 +2533,6 @@ UserInputService.InputBegan:Connect(function(input)
 	end
 end)
 
--- Teljes képernyős réteg: elsötétüléshez, villanáshoz, záróképhez
 -- Változatjelző (jobb alul, halványan): ebből látszik, hogy a frissítés megérkezett-e.
 local build = label(gui, "Build", 14)
 build.AnchorPoint = Vector2.new(1, 1)
@@ -1721,6 +2552,39 @@ danger.BackgroundTransparency = 1
 danger.ZIndex = 0
 danger.Parent = gui
 
+-- Búvóhely: a szekrény lécei közül leskelődsz ki
+local hiding = Instance.new("Frame")
+hiding.Name = "Hiding"
+hiding.Size = UDim2.new(1, 0, 1, 0)
+hiding.BackgroundTransparency = 1
+hiding.ZIndex = 0
+hiding.Visible = false
+hiding.Parent = gui
+for index = 0, 6 do
+	local slat = Instance.new("Frame")
+	slat.Size = UDim2.new(1, 0, 0.09, 0)
+	slat.Position = UDim2.new(0, 0, index * 0.15, 0)
+	slat.BackgroundColor3 = Color3.fromRGB(18, 12, 10)
+	slat.BorderSizePixel = 0
+	slat.Parent = hiding
+end
+
+local leaveButton = Instance.new("TextButton")
+leaveButton.Name = "Leave"
+leaveButton.AnchorPoint = Vector2.new(0.5, 0.5)
+leaveButton.Position = UDim2.new(0.5, 0, 0.6, 0)
+leaveButton.Size = UDim2.new(0, 200, 0, 44)
+leaveButton.BackgroundColor3 = Color3.fromRGB(20, 16, 22)
+leaveButton.BackgroundTransparency = 0.2
+leaveButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+leaveButton.Font = FONT
+leaveButton.TextSize = 20
+leaveButton.Text = "Come out [E]"
+leaveButton.ZIndex = 2
+leaveButton.Parent = hiding
+roundCorners(leaveButton, 10)
+
+-- Teljes képernyős réteg: elsötétüléshez, villanáshoz, fejezetcímhez, záróképhez
 local overlay = Instance.new("Frame")
 overlay.Name = "Overlay"
 overlay.Size = UDim2.new(1, 0, 1, 0)
@@ -1763,6 +2627,7 @@ local function showDialogue(payload: { speaker: string, text: string, duration: 
 	local token = dialogueToken
 
 	speaker.Text = payload.speaker
+	speaker.TextColor3 = SPEAKER_COLORS[payload.speaker] or PINK
 	line.Text = payload.text
 	line.Font = if payload.speaker == "" then Enum.Font.GothamMedium else FONT
 	line.TextColor3 = if payload.speaker == "" then Color3.fromRGB(200, 200, 210) else Color3.fromRGB(255, 255, 255)
@@ -1808,8 +2673,7 @@ function effects.Caught()
 	tween(overlay, 1.2, { BackgroundTransparency = 1 })
 end
 
--- Rövid piros villanás a furcsa pillanatoknál.
--- A fejezet végi hosszú elsötétülés: közben a szerver visszarendezi a házat.
+-- Hosszú elsötétülés: közben a szerver visszarendezi a házat.
 function effects.Blackout()
 	overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	tween(overlay, 1, { BackgroundTransparency = 0 })
@@ -1817,6 +2681,7 @@ function effects.Blackout()
 	tween(overlay, 1.5, { BackgroundTransparency = 1 })
 end
 
+-- Rövid piros villanás a furcsa pillanatoknál.
 function effects.Glitch()
 	overlay.BackgroundColor3 = Color3.fromRGB(120, 0, 30)
 	overlay.BackgroundTransparency = 0.5
@@ -1855,8 +2720,65 @@ storyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		tween(endingTitle, 1, { TextTransparency = 0 })
 		task.wait(1)
 		tween(endingSubtitle, 1, { TextTransparency = 0 })
+	elseif kind == "Title" then
+		-- Fejezetcím: fekete képernyőn indul, aztán feltűnik mögötte a ház.
+		endingTitle.Text = payload.Title
+		endingSubtitle.Text = payload.Subtitle
+		overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		overlay.BackgroundTransparency = 0
+		tween(endingTitle, 0.8, { TextTransparency = 0 })
+		tween(endingSubtitle, 0.8, { TextTransparency = 0 })
+		task.wait(2.6)
+		tween(endingTitle, 1.2, { TextTransparency = 1 })
+		tween(endingSubtitle, 1.2, { TextTransparency = 1 })
+		tween(overlay, 1.2, { BackgroundTransparency = 1 })
 	elseif kind == "Reset" then
 		resetScreen()
+	end
+end)
+
+-- Elbújás: a szerver a HiddenIn attribútumban írja meg, melyik szekrényben vagy ("" = sehol).
+local seeThrough: { BasePart } = {}
+
+local function updateHiding()
+	for _, part in seeThrough do
+		part.LocalTransparencyModifier = 0
+	end
+	seeThrough = {}
+
+	local name = player:GetAttribute("HiddenIn")
+	hiding.Visible = type(name) == "string" and name ~= ""
+	if not hiding.Visible then
+		return
+	end
+	-- Csak a saját képernyőnkön átlátszó a szekrény, a többiek továbbra is csukva látják.
+	local map = workspace:FindFirstChild("Map")
+	local closet = map and map:FindFirstChild(name, true)
+	if closet and closet:IsA("BasePart") then
+		table.insert(seeThrough, closet)
+		for _, child in closet:GetDescendants() do
+			if child:IsA("BasePart") then
+				table.insert(seeThrough, child)
+			end
+		end
+	end
+	for _, part in seeThrough do
+		part.LocalTransparencyModifier = 1
+	end
+end
+
+local function leaveHiding()
+	if hiding.Visible then
+		storyEvent:FireServer("LeaveHide")
+	end
+end
+
+player:GetAttributeChangedSignal("HiddenIn"):Connect(updateHiding)
+updateHiding()
+leaveButton.Activated:Connect(leaveHiding)
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
+		leaveHiding()
 	end
 end)
 

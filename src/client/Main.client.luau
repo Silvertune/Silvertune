@@ -20,6 +20,10 @@ end
 
 local FONT = Enum.Font.GothamMedium
 local PINK = Color3.fromRGB(255, 170, 200)
+local SPEAKER_COLORS = {
+	["???"] = Color3.fromRGB(150, 185, 255),
+	["Theo"] = Color3.fromRGB(150, 185, 255),
+}
 
 -------------------------------------------------------------------------------
 -- Felület felépítése
@@ -134,7 +138,7 @@ roundCorners(closeNote, 8)
 closeNote.Activated:Connect(function()
 	note.Visible = false
 end)
--- Billentyűvel is bezárható (X vagy Esc helyett Backspace), kontrolleren a B gombbal.
+-- Billentyűvel is bezárható: X vagy Backspace, kontrolleren a B gomb.
 UserInputService.InputBegan:Connect(function(input)
 	if not note.Visible then
 		return
@@ -145,7 +149,6 @@ UserInputService.InputBegan:Connect(function(input)
 	end
 end)
 
--- Teljes képernyős réteg: elsötétüléshez, villanáshoz, záróképhez
 -- Változatjelző (jobb alul, halványan): ebből látszik, hogy a frissítés megérkezett-e.
 local build = label(gui, "Build", 14)
 build.AnchorPoint = Vector2.new(1, 1)
@@ -165,6 +168,39 @@ danger.BackgroundTransparency = 1
 danger.ZIndex = 0
 danger.Parent = gui
 
+-- Búvóhely: a szekrény lécei közül leskelődsz ki
+local hiding = Instance.new("Frame")
+hiding.Name = "Hiding"
+hiding.Size = UDim2.new(1, 0, 1, 0)
+hiding.BackgroundTransparency = 1
+hiding.ZIndex = 0
+hiding.Visible = false
+hiding.Parent = gui
+for index = 0, 6 do
+	local slat = Instance.new("Frame")
+	slat.Size = UDim2.new(1, 0, 0.09, 0)
+	slat.Position = UDim2.new(0, 0, index * 0.15, 0)
+	slat.BackgroundColor3 = Color3.fromRGB(18, 12, 10)
+	slat.BorderSizePixel = 0
+	slat.Parent = hiding
+end
+
+local leaveButton = Instance.new("TextButton")
+leaveButton.Name = "Leave"
+leaveButton.AnchorPoint = Vector2.new(0.5, 0.5)
+leaveButton.Position = UDim2.new(0.5, 0, 0.6, 0)
+leaveButton.Size = UDim2.new(0, 200, 0, 44)
+leaveButton.BackgroundColor3 = Color3.fromRGB(20, 16, 22)
+leaveButton.BackgroundTransparency = 0.2
+leaveButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+leaveButton.Font = FONT
+leaveButton.TextSize = 20
+leaveButton.Text = "Come out [E]"
+leaveButton.ZIndex = 2
+leaveButton.Parent = hiding
+roundCorners(leaveButton, 10)
+
+-- Teljes képernyős réteg: elsötétüléshez, villanáshoz, fejezetcímhez, záróképhez
 local overlay = Instance.new("Frame")
 overlay.Name = "Overlay"
 overlay.Size = UDim2.new(1, 0, 1, 0)
@@ -207,6 +243,7 @@ local function showDialogue(payload: { speaker: string, text: string, duration: 
 	local token = dialogueToken
 
 	speaker.Text = payload.speaker
+	speaker.TextColor3 = SPEAKER_COLORS[payload.speaker] or PINK
 	line.Text = payload.text
 	line.Font = if payload.speaker == "" then Enum.Font.GothamMedium else FONT
 	line.TextColor3 = if payload.speaker == "" then Color3.fromRGB(200, 200, 210) else Color3.fromRGB(255, 255, 255)
@@ -252,8 +289,7 @@ function effects.Caught()
 	tween(overlay, 1.2, { BackgroundTransparency = 1 })
 end
 
--- Rövid piros villanás a furcsa pillanatoknál.
--- A fejezet végi hosszú elsötétülés: közben a szerver visszarendezi a házat.
+-- Hosszú elsötétülés: közben a szerver visszarendezi a házat.
 function effects.Blackout()
 	overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	tween(overlay, 1, { BackgroundTransparency = 0 })
@@ -261,6 +297,7 @@ function effects.Blackout()
 	tween(overlay, 1.5, { BackgroundTransparency = 1 })
 end
 
+-- Rövid piros villanás a furcsa pillanatoknál.
 function effects.Glitch()
 	overlay.BackgroundColor3 = Color3.fromRGB(120, 0, 30)
 	overlay.BackgroundTransparency = 0.5
@@ -299,8 +336,65 @@ storyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		tween(endingTitle, 1, { TextTransparency = 0 })
 		task.wait(1)
 		tween(endingSubtitle, 1, { TextTransparency = 0 })
+	elseif kind == "Title" then
+		-- Fejezetcím: fekete képernyőn indul, aztán feltűnik mögötte a ház.
+		endingTitle.Text = payload.Title
+		endingSubtitle.Text = payload.Subtitle
+		overlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+		overlay.BackgroundTransparency = 0
+		tween(endingTitle, 0.8, { TextTransparency = 0 })
+		tween(endingSubtitle, 0.8, { TextTransparency = 0 })
+		task.wait(2.6)
+		tween(endingTitle, 1.2, { TextTransparency = 1 })
+		tween(endingSubtitle, 1.2, { TextTransparency = 1 })
+		tween(overlay, 1.2, { BackgroundTransparency = 1 })
 	elseif kind == "Reset" then
 		resetScreen()
+	end
+end)
+
+-- Elbújás: a szerver a HiddenIn attribútumban írja meg, melyik szekrényben vagy ("" = sehol).
+local seeThrough: { BasePart } = {}
+
+local function updateHiding()
+	for _, part in seeThrough do
+		part.LocalTransparencyModifier = 0
+	end
+	seeThrough = {}
+
+	local name = player:GetAttribute("HiddenIn")
+	hiding.Visible = type(name) == "string" and name ~= ""
+	if not hiding.Visible then
+		return
+	end
+	-- Csak a saját képernyőnkön átlátszó a szekrény, a többiek továbbra is csukva látják.
+	local map = workspace:FindFirstChild("Map")
+	local closet = map and map:FindFirstChild(name, true)
+	if closet and closet:IsA("BasePart") then
+		table.insert(seeThrough, closet)
+		for _, child in closet:GetDescendants() do
+			if child:IsA("BasePart") then
+				table.insert(seeThrough, child)
+			end
+		end
+	end
+	for _, part in seeThrough do
+		part.LocalTransparencyModifier = 1
+	end
+end
+
+local function leaveHiding()
+	if hiding.Visible then
+		storyEvent:FireServer("LeaveHide")
+	end
+end
+
+player:GetAttributeChangedSignal("HiddenIn"):Connect(updateHiding)
+updateHiding()
+leaveButton.Activated:Connect(leaveHiding)
+UserInputService.InputBegan:Connect(function(input)
+	if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonX then
+		leaveHiding()
 	end
 end)
 

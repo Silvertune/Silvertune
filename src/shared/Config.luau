@@ -26,23 +26,32 @@ Config.HuntSpeed = 13 -- amikor üldöz (legyen kicsit lassabb a játékosnál)
 Config.FollowDistance = 7 -- ennyire közelít meg követés közben
 Config.CatchDistance = 4 -- ennél közelebb elkap
 
+-- Járőrözés (2. fejezet): ekkor csak akkor üldöz, ha meglát
+Config.PatrolSpeed = 7
+Config.SightDistance = 26 -- ilyen messziről lát meg
+Config.LoseSightTime = 5 -- ennyi mp után adja fel, ha nem lát
+Config.HideMinDistance = 12 -- üldözés közben ennél közelebb nem lehet elbújni előle
+
 -- Üldözés
 Config.HuntGraceTime = 6 -- ennyi mp előnyt kapsz, mielőtt elindul
 Config.CalmDuration = 10 -- egy felhúzott zenedoboz ennyi időre megnyugtatja
 Config.CalmCooldown = 25 -- ennyi idő múlva húzható fel újra ugyanaz a doboz
-Config.CaughtSafeTime = 6 -- elkapás után ennyi ideig nem bánt
+Config.CaughtSafeTime = 10 -- elkapás után ennyi ideig nem bánt
 
 Config.FirstPerson = true -- belső nézet (horrorhoz jobb); false = szabad kamera
-Config.EndingTime = 14 -- a zárókép hossza, utána újraindul a fejezet
+Config.EndingTime = 9 -- a zárókép hossza, utána jön a következő fejezet
 
--- Hangok: "rbxassetid://SZÁM" formában. Üresen hagyva egyszerűen nem szól semmi.
--- A Studio Toolbox > Audio fülén találsz ingyenes hangokat.
+-- Hangok: alapból a Roblox beépített hangjaiból áll össze minden (lásd src/client/Audio.client.luau).
+-- Ha találsz jobbat a Studio Toolbox > Audio fülén, írd ide "rbxassetid://SZÁM" formában,
+-- és azt fogja játszani helyette.
 Config.Sounds = {
-	MusicBox = "", -- a zenedoboz dallama (loopolva)
-	Ambience = "", -- halk háttérzaj az üldözés alatt
+	MusicBox = "", -- a zenedoboz dallama (ismétlődik)
 	LightsOut = "", -- amikor lekapcsolnak a fények
+	Spotted = "", -- amikor meglát
 	Caught = "", -- amikor elkap
 	Pickup = "", -- tárgy felvétele
+	Door = "", -- ajtó, szekrény
+	Knock = "", -- kopogás a falban
 }
 
 return Config

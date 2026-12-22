@@ -3,6 +3,7 @@
 -- Feliratok, aktuális cél, cetli, elsötétülés, záróképernyő.
 -- A szervertől a "StoryEvent" csatornán kapja, hogy mit mutasson.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -225,6 +226,49 @@ endingSubtitle.TextColor3 = PINK
 endingSubtitle.TextTransparency = 1
 endingSubtitle.ZIndex = 11
 
+-- Vissza a menübe (bal alul). Kétszer kell megnyomni, hogy véletlenül ne lépj ki.
+local menuButton = Instance.new("TextButton")
+menuButton.Name = "MenuButton"
+menuButton.AnchorPoint = Vector2.new(0, 1)
+menuButton.Position = UDim2.new(0, 12, 1, -8)
+menuButton.Size = UDim2.new(0, 150, 0, 28)
+menuButton.BackgroundColor3 = Color3.fromRGB(20, 16, 22)
+menuButton.BackgroundTransparency = 0.5
+menuButton.TextColor3 = Color3.fromRGB(220, 215, 225)
+menuButton.Font = FONT
+menuButton.TextSize = 14
+menuButton.Text = "Chapters [M]"
+menuButton.Parent = gui
+roundCorners(menuButton, 8)
+
+-- Fejezetválasztó
+local menu = Instance.new("Frame")
+menu.Name = "Menu"
+menu.Size = UDim2.new(1, 0, 1, 0)
+menu.BackgroundColor3 = Color3.fromRGB(16, 12, 20)
+menu.BackgroundTransparency = 0.15
+menu.ZIndex = 20
+menu.Visible = false
+menu.Parent = gui
+
+local menuTitle = label(menu, "Title", 56)
+menuTitle.AnchorPoint = Vector2.new(0.5, 0)
+menuTitle.Position = UDim2.new(0.5, 0, 0.1, 0)
+menuTitle.Size = UDim2.new(0.9, 0, 0, 64)
+menuTitle.Font = Enum.Font.GothamBold
+menuTitle.TextColor3 = PINK
+menuTitle.Text = "Silvertune"
+menuTitle.ZIndex = 21
+
+local menuHint = label(menu, "Hint", 18)
+menuHint.AnchorPoint = Vector2.new(0.5, 1)
+menuHint.Position = UDim2.new(0.5, 0, 0.92, 0)
+menuHint.Size = UDim2.new(0.9, 0, 0, 50)
+menuHint.TextColor3 = Color3.fromRGB(200, 195, 210)
+menuHint.ZIndex = 21
+
+local cards: { TextButton } = {}
+
 -------------------------------------------------------------------------------
 -- Működés
 -------------------------------------------------------------------------------
@@ -278,6 +322,99 @@ local function resetScreen()
 	endingTitle.TextTransparency = 1
 	endingSubtitle.TextTransparency = 1
 end
+
+local function pickChapter(number: number)
+	if menu.Visible then
+		storyEvent:FireServer("PickChapter", number)
+	end
+end
+
+-- A kártyák első megnyitáskor készülnek el; utána csak a szövegük frissül.
+local function showMenu(payload)
+	local count = #payload.chapters
+	for number, chapter in payload.chapters do
+		local card = cards[number]
+		if not card then
+			card = Instance.new("TextButton")
+			card.Name = "Chapter" .. number
+			card.AnchorPoint = Vector2.new(0.5, 0.5)
+			card.Position = UDim2.new(0.5 + (number - (count + 1) / 2) * 0.29, 0, 0.5, 0)
+			card.Size = UDim2.new(0.27, 0, 0.36, 0)
+			card.Font = FONT
+			card.TextSize = 22
+			card.TextWrapped = true
+			card.ZIndex = 21
+			card.Modal = true -- belső nézetben ez szabadítja fel az egeret
+			card.Parent = menu
+			roundCorners(card, 14)
+			card.Activated:Connect(function()
+				pickChapter(number)
+			end)
+			cards[number] = card
+		end
+		local open = number <= payload.unlocked
+		local status = if open then "" else "\n\nLocked - finish chapter " .. (number - 1)
+		if open and payload.players > 1 then
+			status = "\n\nVotes: " .. chapter.votes .. " / " .. payload.players
+		end
+		card.Text = "Chapter " .. number .. "\n" .. chapter.title .. status
+		card.BackgroundColor3 = if open then Color3.fromRGB(70, 45, 65) else Color3.fromRGB(32, 28, 36)
+		card.TextColor3 = if open then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(120, 115, 128)
+	end
+	menuHint.Text = "Click a chapter or press its number.\nEndings found: " .. payload.endings .. " / 3"
+	if not menu.Visible then
+		menu.Visible = true
+		menuButton.Visible = false
+		if UserInputService.GamepadEnabled then
+			GuiService.SelectedObject = cards[1]
+		end
+	end
+end
+
+local function hideMenu()
+	menu.Visible = false
+	menuButton.Visible = true
+	GuiService.SelectedObject = nil
+end
+
+local confirmUntil = 0
+
+local function askForMenu()
+	if menu.Visible then
+		return
+	end
+	if os.clock() < confirmUntil then
+		confirmUntil = 0
+		menuButton.Text = "Chapters [M]"
+		storyEvent:FireServer("ReturnToMenu")
+		return
+	end
+	confirmUntil = os.clock() + 3
+	menuButton.Text = "Leave? Press again"
+	task.delay(3, function()
+		if os.clock() >= confirmUntil then
+			menuButton.Text = "Chapters [M]"
+		end
+	end)
+end
+
+local NUMBER_KEYS = {
+	[Enum.KeyCode.One] = 1,
+	[Enum.KeyCode.Two] = 2,
+	[Enum.KeyCode.Three] = 3,
+}
+
+menuButton.Activated:Connect(askForMenu)
+UserInputService.InputBegan:Connect(function(input, typing)
+	if typing then
+		return -- a chatbe ír
+	end
+	if input.KeyCode == Enum.KeyCode.M then
+		askForMenu()
+	elseif NUMBER_KEYS[input.KeyCode] then
+		pickChapter(NUMBER_KEYS[input.KeyCode])
+	end
+end)
 
 local effects = {}
 
@@ -348,6 +485,10 @@ storyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		tween(endingTitle, 1.2, { TextTransparency = 1 })
 		tween(endingSubtitle, 1.2, { TextTransparency = 1 })
 		tween(overlay, 1.2, { BackgroundTransparency = 1 })
+	elseif kind == "Menu" then
+		showMenu(payload)
+	elseif kind == "MenuClosed" then
+		hideMenu()
 	elseif kind == "Reset" then
 		resetScreen()
 	end

@@ -47,6 +47,7 @@ Config.Theo = {
 Config.TheoSpeed = 10.5 -- az elején ilyen gyors
 Config.TheoSpeedPerCandle = 0.6 -- minden meggyújtott gyertyával ennyivel gyorsul
 Config.CandleSafeRadius = 9 -- egy égő gyertyától ilyen messze még nem bánthat
+Config.MenuVoteTime = 15 -- a fejezetválasztóban az első szavazat után ennyi ideig várunk a többiekre
 Config.VoteTime = 20 -- több játékosnál ennyi ideig lehet szavazni a befejezésről
 
 -- Mozgás
@@ -370,6 +371,73 @@ return Story
       </Properties>
       <Item class="ModuleScript" referent="RBX7">
         <Properties>
+          <string name="Name">Ballot</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Szavazás: mindenki választhat (és meggondolhatja magát), a többség dönt;
+-- döntetlennél az elsőként leadott. Akkor ér véget, ha mindenki szavazott,
+-- vagy az első szavazat után letelt az idő.
+
+local Players = game:GetService("Players")
+
+local Ballot = {}
+
+function Ballot.new()
+	local votes: { [Player]: any } = {}
+	local order = {}
+	local firstVoteAt: number? = nil
+	local ballot = {}
+
+	function ballot.cast(player: Player, option)
+		votes[player] = option
+		table.insert(order, option)
+		firstVoteAt = firstVoteAt or os.clock()
+	end
+
+	-- Hány szavazat van az egyes lehetőségeken (csak a jelenlévőké számít).
+	function ballot.counts()
+		local counts = {}
+		for _, player in Players:GetPlayers() do
+			local option = votes[player]
+			if option ~= nil then
+				counts[option] = (counts[option] or 0) + 1
+			end
+		end
+		return counts
+	end
+
+	local function everyoneVoted(): boolean
+		local players = Players:GetPlayers()
+		for _, player in players do
+			if votes[player] == nil then
+				return false
+			end
+		end
+		return #players > 0
+	end
+
+	function ballot.wait(seconds: number)
+		while not everyoneVoted() and not (firstVoteAt and os.clock() - firstVoteAt > seconds) do
+			task.wait(0.2)
+		end
+		local counts = ballot.counts()
+		local winner = order[1]
+		for _, option in order do
+			if (counts[option] or 0) > (counts[winner] or 0) then
+				winner = option
+			end
+		end
+		return winner
+	end
+
+	return ballot
+end
+
+return Ballot
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX8">
+        <Properties>
           <string name="Name">Chapter1</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
 -- 1. fejezet: The Guest. Fentről lefelé olvasható, minden sor egy lépés a történetben.
@@ -519,7 +587,7 @@ return Chapter1
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX8">
+      <Item class="ModuleScript" referent="RBX9">
         <Properties>
           <string name="Name">Chapter2</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -635,7 +703,7 @@ return Chapter2
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX9">
+      <Item class="ModuleScript" referent="RBX10">
         <Properties>
           <string name="Name">Chapter3</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -645,6 +713,7 @@ return Chapter2
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Ballot = require(script.Parent:WaitForChild("Ballot"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -671,55 +740,25 @@ function Chapter3.prepare(stage)
 	stage.setVisible(map.secretPanel, false)
 end
 
--- Szavazás: mindenki választ egy tárgyat, a többség dönt; döntetlennél az elsőként leadott.
--- Az első szavazat után Config.VoteTime másodperc van hátra.
+-- A választható tárgyakat bekapcsolja, és megvárja a szavazás végét.
 local function vote(stage, options): string
-	local votes: { [Player]: string } = {}
-	local order: { string } = {}
-	local deadline = math.huge
-
+	local ballot = Ballot.new()
 	for _, option in options do
 		local prompt = stage.getPrompt(option.part)
 		prompt.ActionText = option.action
 		prompt.ObjectText = option.object
 		prompt.Enabled = true
 		stage.track(prompt.Triggered:Connect(function(player: Player)
-			votes[player] = option.name
-			table.insert(order, option.name)
-			deadline = math.min(deadline, os.clock() + Config.VoteTime)
+			ballot.cast(player, option.name)
 			stage.sound("Pickup")
 			if #Players:GetPlayers() > 1 then
 				stage.remark(Text.Voted, player)
 			end
 		end))
 	end
-
-	local function everyoneVoted(): boolean
-		local players = Players:GetPlayers()
-		for _, player in players do
-			if not votes[player] then
-				return false
-			end
-		end
-		return #players > 0
-	end
-
-	while not everyoneVoted() and os.clock() < deadline do
-		task.wait(0.2)
-	end
+	local winner = ballot.wait(Config.VoteTime)
 	for _, option in options do
 		stage.getPrompt(option.part).Enabled = false
-	end
-
-	local counts: { [string]: number } = {}
-	for _, name in votes do
-		counts[name] = (counts[name] or 0) + 1
-	end
-	local winner = order[1]
-	for _, name in order do
-		if (counts[name] or 0) > (counts[winner] or 0) then
-			winner = name
-		end
 	end
 	return winner
 end
@@ -839,14 +878,14 @@ function Chapter3.run(stage)
 	end
 	task.wait(4.5)
 	stage.sayAll(Text[choice].Lines)
-	stage.ending(Text[choice].Ending)
+	stage.ending(Text[choice].Ending, choice)
 end
 
 return Chapter3
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX10">
+      <Item class="ModuleScript" referent="RBX11">
         <Properties>
           <string name="Name">Companion</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -1409,14 +1448,15 @@ return Companion
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBX11">
+      <Item class="Script" referent="RBX12">
         <Properties>
           <string name="Name">Main</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
--- Belépési pont a szerveren: felépíti a pályát, létrehozza a lányt, lejátssza a fejezetet,
--- majd mindent töröl, és jön a következő fejezet.
+-- Belépési pont a szerveren: felépíti a pályát és Lumit, megmutatja a fejezetválasztót,
+-- lejátssza a fejezetet, majd mindent töröl. A fejezetek egymás után jönnek,
+-- a legutolsó után (vagy ha a játékosok kérik) újra a menü.
 --
--- Teszteléshez a kezdő fejezet a Studio parancssorából állítható (Play előtt):
+-- Teszteléshez a menü átugorható a Studio parancssorából (Play előtt):
 --   workspace:SetAttribute("StartChapter", 2)
 
 local Players = game:GetService("Players")
@@ -1425,6 +1465,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
 local Companion = require(script.Parent:WaitForChild("Companion"))
 local Stage = require(script.Parent:WaitForChild("Stage"))
+local Progress = require(script.Parent:WaitForChild("Progress"))
+local Menu = require(script.Parent:WaitForChild("Menu"))
 
 local CHAPTERS = {
 	require(script.Parent:WaitForChild("Chapter1")),
@@ -1432,53 +1474,116 @@ local CHAPTERS = {
 	require(script.Parent:WaitForChild("Chapter3")),
 }
 
--- Ezen az egy csatornán beszél a szerver és a kliens (szöveg, cél, hang, effektek).
+-- Ezen az egy csatornán beszél a szerver és a kliens (szöveg, cél, hang, menü, effektek).
 local storyEvent = Instance.new("RemoteEvent")
 storyEvent.Name = "StoryEvent"
 storyEvent.Parent = ReplicatedStorage
 
-local current = workspace:GetAttribute("StartChapter")
-if type(current) ~= "number" or not CHAPTERS[current] then
-	current = 1
+Progress.start()
+
+-- Kik kérték fejezet közben, hogy menjünk vissza a menübe. Csak akkor lépünk ki, ha mindenki.
+local wantsMenu: { [Player]: boolean } = {}
+local inChapter = false
+
+local function countWantsMenu(): number
+	local count = 0
+	for _, player in Players:GetPlayers() do
+		if wantsMenu[player] then
+			count += 1
+		end
+	end
+	return count
 end
 
-while true do
-	local chapter = CHAPTERS[current]
-	local map = MapBuilder.build()
-	local companion = Companion.new(map.companionStart, map.folder)
-	local stage = Stage.new(map, companion, storyEvent)
+storyEvent.OnServerEvent:Connect(function(player: Player, kind: any)
+	if kind == "ReturnToMenu" and inChapter and not wantsMenu[player] then
+		wantsMenu[player] = true
+		local total = #Players:GetPlayers()
+		if total > 1 then
+			local text = string.format("%d of %d players want to go back to the chapter menu. [M]", countWantsMenu(), total)
+			storyEvent:FireAllClients("Dialogue", { speaker = "", text = text, duration = 4 })
+		end
+	end
+end)
 
-	-- Mindenki friss karakterrel indul az előszobában.
-	storyEvent:FireAllClients("Reset")
+local function respawnEveryone()
 	for _, player in Players:GetPlayers() do
 		task.spawn(function()
 			player:LoadCharacter()
 		end)
 	end
+end
 
-	local ok, problem = pcall(function()
-		if chapter.prepare then
-			chapter.prepare(stage)
+-- Lejátssza a fejezetet. Eredmény: "done", "menu" (kiléptek) vagy "error".
+local function play(number: number, stage): string
+	local chapter = CHAPTERS[number]
+	local result = nil
+	stage.onEnding = function(ending: string?)
+		Progress.complete(number, ending)
+	end
+
+	wantsMenu = {}
+	inChapter = true
+	local thread = task.spawn(function()
+		local ok, problem = pcall(function()
+			if chapter.prepare then
+				chapter.prepare(stage)
+			end
+			stage.begin(number, chapter.Title, chapter.Mood)
+			chapter.run(stage)
+		end)
+		if not ok then
+			warn("[Main] Hiba a fejezet futása közben:", problem)
 		end
-		stage.begin(current, chapter.Title, chapter.Mood)
-		chapter.run(stage)
+		result = if ok then "done" else "error"
 	end)
+	while not result do
+		task.wait(0.2)
+		local total = #Players:GetPlayers()
+		if not result and total > 0 and countWantsMenu() >= total then
+			task.cancel(thread)
+			result = "menu"
+		end
+	end
+	inChapter = false
+	return result
+end
+
+local current = workspace:GetAttribute("StartChapter")
+if type(current) ~= "number" or not CHAPTERS[current] then
+	current = nil -- nil = a menü dönt
+end
+
+while true do
+	local map = MapBuilder.build()
+	local companion = Companion.new(map.companionStart, map.folder)
+	local stage = Stage.new(map, companion, storyEvent)
+	stage.setLighting("cozy")
+	storyEvent:FireAllClients("Reset")
+	respawnEveryone()
+
+	if not current then
+		current = Menu.choose(storyEvent, CHAPTERS)
+		respawnEveryone() -- a menü alatt elkóborolhattak
+	end
+
+	local result = play(current, stage)
 	stage.cleanup()
 	companion:destroy()
 	map.folder:Destroy()
 
-	if ok then
-		current = current % #CHAPTERS + 1
+	if result == "done" and current < #CHAPTERS then
+		current += 1
+	elseif result == "error" then
+		task.wait(3) -- hiba után ugyanaz a fejezet indul újra
 	else
-		-- Hiba után ugyanaz a fejezet indul újra.
-		warn("[Main] Hiba a fejezet futása közben:", problem)
-		task.wait(3)
+		current = nil
 	end
 end
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX12">
+      <Item class="ModuleScript" referent="RBX13">
         <Properties>
           <string name="Name">MapBuilder</string>
           <ProtectedString name="Source"><![CDATA[--!strict
@@ -2075,7 +2180,270 @@ return MapBuilder
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX13">
+      <Item class="ModuleScript" referent="RBX14">
+        <Properties>
+          <string name="Name">Menu</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Fejezetválasztó: megmutatja mindenkinek a menüt, és visszaadja, melyik fejezet nyert.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ballot = require(script.Parent:WaitForChild("Ballot"))
+local Progress = require(script.Parent:WaitForChild("Progress"))
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local Menu = {}
+
+function Menu.choose(storyEvent: RemoteEvent, chapters): number
+	local ballot = Ballot.new()
+	local connections = {}
+
+	local function unlocked(): number
+		return math.min(Progress.groupUnlocked(), #chapters)
+	end
+
+	local function show(player: Player)
+		local counts = ballot.counts()
+		local list = {}
+		for number, chapter in chapters do
+			table.insert(list, { title = chapter.Title, votes = counts[number] or 0 })
+		end
+		storyEvent:FireClient(player, "Menu", {
+			chapters = list,
+			unlocked = unlocked(),
+			endings = Progress.endingsSeen(player),
+			players = #Players:GetPlayers(),
+		})
+	end
+
+	local function showAll()
+		for _, player in Players:GetPlayers() do
+			show(player)
+		end
+	end
+
+	table.insert(connections, storyEvent.OnServerEvent:Connect(function(player: Player, kind: any, number: any)
+		-- A kliens bármit küldhet, ezért csak létező, megnyitott fejezetet fogadunk el.
+		if kind == "PickChapter" and type(number) == "number" and chapters[number] and number <= unlocked() then
+			ballot.cast(player, number)
+			showAll()
+		end
+	end))
+	table.insert(connections, Players.PlayerAdded:Connect(show))
+	table.insert(connections, Progress.Changed:Connect(showAll))
+	showAll()
+
+	local choice = ballot.wait(Config.MenuVoteTime)
+	for _, connection in connections do
+		connection:Disconnect()
+	end
+	storyEvent:FireAllClients("MenuClosed")
+	return choice
+end
+
+return Menu
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX15">
+        <Properties>
+          <string name="Name">Progress</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Mentés: melyik fejezetig jutott el a játékos, és melyik befejezéseket látta.
+--
+-- A haladás csak nőhet: íráskor mindig összefésüljük azzal, ami már el van mentve,
+-- így egy hibás betöltés vagy egy másik szerver sem tudja visszaállítani.
+-- Közzé nem tett játékban a Roblox nem enged menteni; ilyenkor a haladás
+-- csak addig él, amíg a szerver fut.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local STORE_NAME = "Progress_v1"
+local ATTEMPTS = 3
+
+local Progress = {}
+
+local sessions = {} -- játékosonként: { data, dirty, saving }
+local changed = Instance.new("BindableEvent")
+Progress.Changed = changed.Event -- akkor szól, ha valakinek betöltődött vagy nőtt a haladása
+
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[Progress] A mentés most nem elérhető (a játék nincs közzétéve?):", result)
+	end
+end
+
+local function newData()
+	return { unlocked = 1, endings = {} }
+end
+
+-- A "from" haladását beleolvasztja az "into"-ba; a hibás mezőket kihagyja.
+local function merge(into, from)
+	if type(from) ~= "table" then
+		return
+	end
+	if type(from.unlocked) == "number" then
+		into.unlocked = math.max(into.unlocked, from.unlocked)
+	end
+	if type(from.endings) == "table" then
+		for name, seen in from.endings do
+			if seen == true then
+				into.endings[name] = true
+			end
+		end
+	end
+end
+
+local function keyOf(player: Player): string
+	return "player_" .. player.UserId
+end
+
+-- Néhányszor megpróbálja, egyre hosszabb szünetekkel.
+local function attempt(action)
+	local ok, result = false, nil
+	for try = 1, ATTEMPTS do
+		ok, result = pcall(action)
+		if ok then
+			break
+		elseif try < ATTEMPTS then
+			task.wait(try * 2)
+		end
+	end
+	return ok, result
+end
+
+local function save(player: Player)
+	local session = sessions[player]
+	if not store or not session or not session.dirty or session.saving then
+		return
+	end
+	session.saving = true
+	while session.dirty do
+		session.dirty = false -- ha mentés közben változik, a ciklus újra ment
+		local ok, problem = attempt(function()
+			store:UpdateAsync(keyOf(player), function(old)
+				local merged = newData()
+				merge(merged, old)
+				merge(merged, session.data)
+				return merged
+			end)
+		end)
+		if not ok then
+			session.dirty = true -- percenként és kilépéskor újra megpróbáljuk
+			warn("[Progress] Nem sikerült menteni:", problem)
+			break
+		end
+	end
+	session.saving = false
+end
+
+local function load(player: Player)
+	if sessions[player] then
+		return
+	end
+	local session = { data = newData(), dirty = false, saving = false }
+	sessions[player] = session
+	if store then
+		local ok, result = attempt(function()
+			return store:GetAsync(keyOf(player))
+		end)
+		if ok then
+			merge(session.data, result)
+		else
+			warn("[Progress] Nem sikerült betölteni:", result)
+		end
+	end
+	changed:Fire()
+end
+
+function Progress.start()
+	Players.PlayerAdded:Connect(load)
+	for _, player in Players:GetPlayers() do
+		task.spawn(load, player)
+	end
+	Players.PlayerRemoving:Connect(function(player: Player)
+		save(player)
+		-- Ha épp fut egy mentés, azt még megvárjuk.
+		while sessions[player] and sessions[player].saving do
+			task.wait(0.1)
+		end
+		sessions[player] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			for player in sessions do
+				task.spawn(save, player) -- csak akkor ír, ha van mentetlen haladás
+			end
+		end
+	end)
+	-- Leálláskor a szerver legfeljebb 25 másodpercet vár a függő mentésekre.
+	game:BindToClose(function()
+		local deadline = os.clock() + 25
+		for player in sessions do
+			task.spawn(save, player)
+		end
+		local pending = true
+		while pending and os.clock() < deadline do
+			pending = false
+			for _, session in sessions do
+				pending = pending or session.saving
+			end
+			task.wait(0.1)
+		end
+	end)
+end
+
+-- A legtovább jutott jelenlévő játékos haladása: a barátai vele tarthatnak.
+function Progress.groupUnlocked(): number
+	local unlocked = 1
+	for _, session in sessions do
+		unlocked = math.max(unlocked, session.data.unlocked)
+	end
+	return unlocked
+end
+
+function Progress.endingsSeen(player: Player): number
+	local count = 0
+	local session = sessions[player]
+	if session then
+		for _ in session.data.endings do
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Mindenkinek jóváírja, aki a fejezet végén jelen van, és rögtön menti.
+function Progress.complete(chapter: number, ending: string?)
+	for _, player in Players:GetPlayers() do
+		local session = sessions[player]
+		if session then
+			local update = { unlocked = chapter + 1, endings = {} }
+			if ending then
+				update.endings[ending] = true
+			end
+			merge(session.data, update)
+			session.dirty = true
+			task.spawn(save, player)
+		end
+	end
+	changed:Fire()
+end
+
+return Progress
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX16">
         <Properties>
           <string name="Name">Stage</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2474,7 +2842,11 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		task.wait(4)
 	end
 
-	function stage.ending(payload)
+	-- ending: a befejezés neve, ha a fejezetnek több is van (a mentéshez).
+	function stage.ending(payload, ending: string?)
+		if stage.onEnding then
+			stage.onEnding(ending)
+		end
 		storyEvent:FireAllClients("Ending", payload)
 		task.wait(Config.EndingTime)
 	end
@@ -2621,19 +2993,19 @@ return Stage
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX14">
+  <Item class="StarterPlayer" referent="RBX17">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX15">
+    <Item class="StarterPlayerScripts" referent="RBX18">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="RBX16">
+      <Item class="Folder" referent="RBX19">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX17">
+        <Item class="LocalScript" referent="RBX20">
           <Properties>
             <string name="Name">Audio</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2829,7 +3201,7 @@ end)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX18">
+        <Item class="LocalScript" referent="RBX21">
           <Properties>
             <string name="Name">Main</string>
             <ProtectedString name="Source"><![CDATA[--!strict
@@ -2837,6 +3209,7 @@ end)
 -- Feliratok, aktuális cél, cetli, elsötétülés, záróképernyő.
 -- A szervertől a "StoryEvent" csatornán kapja, hogy mit mutasson.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -3059,6 +3432,49 @@ endingSubtitle.TextColor3 = PINK
 endingSubtitle.TextTransparency = 1
 endingSubtitle.ZIndex = 11
 
+-- Vissza a menübe (bal alul). Kétszer kell megnyomni, hogy véletlenül ne lépj ki.
+local menuButton = Instance.new("TextButton")
+menuButton.Name = "MenuButton"
+menuButton.AnchorPoint = Vector2.new(0, 1)
+menuButton.Position = UDim2.new(0, 12, 1, -8)
+menuButton.Size = UDim2.new(0, 150, 0, 28)
+menuButton.BackgroundColor3 = Color3.fromRGB(20, 16, 22)
+menuButton.BackgroundTransparency = 0.5
+menuButton.TextColor3 = Color3.fromRGB(220, 215, 225)
+menuButton.Font = FONT
+menuButton.TextSize = 14
+menuButton.Text = "Chapters [M]"
+menuButton.Parent = gui
+roundCorners(menuButton, 8)
+
+-- Fejezetválasztó
+local menu = Instance.new("Frame")
+menu.Name = "Menu"
+menu.Size = UDim2.new(1, 0, 1, 0)
+menu.BackgroundColor3 = Color3.fromRGB(16, 12, 20)
+menu.BackgroundTransparency = 0.15
+menu.ZIndex = 20
+menu.Visible = false
+menu.Parent = gui
+
+local menuTitle = label(menu, "Title", 56)
+menuTitle.AnchorPoint = Vector2.new(0.5, 0)
+menuTitle.Position = UDim2.new(0.5, 0, 0.1, 0)
+menuTitle.Size = UDim2.new(0.9, 0, 0, 64)
+menuTitle.Font = Enum.Font.GothamBold
+menuTitle.TextColor3 = PINK
+menuTitle.Text = "Silvertune"
+menuTitle.ZIndex = 21
+
+local menuHint = label(menu, "Hint", 18)
+menuHint.AnchorPoint = Vector2.new(0.5, 1)
+menuHint.Position = UDim2.new(0.5, 0, 0.92, 0)
+menuHint.Size = UDim2.new(0.9, 0, 0, 50)
+menuHint.TextColor3 = Color3.fromRGB(200, 195, 210)
+menuHint.ZIndex = 21
+
+local cards: { TextButton } = {}
+
 -------------------------------------------------------------------------------
 -- Működés
 -------------------------------------------------------------------------------
@@ -3112,6 +3528,99 @@ local function resetScreen()
 	endingTitle.TextTransparency = 1
 	endingSubtitle.TextTransparency = 1
 end
+
+local function pickChapter(number: number)
+	if menu.Visible then
+		storyEvent:FireServer("PickChapter", number)
+	end
+end
+
+-- A kártyák első megnyitáskor készülnek el; utána csak a szövegük frissül.
+local function showMenu(payload)
+	local count = #payload.chapters
+	for number, chapter in payload.chapters do
+		local card = cards[number]
+		if not card then
+			card = Instance.new("TextButton")
+			card.Name = "Chapter" .. number
+			card.AnchorPoint = Vector2.new(0.5, 0.5)
+			card.Position = UDim2.new(0.5 + (number - (count + 1) / 2) * 0.29, 0, 0.5, 0)
+			card.Size = UDim2.new(0.27, 0, 0.36, 0)
+			card.Font = FONT
+			card.TextSize = 22
+			card.TextWrapped = true
+			card.ZIndex = 21
+			card.Modal = true -- belső nézetben ez szabadítja fel az egeret
+			card.Parent = menu
+			roundCorners(card, 14)
+			card.Activated:Connect(function()
+				pickChapter(number)
+			end)
+			cards[number] = card
+		end
+		local open = number <= payload.unlocked
+		local status = if open then "" else "\n\nLocked - finish chapter " .. (number - 1)
+		if open and payload.players > 1 then
+			status = "\n\nVotes: " .. chapter.votes .. " / " .. payload.players
+		end
+		card.Text = "Chapter " .. number .. "\n" .. chapter.title .. status
+		card.BackgroundColor3 = if open then Color3.fromRGB(70, 45, 65) else Color3.fromRGB(32, 28, 36)
+		card.TextColor3 = if open then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(120, 115, 128)
+	end
+	menuHint.Text = "Click a chapter or press its number.\nEndings found: " .. payload.endings .. " / 3"
+	if not menu.Visible then
+		menu.Visible = true
+		menuButton.Visible = false
+		if UserInputService.GamepadEnabled then
+			GuiService.SelectedObject = cards[1]
+		end
+	end
+end
+
+local function hideMenu()
+	menu.Visible = false
+	menuButton.Visible = true
+	GuiService.SelectedObject = nil
+end
+
+local confirmUntil = 0
+
+local function askForMenu()
+	if menu.Visible then
+		return
+	end
+	if os.clock() < confirmUntil then
+		confirmUntil = 0
+		menuButton.Text = "Chapters [M]"
+		storyEvent:FireServer("ReturnToMenu")
+		return
+	end
+	confirmUntil = os.clock() + 3
+	menuButton.Text = "Leave? Press again"
+	task.delay(3, function()
+		if os.clock() >= confirmUntil then
+			menuButton.Text = "Chapters [M]"
+		end
+	end)
+end
+
+local NUMBER_KEYS = {
+	[Enum.KeyCode.One] = 1,
+	[Enum.KeyCode.Two] = 2,
+	[Enum.KeyCode.Three] = 3,
+}
+
+menuButton.Activated:Connect(askForMenu)
+UserInputService.InputBegan:Connect(function(input, typing)
+	if typing then
+		return -- a chatbe ír
+	end
+	if input.KeyCode == Enum.KeyCode.M then
+		askForMenu()
+	elseif NUMBER_KEYS[input.KeyCode] then
+		pickChapter(NUMBER_KEYS[input.KeyCode])
+	end
+end)
 
 local effects = {}
 
@@ -3182,6 +3691,10 @@ storyEvent.OnClientEvent:Connect(function(kind: string, payload: any)
 		tween(endingTitle, 1.2, { TextTransparency = 1 })
 		tween(endingSubtitle, 1.2, { TextTransparency = 1 })
 		tween(overlay, 1.2, { BackgroundTransparency = 1 })
+	elseif kind == "Menu" then
+		showMenu(payload)
+	elseif kind == "MenuClosed" then
+		hideMenu()
 	elseif kind == "Reset" then
 		resetScreen()
 	end

@@ -32,9 +32,9 @@ const CLASSES = {
   Folder: "", Model: "PrimaryPart", Part: PART, SpawnLocation: PART + " Neutral", PointLight: "Range Brightness Color Enabled", ProximityPrompt: "ActionText ObjectText HoldDuration MaxActivationDistance RequiresLineOfSight Enabled",
   WeldConstraint: "Part0 Part1", Humanoid: "WalkSpeed Health DisplayName RigType HipHeight", Animator: "", Animation: "AnimationId", BindableEvent: "", RemoteEvent: "", Decal: "",
   HumanoidDescription: "HeadColor LeftArmColor RightArmColor TorsoColor LeftLegColor RightLegColor HairAccessory Face Shirt Pants", ColorCorrectionEffect: "Saturation Contrast TintColor",
-  BillboardGui: "Size StudsOffset MaxDistance", ScreenGui: "ResetOnSpawn IgnoreGuiInset", Frame: GUI, TextLabel: TXT, TextButton: TXT + " Modal", UICorner: "CornerRadius", UIStroke: "Color Thickness Transparency", UIPadding: "PaddingLeft PaddingRight",
-  Sound: "SoundId Looped Volume PlaybackSpeed RollOffMinDistance RollOffMaxDistance IsPlaying", Player: "Character CameraMode DisplayName", PlayerGui: "",
-  Lighting: "ClockTime Brightness Ambient OutdoorAmbient FogColor FogStart FogEnd ExposureCompensation", Workspace: "", Script: "", Service: "LocalPlayer",
+  DataStore: "", BillboardGui: "Size StudsOffset MaxDistance", ScreenGui: "ResetOnSpawn IgnoreGuiInset", Frame: GUI, TextLabel: TXT, TextButton: TXT + " Modal", UICorner: "CornerRadius", UIStroke: "Color Thickness Transparency", UIPadding: "PaddingLeft PaddingRight",
+  Sound: "SoundId Looped Volume PlaybackSpeed RollOffMinDistance RollOffMaxDistance IsPlaying", Player: "Character CameraMode DisplayName UserId", PlayerGui: "",
+  Lighting: "ClockTime Brightness Ambient OutdoorAmbient FogColor FogStart FogEnd ExposureCompensation", Workspace: "", Script: "", Service: "LocalPlayer SelectedObject GamepadEnabled",
 };
 const EVENTS = { ProximityPrompt: ["Triggered"], BindableEvent: ["Event"], RemoteEvent: ["OnServerEvent", "OnClientEvent"], Player: ["CharacterAdded"], Humanoid: ["Running"], TextButton: ["Activated"], Service: ["PlayerAdded", "PlayerRemoving", "InputBegan"] };
 const DEFAULTS = { Transparency: 0, CanCollide: true, Enabled: true, Brightness: 1, Health: 100, WalkSpeed: 16, IsPlaying: false, Visible: true, BackgroundTransparency: 0, LocalTransparencyModifier: 0, Size: new V3(2, 2, 2), MaxActivationDistance: 10 };
@@ -95,7 +95,7 @@ const R = {
     if (o instanceof Inst) {
       if (k === "Name") { o.name = v; return; } if (k === "Parent") { o.setParent(v); return; }
       if (!o.allowed.has(k)) err(`${o.cls} "${o.name}": nem írható: ${k}`, l);
-      if (v === undefined && k !== "Character") err(`${o.cls}.${k} = nil`, l);
+      if (v === undefined && k !== "Character" && k !== "SelectedObject") err(`${o.cls}.${k} = nil`, l);
       if (["Color", "BackgroundColor3", "TextColor3", "Ambient"].includes(k) && v.kind !== "Color3") err(`${k}: nem Color3`, l);
       if (["Brightness", "Transparency", "WalkSpeed", "FogEnd", "Volume", "PlaybackSpeed"].includes(k) && typeof v !== "number") err(`${k}: nem szám`, l);
       if (o.isPart && k === "Position") { o.p.CFrame = new CF(v, o.p.CFrame.LookVector); gridDirty = true; return; }
@@ -122,7 +122,7 @@ const services = {}; const service = (n) => services[n] ??= new Inst(n === "Work
 const workspace = service("Workspace");
 const color = (r, g, b) => { if ([r, g, b].some((v) => !(v >= 0 && v <= 255))) throw new Error("rossz szín"); return new Val("Color3", { r, g, b }); };
 const G = {
-  game: { GetService: function* (n) { return [service(n)]; } }, workspace,
+  game: { GetService: function* (n) { return [service(n)]; }, BindToClose: function* () { return []; } }, workspace,
   Instance: T({ new: fn((c) => new Inst(c)) }), Vector3: T({ new: fn((...a) => new V3(...a)) }), Vector2: T({ new: fn((x, y) => new Val("Vector2", { x, y })) }),
   CFrame: T({ new: fn((...a) => a[0] instanceof V3 ? new CF(a[0]) : new CF(new V3(...a))), lookAt: fn((a, b) => new CF(a, b.add(a.mul(-1)).Unit)), Angles: fn(() => new CF()) }),
   Color3: T({ fromRGB: fn(color) }), UDim2: T({ new: fn((...a) => { if (a.length !== 4) throw new Error("UDim2.new: 4 szám kell"); return new Val("UDim2", { a }); }) }), UDim: T({ new: fn((...a) => new Val("UDim", { a })) }),
@@ -131,8 +131,8 @@ const G = {
   math: T({ huge: Infinity, abs: fn(Math.abs), max: fn(Math.max), min: fn(Math.min), sin: fn(Math.sin), rad: fn((d) => d * Math.PI / 180), clamp: fn((v, a, b) => Math.min(Math.max(v, a), b)), random: fn((a, b) => a === undefined ? random() : b === undefined ? 1 + Math.floor(random() * a) : a + Math.floor(random() * (b - a + 1))) }),
   string: T({ format: fn((f, ...a) => f.replace(/%[ds]/g, () => String(a.shift()))) }), utf8: T({ len: fn((s) => [...s].length) }), os: T({ clock: fn(() => now + 1000) }),
   table: T({ insert: fn((t, v) => { t.m.set(list(t).length + 1, v); }) }),
-  task: T({ wait: function* (s = 0) { yield { wait: Math.max(s, 1 / 60) }; return [s]; }, spawn: function* (f, ...a) { spawn(f, a, current); return []; }, delay: function* (s, f, ...a) { const o = current; at(now + s, () => spawn(f, a, o)); return []; } }),
-  pcall: function* (f, ...a) { try { return [true, ...(yield* R.call(f, a))]; } catch (e) { errors.push(e.message + " (pcall elkapta)"); return [false, e.message]; } },
+  task: T({ wait: function* (s = 0) { yield { wait: Math.max(s, 1 / 60) }; return [s]; }, spawn: function* (f, ...a) { return [spawn(f, a, current)]; }, cancel: function* (t) { if (!t?.g) throw new Error("task.cancel: nem szál"); t.dead = true; return []; }, delay: function* (s, f, ...a) { const o = current; at(now + s, () => spawn(f, a, o)); return []; } }),
+  pcall: function* (f, ...a) { try { return [true, ...(yield* R.call(f, a))]; } catch (e) { if (!e.message.includes("DataStore")) errors.push(e.message + " (pcall elkapta)"); return [false, e.message]; } },
   setmetatable: fn((t, m) => (t.meta = m, t)), tostring: fn(String), type: fn(typeOf), typeof: fn(typeOf), warn: fn((...a) => { warnings.push(a.join(" ")); }), print: fn((...a) => { console.log(...a); }),
   require: function* (s) { if (!s?.path) throw new Error("require: nem modul"); if (!s.loaded) { const o = current; current = s.path; s.loaded = yield* compile(readFileSync(ROOT + s.path, "utf8"), s.path)(R)(); current = o; } return s.loaded; },
 };
@@ -141,18 +141,22 @@ Object.assign(METHODS, {
   *GetPlayers() { return [arr([...players])]; }, *AddTag(i, t) { (i.tags ??= new Set()).add(t); this.sig("+" + t).fire(i); return []; }, *GetInstanceAddedSignal(t) { return [this.sig("+" + t)]; }, *GetTagged(t) { return [arr([...workspace.desc()].filter((i) => i.tags?.has(t)))]; },
   *AddItem(i, s) { at(now + s, () => { if (!i.dead) i.setParent(null); }); return []; },
   *Create(i, info, goal) { for (const k of goal.m.keys()) if (!i.allowed.has(k)) throw new Error(`Tween: ${i.cls}.${k}`); return [new Val("Tween", { *Play() { at(now + info.s, () => { for (const [k, v] of goal.m) if (!i.dead) R.setindex(i, k, v); }); return []; } })]; },
+  *GetDataStore() { if (NOSAVE) throw new Error("DataStore: you must publish this place"); return [new Inst("DataStore")]; },
+  *GetAsync(k) { yield { wait: 0.3 }; flaky(); return [fromJson(store[k])]; },
+  *UpdateAsync(k, f) { yield { wait: 0.3 }; flaky(); const [v] = yield* R.call(f, [fromJson(store[k])]); store[k] = toJson(v); return [v]; },
   *CreateHumanoidModelFromDescription() { return [rig("Lumi")]; },
   *CreatePath() { return [new Val("Path", { Status: null, *ComputeAsync(a, b) { this.w = route(a, b); this.Status = enumItem(this.w ? "PathStatus.Success" : "PathStatus.NoPath"); if (!this.w) warnings.push(`nincs útvonal: ${fmt(a)} -> ${fmt(b)}`); yield { wait: 0.02 }; return []; }, *GetWaypoints() { return [arr(this.w.map((p) => new Val("Waypoint", { Position: p })))]; } })]; },
 });
 
 // --- ütemező -----------------------------------------------------------------
 let queue = [], order = 0; const at = (t, f) => queue.push({ t, n: order++, f });
-function spawn(f, a, owner) { const g = f(...a); step(g, undefined, owner); }
-function step(g, v, owner) {
+function spawn(f, a, owner) { const th = { g: f(...a), dead: false }; step(th, undefined, owner); return th; }
+function step(th, v, owner) {
+  if (th.dead) return; const g = th.g;
   const old = current; current = owner; let r;
   try { r = g.next(v); } catch (e) { errors.push(e.message); current = old; return; }
   current = old; if (r.done) return;
-  if (r.value.signal) { const s = r.value.signal; const h = (...a) => { s.l.delete(h); step(g, a, owner); }; s.l.add(h); } else at(now + r.value.wait, () => step(g, undefined, owner));
+  if (r.value.signal) { const s = r.value.signal; const h = (...a) => { s.l.delete(h); step(th, a, owner); }; s.l.add(h); } else at(now + r.value.wait, () => step(th, undefined, owner));
 }
 
 // --- világ: falak, útkeresés, látás --------------------------------------------
@@ -181,13 +185,32 @@ for (const [dir, parentName, folder] of [["shared", "ReplicatedStorage", "Shared
 }
 const run = (p) => spawn(compile(readFileSync(ROOT + p, "utf8"), p)(R), [], p);
 
+// --- mentés: JSON-on át, mint a valódi DataStore; --flaky esetén minden második hívás elhasal
+const NOSAVE = process.argv.includes("--nosave"), FLAKY = process.argv.includes("--flaky"), RETURN = process.argv.includes("--return"), REJOIN = process.argv.includes("--rejoin"), SAVED = arg("saved", 0);
+const store = SAVED ? { player_1: { unlocked: SAVED, endings: {} } } : {}; let calls = 0;
+const flaky = () => { if (FLAKY && ++calls && random() < 0.6) throw new Error("DataStore: szándékos hiba"); };
+const toJson = (v) => v instanceof Table ? Object.fromEntries([...v.m].map(([k, x]) => { if (typeof k !== "string") throw new Error("mentés: nem szöveg kulcs"); return [k, toJson(x)]; })) : v;
+const fromJson = (v) => v && typeof v === "object" ? T(Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fromJson(x)]))) : v;
+const toServer = (pl, ...a) => service("ReplicatedStorage").find("StoryEvent").ev.OnServerEvent.fire(pl, ...a);
+let menus = 0, titles = 0, menuTimer = false; const menuUnlocked = [];
+function onMenu(p) {
+  const n = p.m.get("unlocked"); if (!menuTimer) { menuTimer = true; menus++; at(now + 2, () => { menuUnlocked.push(lastUnlocked); log(`MENÜ: ${lastUnlocked} fejezet nyitott`);
+    toServer(players[0], "PickChapter", lastUnlocked + 1); toServer(players[0], "PickChapter", "x"); toServer(players[0], "PickChapter"); // ezeket el kell utasítania
+    for (const pl of players) toServer(pl, "PickChapter", lastUnlocked); }); } lastUnlocked = n;
+}
+let lastUnlocked = 1;
+
 // --- botok ---------------------------------------------------------------------
 const players = []; let endings = 0, lastObjective = "", objectiveSince = 0; const log = (m) => VERBOSE && console.log(`${now.toFixed(1).padStart(7)}  ${m}`);
 function onServerMessage([kind, p]) {
   if (kind === "Dialogue") log(`${p.m.get("speaker") || "-"}: ${p.m.get("text")}`);
   else if (kind === "Objective") { log(`CÉL: ${p}`); lastObjective = p; objectiveSince = now; }
   else if (kind === "Effect" && p === "Caught") { stats.caught++; log("*** elkapta"); } else if (kind === "Sound" && p === "Spotted") { stats.spotted++; log("*** meglátta"); }
-  else if (kind === "Ending") { endings++; log("=== " + p.m.get("Subtitle")); } else if (kind === "Title") log(`=== ${p.m.get("Title")}: ${p.m.get("Subtitle")}`);
+  else if (kind === "Ending") { endings++; log("=== " + p.m.get("Subtitle")); } else if (kind === "Title") {
+    log(`=== ${p.m.get("Title")}: ${p.m.get("Subtitle")}`); titles++; objectiveSince = now;
+    if (RETURN && titles === 2) at(now + 60, () => { log("*** vissza a menübe"); toServer(players[0], "ReturnToMenu"); at(now + 3, () => players.slice(1).forEach((pl) => toServer(pl, "ReturnToMenu"))); });
+    if (REJOIN && titles === 2) at(now + 20, () => { const pl = players.pop(); log("*** kilép és visszajön: " + pl.name); services.Players.ev.PlayerRemoving.fire(pl); pl.p.Character.setParent(null); pl.setParent(null); at(now + 15, () => addPlayer(Number(pl.name.slice(3)))); });
+  } else if (kind === "Menu") onMenu(p); else if (kind === "MenuClosed") menuTimer = false;
 }
 const rootOf = (c) => c?.find("HumanoidRootPart"); const pos = (i) => i.p.CFrame.Position; const flat = (a, b) => Math.hypot(a.X - b.X, a.Z - b.Z);
 function walk(root, target, speed, dt) { const d = target.add(pos(root).mul(-1)); const f = new V3(d.X, 0, d.Z), m = f.Magnitude; if (m < 0.05) { root.p.AssemblyLinearVelocity = new V3(); return true; } const s = Math.min(m, speed * dt); root.p.AssemblyLinearVelocity = f.mul(speed / m); pivot(root.parent, new CF(new V3(pos(root).X + f.X * s / m, 3, pos(root).Z + f.Z * s / m), f.Unit)); return s === m; }
@@ -208,20 +231,26 @@ function bot(pl, dt) {
   if (d <= Math.min(goal.p.MaxActivationDistance, 7)) { pl.busy = now + 0.3 + random() * 5; if (goal.p.ActionText === "Hide") stats.hid++; goal.ev.Triggered.fire(pl); pl.path = null; return; }
   while (pl.path.length > 1 && flat(pl.path[0], pos(root)) < 0.8) pl.path.shift(); walk(root, pl.path[0], pl.p.Character.find("Humanoid").p.WalkSpeed, dt);
 }
-function addPlayer(i) { const pl = new Inst("Player", "Bot" + i); pl.p.DisplayName = "Bot" + i; new Inst("PlayerGui", "PlayerGui").setParent(pl); pl.setParent(services.Players); players.push(pl); services.Players.ev.PlayerAdded.fire(pl); loadCharacter(pl); }
+function addPlayer(i) { const pl = new Inst("Player", "Bot" + i); pl.p.DisplayName = "Bot" + i; pl.p.UserId = i; new Inst("PlayerGui", "PlayerGui").setParent(pl); pl.setParent(services.Players); players.push(pl); services.Players.ev.PlayerAdded.fire(pl); loadCharacter(pl); }
 
 if (START > 1) workspace.attrs.StartChapter = START;
 run("server/Main.server.luau");
 at(0.5, () => { for (let i = 1; i <= PLAYERS; i++) addPlayer(i); services.Players.p.LocalPlayer = players[0]; for (const f of readdirSync(ROOT + "client")) run("client/" + f); });
 const DT = 0.05; let nextTick = 0;
-while (endings < GOAL && now < 3600 && errors.length < 10) {
+let endedAt = 0; const SETTLE = FLAKY ? 400 : 8; // a mentés a fejezet vége után még fut
+while ((endings < GOAL || now < (endedAt ||= now) + SETTLE) && now < 4000 && errors.length < 10) {
   now = nextTick; nextTick += DT;
   for (;;) { let b = null; for (const q of queue) if (q.t <= now && (!b || q.t < b.t || (q.t === b.t && q.n < b.n))) b = q; if (!b) break; queue.splice(queue.indexOf(b), 1); b.f(); }
   for (const pl of players) bot(pl, DT);
   for (const npc of workspace.find("Map")?.kids.filter((k) => k.cls === "Model") ?? []) { const h = npc.find("Humanoid"); if (h.goal) walk(rootOf(npc), h.goal, h.p.WalkSpeed, DT); }
-  if (lastObjective && now - objectiveSince > 400) { errors.push(`Elakadt ennél a célnál: "${lastObjective}"`); break; }
+  if (endings < GOAL && lastObjective && now - objectiveSince > 400) { errors.push(`Elakadt ennél a célnál: "${lastObjective}"`); break; }
 }
-console.log(`seed ${arg("seed", 1)}, ${PLAYERS} játékos: ${endings}/${GOAL} fejezet kész ${(now / 60).toFixed(1)} perc alatt; meglátta ${stats.spotted}x, elkapta ${stats.caught}x, elbújt ${stats.hid}x`);
+if (!NOSAVE && START === 1) for (const pl of players) { const s = store["player_" + pl.p.UserId]; if (!s || s.unlocked < Math.min(GOAL, 3) + (SAVED ? 0 : 1)) errors.push(`Hibás mentés: ${pl.name}: ${JSON.stringify(s)}`); }
+if (RETURN && (menus < 2 || menuUnlocked[1] < 2)) errors.push(`Visszalépés után a menü hibás: ${menuUnlocked}`);
+if (SAVED && menuUnlocked[0] !== Math.min(SAVED, 3)) errors.push(`Nem töltötte be a mentést: ${menuUnlocked}`);
+if (VERBOSE) console.log("mentés: " + JSON.stringify(store));
+console.log(`${process.argv.slice(2).filter((a) => a.startsWith("--") && a !== "--verbose").join(" ")}
+  seed ${arg("seed", 1)}, ${PLAYERS} játékos: ${Math.min(endings, GOAL)}/${GOAL} fejezet kész ${(endedAt / 60).toFixed(1)} perc alatt; meglátta ${stats.spotted}x, elkapta ${stats.caught}x, elbújt ${stats.hid}x`);
 for (const w of new Set(warnings)) console.log("  figyelmeztetés: " + w);
 for (const e of new Set(errors)) console.log("  HIBA: " + e);
 if (process.argv.includes("--enums")) console.log([...enums].sort().join("\n"));

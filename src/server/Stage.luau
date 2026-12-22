@@ -394,7 +394,11 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		task.wait(4)
 	end
 
-	function stage.ending(payload)
+	-- ending: a befejezés neve, ha a fejezetnek több is van (a mentéshez).
+	function stage.ending(payload, ending: string?)
+		if stage.onEnding then
+			stage.onEnding(ending)
+		end
 		storyEvent:FireAllClients("Ending", payload)
 		task.wait(Config.EndingTime)
 	end

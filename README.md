@@ -28,7 +28,10 @@ a felfelé nyíl és az Enter. A pályát érdemes elmenteni (Ctrl+S), hogy a fr
 
 ## Fejezetek
 
-A fejezetek egymás után jönnek; a 3. fejezet után újra az 1. indul.
+Indításkor a fejezetválasztó fogad: először csak az 1. fejezet nyitott, a többi a megelőző végigjátszásával
+nyílik meg. A fejezetek egymás után jönnek, a 3. után újra a menü. Játék közben az M gomb (kétszer) visszavisz
+a menübe. Több játékosnál a fejezetről szavazás dönt, kilépni pedig csak együtt lehet; ha valaki már
+továbbjutott, a barátai vele tarthatnak.
 
 **1. The Guest:** érkezés, teázás, plüssök, zenedoboz, majd üldözés és szökés. Az ajtó mögött
 újra az előszoba vár, és egy plüss a te neveddel.
@@ -43,11 +46,17 @@ lehet választani (több játékosnál szavazással).
 Üldözés közben a szekrényekbe el lehet bújni (E: be és ki), a kis zenedobozok pedig pár másodpercre
 megnyugtatják Lumit. Ha elkap, nem halsz meg, csak visszakerülsz egy korábbi pontra.
 
-**Ugrás egy fejezetre teszteléshez:** Play előtt a parancssorba (`1`, `2` vagy `3`):
+**Ugrás egy fejezetre teszteléshez, a menü nélkül:** Play előtt a parancssorba (`1`, `2` vagy `3`; `nil` = újra menü):
 
 ```lua
 workspace:SetAttribute("StartChapter", 3)
 ```
+
+## Mentés
+
+A játék a megnyitott fejezeteket és a látott befejezéseket menti, minden fejezet végén. Fejezet közben nincs
+mentés. Csak **közzétett** játékban működik; Studióban ehhez a File > Experience Settings (régebben Game Settings) > Security alatt be kell
+kapcsolni az „Enable Studio Access to API Services" lehetőséget. Enélkül a haladás a Stop gombig él.
 
 ## Mi hol van
 
@@ -60,6 +69,8 @@ workspace:SetAttribute("StartChapter", 3)
 | `src/server/MapBuilder.luau` | A ház felépítése |
 | `src/server/Companion.luau` | Lumi: követés, járőrözés, üldözés, arc |
 | `src/server/Main.server.luau` | Indítás és a fejezetek sorrendje |
+| `src/server/Menu.luau`, `Ballot.luau` | Fejezetválasztó és szavazás |
+| `src/server/Progress.luau` | Mentés és betöltés |
 | `src/client/Main.client.luau` | Képernyőn megjelenő felület és effektek |
 | `src/client/Audio.client.luau` | Zenedoboz dallama, szívverés, lépések, hangeffektek |
 

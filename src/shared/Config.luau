@@ -35,6 +35,7 @@ Config.Theo = {
 Config.TheoSpeed = 10.5 -- az elején ilyen gyors
 Config.TheoSpeedPerCandle = 0.6 -- minden meggyújtott gyertyával ennyivel gyorsul
 Config.CandleSafeRadius = 9 -- egy égő gyertyától ilyen messze még nem bánthat
+Config.MenuVoteTime = 15 -- a fejezetválasztóban az első szavazat után ennyi ideig várunk a többiekre
 Config.VoteTime = 20 -- több játékosnál ennyi ideig lehet szavazni a befejezésről
 
 -- Mozgás

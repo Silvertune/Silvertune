@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Ballot = require(script.Parent:WaitForChild("Ballot"))
 local MapBuilder = require(script.Parent:WaitForChild("MapBuilder"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -31,55 +32,25 @@ function Chapter3.prepare(stage)
 	stage.setVisible(map.secretPanel, false)
 end
 
--- Szavazás: mindenki választ egy tárgyat, a többség dönt; döntetlennél az elsőként leadott.
--- Az első szavazat után Config.VoteTime másodperc van hátra.
+-- A választható tárgyakat bekapcsolja, és megvárja a szavazás végét.
 local function vote(stage, options): string
-	local votes: { [Player]: string } = {}
-	local order: { string } = {}
-	local deadline = math.huge
-
+	local ballot = Ballot.new()
 	for _, option in options do
 		local prompt = stage.getPrompt(option.part)
 		prompt.ActionText = option.action
 		prompt.ObjectText = option.object
 		prompt.Enabled = true
 		stage.track(prompt.Triggered:Connect(function(player: Player)
-			votes[player] = option.name
-			table.insert(order, option.name)
-			deadline = math.min(deadline, os.clock() + Config.VoteTime)
+			ballot.cast(player, option.name)
 			stage.sound("Pickup")
 			if #Players:GetPlayers() > 1 then
 				stage.remark(Text.Voted, player)
 			end
 		end))
 	end
-
-	local function everyoneVoted(): boolean
-		local players = Players:GetPlayers()
-		for _, player in players do
-			if not votes[player] then
-				return false
-			end
-		end
-		return #players > 0
-	end
-
-	while not everyoneVoted() and os.clock() < deadline do
-		task.wait(0.2)
-	end
+	local winner = ballot.wait(Config.VoteTime)
 	for _, option in options do
 		stage.getPrompt(option.part).Enabled = false
-	end
-
-	local counts: { [string]: number } = {}
-	for _, name in votes do
-		counts[name] = (counts[name] or 0) + 1
-	end
-	local winner = order[1]
-	for _, name in order do
-		if (counts[name] or 0) > (counts[winner] or 0) then
-			winner = name
-		end
 	end
 	return winner
 end
@@ -199,7 +170,7 @@ function Chapter3.run(stage)
 	end
 	task.wait(4.5)
 	stage.sayAll(Text[choice].Lines)
-	stage.ending(Text[choice].Ending)
+	stage.ending(Text[choice].Ending, choice)
 end
 
 return Chapter3

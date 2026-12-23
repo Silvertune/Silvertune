@@ -1,5 +1,7 @@
 # Silvertune
 
+> Ebben a repóban egy másik játék is van: a **Wrongwick** („In this town..."). Leírása: [town/README.md](town/README.md)
+
 Rövid, anime hangulatú co-op horror Robloxra (1–4 játékos, kb. 10–15 perc).
 
 Egy kedves lány, Lumi vendégül lát a házában. Teát főztök, megkeresitek a plüsseit,

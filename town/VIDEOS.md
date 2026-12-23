@@ -96,3 +96,15 @@ Visszaállítás: ugyanez `nil` értékkel mindkettőnél.
 - **Sorrend:** 1, 5, 2, 4, 3. Az 1. és az 5. a legkönnyebben érthető hang nélkül is.
 - **Első komment tőled:** *"Which rule should the town have next?"* Ebből jönnek az új szabályok.
 - **Mérés:** írd fel naponta videónként a megtekintést, az átlagos nézési időt és az új játékosokat.
+
+## Videóvázlatok
+
+A `tools/video/` mappa a fenti öt történetet a város saját modelljeivel, felirattal és saját hanggal videóvá
+rendereli (720x1280). Ezek **nem Robloxban készült felvételek**: tesztnek és mintának jók, a végleges videót
+érdemes a játékban felvenni, saját narrációval. A zárókép szerint a játék elérhető a Robloxon, ezért
+csak a közzététel után tedd ki őket.
+
+```
+for r in 1 2 3 5; do node tools/sim/run.mjs --game town --rule $r --days 1 --players 2 --clumsy 0 --seed 1$r --dump DUMPOK/d$r; done
+THREE=.../node_modules/three FONT=.../fredoka-latin-700-normal.woff2 node tools/video/draft.mjs DUMPOK KIMENET 1
+```

@@ -98,9 +98,11 @@ function Figures.tall(kind: string, frame: CFrame, parent: Instance)
 		glow.Brightness = 1.6
 		glow.Parent = lantern
 	end
-	attach(model, root, "HatBrim", Vector3.new(0.25, 3.2, 3.2), CFrame.new(0, 7, 0) * UP, INK, "tube")
-	attach(model, root, "Hat", Vector3.new(2, 1.9, 1.9), CFrame.new(0, 8, 0) * UP, INK, "tube")
-	attach(model, root, "HatBand", Vector3.new(0.35, 1.98, 1.98), CFrame.new(0, 7.35, 0) * UP, coat, "tube")
+	-- A Mosolyoson följebb ül a kalap, hogy a karimája ne takarja a maszkot.
+	local hat = if kind == "smile" then 0.95 else 0
+	attach(model, root, "HatBrim", Vector3.new(0.25, 3.2, 3.2), CFrame.new(0, 7 + hat, 0) * UP, INK, "tube")
+	attach(model, root, "Hat", Vector3.new(2, 1.9, 1.9), CFrame.new(0, 8 + hat, 0) * UP, INK, "tube")
+	attach(model, root, "HatBand", Vector3.new(0.35, 1.98, 1.98), CFrame.new(0, 7.35 + hat, 0) * UP, coat, "tube")
 
 	local humanoid = Instance.new("Humanoid")
 	humanoid.RigType = Enum.HumanoidRigType.R15

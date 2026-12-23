@@ -134,13 +134,25 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		finished:Destroy()
 	end
 
+	-- Eltüntet vagy visszahoz egy tárgyat a díszeivel együtt. Az eredeti átlátszóságot
+	-- megjegyzi, hogy a láthatatlan ütköződobozok visszahozáskor is láthatatlanok maradjanak.
+	local function setShown(part: BasePart, shown: boolean)
+		local original = part:GetAttribute("ShownTransparency")
+		if not original then
+			original = part.Transparency
+			part:SetAttribute("ShownTransparency", original)
+		end
+		part.Transparency = if shown then original else 1
+	end
+
 	-- Ajtó "kinyitása": eltűnik a kilinccsel együtt, és át lehet menni rajta.
 	local function setDoor(door: BasePart, open: boolean)
 		door.CanCollide = not open
-		door.Transparency = if open then 1 else 0
+		door.CanQuery = not open
+		setShown(door, not open)
 		for _, child in door:GetDescendants() do
 			if child:IsA("BasePart") then
-				child.Transparency = if open then 1 else 0
+				setShown(child, not open)
 			end
 		end
 	end
@@ -224,6 +236,30 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 		end
 	end
 
+	-- Lágy ragyogás a lámpák, lángok és izzó szemek körül.
+	local bloom = Lighting:FindFirstChild("StoryBloom")
+	if not bloom then
+		bloom = Instance.new("BloomEffect")
+		bloom.Name = "StoryBloom"
+		bloom.Intensity = 0.35
+		bloom.Size = 20
+		bloom.Threshold = 1.4
+		bloom.Parent = Lighting
+	end
+
+	-- Az ablakokban látszó ég és a rajtuk beszűrődő fény.
+	local function setWindows(brightness: number, light: Color3, sky: Color3, horizon: Color3, isNight: boolean)
+		for _, window in map.windows do
+			window.light.Brightness = brightness
+			window.light.Color = light
+			window.panes[1].Color = sky
+			window.panes[2].Color = horizon
+			for _, part in window.night do
+				part.Transparency = if isNight then 0 else 1
+			end
+		end
+	end
+
 	-- Hangulatok: "cozy" (meleg), "night" (kék félhomály), "dark" (üldözés), "dawn" (hajnal).
 	function stage.setLighting(mood: string)
 		Lighting.ClockTime = 0
@@ -237,6 +273,7 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 			Lighting.FogStart = 0
 			Lighting.FogEnd = 100000
 			setLamps(1, LAMP_COLOR, LAMP_COLOR)
+			setWindows(0.25, Color3.fromRGB(140, 165, 255), Color3.fromRGB(26, 32, 70), Color3.fromRGB(58, 58, 112), true)
 		elseif mood == "dawn" then
 			colorGrade(0.15, 0.05, Color3.fromRGB(255, 236, 220))
 			Lighting.ClockTime = 6.4
@@ -246,6 +283,7 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 			Lighting.FogStart = 0
 			Lighting.FogEnd = 100000
 			setLamps(0.5, LAMP_COLOR, LAMP_COLOR)
+			setWindows(1.2, Color3.fromRGB(255, 190, 160), Color3.fromRGB(150, 170, 225), Color3.fromRGB(255, 180, 165), false)
 		elseif mood == "night" then
 			colorGrade(-0.25, 0.1, Color3.fromRGB(205, 218, 255))
 			Lighting.Ambient = Color3.fromRGB(12, 13, 24)
@@ -254,6 +292,7 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 			Lighting.FogStart = 14
 			Lighting.FogEnd = 65
 			setLamps(0.2, Color3.fromRGB(130, 150, 230), Color3.fromRGB(50, 55, 90))
+			setWindows(0.4, Color3.fromRGB(140, 165, 255), Color3.fromRGB(26, 32, 70), Color3.fromRGB(58, 58, 112), true)
 		else
 			colorGrade(-0.45, 0.15, Color3.fromRGB(205, 215, 255))
 			Lighting.Ambient = Color3.fromRGB(4, 4, 8)
@@ -262,6 +301,7 @@ function Stage.new(map, companion, storyEvent: RemoteEvent)
 			Lighting.FogStart = 8
 			Lighting.FogEnd = 45
 			setLamps(0.11, Color3.fromRGB(255, 70, 90), Color3.fromRGB(120, 30, 45))
+			setWindows(0.2, Color3.fromRGB(140, 165, 255), Color3.fromRGB(26, 32, 70), Color3.fromRGB(58, 58, 112), true)
 		end
 	end
 

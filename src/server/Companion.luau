@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local PathfindingService = game:GetService("PathfindingService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Outfit = require(script.Parent:WaitForChild("Outfit"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 -- A Roblox alap R15 animációi (minden játékban használhatók)
@@ -69,114 +70,7 @@ local function buildFallbackRig(settings): Model
 	return model
 end
 
--- Egy kis doboz hozzáhegesztve a karakter egyik testrészéhez (haj, masni, szoknya).
-local function attach(model: Model, base: BasePart, name: string, size: Vector3, offset: Vector3, color: Color3)
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Size = size
-	part.Color = color
-	part.Material = Enum.Material.SmoothPlastic
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.CanCollide = false
-	part.CanTouch = false
-	part.CanQuery = false
-	part.Massless = true
-	part.CFrame = base.CFrame * CFrame.new(offset)
-	part.Parent = model
-
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = base
-	weld.Part1 = part
-	weld.Parent = part
-end
-
--- Arc: nagy szemek, pír és kis száj apró lapkákból. A nevük alapján tudja a setFace átszínezni.
-local function buildFace(model: Model, head: BasePart)
-	for _, child in head:GetChildren() do
-		if child:IsA("Decal") then
-			child:Destroy()
-		end
-	end
-	local front = -(head.Size.Z / 2 + 0.01)
-	for _, side in { -1, 1 } do
-		attach(model, head, "FaceEye", Vector3.new(0.24, 0.34, 0.08), Vector3.new(side * 0.27, 0.02, front), Color3.fromRGB(110, 80, 150))
-		attach(model, head, "FaceShine", Vector3.new(0.09, 0.1, 0.08), Vector3.new(side * 0.27 + 0.05, 0.1, front - 0.02), Color3.fromRGB(255, 255, 255))
-		attach(model, head, "FaceLash", Vector3.new(0.3, 0.06, 0.08), Vector3.new(side * 0.27, 0.2, front - 0.01), Color3.fromRGB(45, 35, 50))
-		attach(model, head, "FaceBlush", Vector3.new(0.18, 0.07, 0.06), Vector3.new(side * 0.36, -0.22, front + 0.01), Color3.fromRGB(255, 165, 175))
-	end
-	attach(model, head, "FaceMouth", Vector3.new(0.16, 0.05, 0.08), Vector3.new(0, -0.32, front), Color3.fromRGB(150, 60, 80))
-end
-
--- Beépített kinézet: ezüst haj két copffal, masni és szoknya, katalógus nélkül.
--- A karakter -Z irányba néz, tehát a +Z a háta.
-local function decorate(model: Model)
-	local settings = Config.Companion
-	local hair = settings.HairColor
-	local accent = settings.AccentColor
-
-	local head = model:FindFirstChild("Head")
-	if head and head:IsA("BasePart") then
-		local s = head.Size
-		attach(model, head, "HairTop", Vector3.new(s.X + 0.3, 0.4, s.Z + 0.3), Vector3.new(0, s.Y / 2 + 0.05, 0), hair)
-		attach(model, head, "HairBack", Vector3.new(s.X + 0.3, s.Y + 1.4, 0.3), Vector3.new(0, -0.55, s.Z / 2 + 0.1), hair)
-		-- A frufru csak a homlok tetejét takarja, hogy a szeme látsszon.
-		attach(model, head, "HairBangs", Vector3.new(s.X + 0.3, 0.16, 0.2), Vector3.new(0, s.Y / 2 - 0.07, -(s.Z / 2 + 0.05)), hair)
-		for _, side in { -1, 1 } do
-			attach(model, head, "HairSide", Vector3.new(0.2, s.Y + 0.3, s.Z * 0.6), Vector3.new(side * (s.X / 2 + 0.05), -0.05, s.Z * 0.25), hair)
-			attach(model, head, "HairTie", Vector3.new(0.5, 0.22, 0.5), Vector3.new(side * (s.X / 2 + 0.4), 0.15, 0.2), accent)
-			attach(model, head, "Ponytail", Vector3.new(0.45, 2.3, 0.45), Vector3.new(side * (s.X / 2 + 0.4), -1.05, 0.2), hair)
-			attach(model, head, "BowLoop", Vector3.new(0.55, 0.4, 0.2), Vector3.new(side * 0.35, s.Y / 2 + 0.45, 0), accent)
-		end
-		buildFace(model, head)
-		attach(model, head, "BowKnot", Vector3.new(0.25, 0.3, 0.25), Vector3.new(0, s.Y / 2 + 0.42, 0), accent)
-	end
-
-	local hips = model:FindFirstChild("LowerTorso")
-	if hips and hips:IsA("BasePart") then
-		local s = hips.Size
-		attach(model, hips, "Skirt", Vector3.new(s.X + 0.5, 0.9, s.Z + 0.5), Vector3.new(0, -0.3, 0), settings.DressColor)
-		attach(model, hips, "SkirtHem", Vector3.new(s.X + 0.7, 0.2, s.Z + 0.7), Vector3.new(0, -0.8, 0), Color3.fromRGB(255, 255, 255))
-	end
-
-	local chest = model:FindFirstChild("UpperTorso")
-	if chest and chest:IsA("BasePart") then
-		local s = chest.Size
-		for _, side in { -1, 1 } do
-			attach(model, chest, "RibbonLoop", Vector3.new(0.4, 0.3, 0.12), Vector3.new(side * 0.28, s.Y / 2 - 0.3, -(s.Z / 2 + 0.04)), accent)
-		end
-		attach(model, chest, "RibbonKnot", Vector3.new(0.18, 0.22, 0.16), Vector3.new(0, s.Y / 2 - 0.3, -(s.Z / 2 + 0.05)), accent)
-	end
-end
-
--- Theo: nincs arca, csak két izzó szeme, magas gallérja és kalapja.
-local function decorateTheo(model: Model, settings)
-	local head = model:FindFirstChild("Head")
-	if not head or not head:IsA("BasePart") then
-		return
-	end
-	for _, child in head:GetChildren() do
-		if child:IsA("Decal") then
-			child:Destroy()
-		end
-	end
-	local s = head.Size
-	local black = settings.DressColor
-	for _, side in { -1, 1 } do
-		attach(model, head, "TheoEye", Vector3.new(0.2, 0.09, 0.08), Vector3.new(side * 0.26, 0.05, -(s.Z / 2 + 0.01)), settings.AccentColor)
-		attach(model, head, "Collar", Vector3.new(0.2, 0.7, s.Z + 0.3), Vector3.new(side * (s.X / 2 + 0.15), -s.Y / 2, 0.1), black)
-	end
-	attach(model, head, "HatBrim", Vector3.new(s.X + 0.9, 0.12, s.Z + 0.9), Vector3.new(0, s.Y / 2, 0), black)
-	attach(model, head, "HatTop", Vector3.new(s.X + 0.1, 0.9, s.Z + 0.1), Vector3.new(0, s.Y / 2 + 0.5, 0), black)
-	for _, part in model:GetChildren() do
-		if part.Name == "TheoEye" then
-			part.Material = Enum.Material.Neon
-		end
-	end
-end
-
 local function buildRig(settings): Model
-
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = settings.SkinColor
 	description.LeftArmColor = settings.SkinColor
@@ -184,6 +78,9 @@ local function buildRig(settings): Model
 	description.TorsoColor = settings.DressColor
 	description.LeftLegColor = settings.LegColor
 	description.RightLegColor = settings.LegColor
+	-- Karcsú alkat: a rejtett testrészekre épül rá az Outfit, ezek mozgatják.
+	description.WidthScale = 0.7
+	description.DepthScale = 0.75
 	description.HairAccessory = settings.HairAccessory
 	description.Face = settings.Face
 	description.Shirt = settings.Shirt
@@ -218,13 +115,14 @@ function Companion.new(startCFrame: CFrame, parent: Instance, look)
 		animate:Destroy()
 	end
 
-	if settings == Config.Theo then
-		decorateTheo(model, settings)
-	elseif settings.BuiltInLook then
-		decorate(model)
-	end
+	-- Előbb a méret, utána a ruha: így a formák nem nyúlnak meg kétszer.
 	if settings.Scale then
 		model:ScaleTo(settings.Scale)
+	end
+	if settings == Config.Theo then
+		Outfit.theo(model, settings)
+	elseif settings.BuiltInLook then
+		Outfit.lumi(model, settings)
 	end
 
 	model:PivotTo(startCFrame)
@@ -347,21 +245,9 @@ function Companion:isChasing(player: Player): boolean
 	return self.chaseTarget == player
 end
 
--- Arckifejezés: "kind" (kedves), "hunt" (izzó piros szem), "sleep" (csukott szem).
+-- Arckifejezés: "kind" (kedves), "hunt" (izzó piros szem, széles vigyor), "sleep" (csukott szem).
 function Companion:setFace(expression: string)
-	for _, part in self.model:GetChildren() do
-		if part:IsA("BasePart") then
-			if part.Name == "FaceEye" then
-				part.Transparency = if expression == "sleep" then 1 else 0
-				part.Color = if expression == "hunt" then Color3.fromRGB(255, 30, 60) else Color3.fromRGB(110, 80, 150)
-				part.Material = if expression == "hunt" then Enum.Material.Neon else Enum.Material.SmoothPlastic
-			elseif part.Name == "FaceShine" then
-				part.Transparency = if expression == "kind" then 0 else 1
-			elseif part.Name == "FaceBlush" then
-				part.Transparency = if expression == "hunt" then 1 else 0
-			end
-		end
-	end
+	Outfit.setFace(self.model, expression)
 end
 
 -- Lassan semmivé foszlik.
@@ -374,6 +260,11 @@ function Companion:fade(seconds: number)
 			end
 		end
 		task.wait(seconds / 10)
+	end
+	for _, effect in self.model:GetDescendants() do
+		if effect:IsA("ParticleEmitter") or effect:IsA("PointLight") then
+			effect.Enabled = false
+		end
 	end
 	self.humanoid.DisplayName = "" -- a fölötte lebegő név is tűnjön el
 end

@@ -66,9 +66,10 @@ kapcsolni az „Enable Studio Access to API Services" lehetőséget. Enélkül a
 | `src/shared/Story.luau` | Az összes párbeszéd és felirat |
 | `src/server/Chapter1.luau`, `Chapter2.luau`, `Chapter3.luau` | Egy-egy fejezet története lépésről lépésre |
 | `src/server/Stage.luau` | Közös eszközök a fejezetekhez: fények, ajtók, üldözés, búvóhelyek |
-| `src/server/MapBuilder.luau` | A ház felépítése |
 | `src/server/Companion.luau` | Lumi: követés, járőrözés, üldözés, arc |
 | `src/server/Main.server.luau` | Indítás és a fejezetek sorrendje |
+| `src/server/MapBuilder.luau`, `Shapes.luau` | A ház, a bútorok és a kert; `Shapes` az építőelemek |
+| `src/server/Outfit.luau` | Lumi és Theo kinézete, arckifejezések |
 | `src/server/Menu.luau`, `Ballot.luau` | Fejezetválasztó és szavazás |
 | `src/server/Progress.luau` | Mentés és betöltés |
 | `src/client/Main.client.luau` | Képernyőn megjelenő felület és effektek |
@@ -99,3 +100,8 @@ tools/sim/all.sh
 Egy szimulált Roblox-környezetben botok játsszák végig a fejezeteket (Node.js kell hozzá). Szól, ha
 hibás a kód, elakad a történet, vagy egy tárgy nem elérhető. A látványt, a hangot és a valódi
 Roblox-fizikát nem ellenőrzi.
+
+### Képek Studio nélkül
+
+`tools/sim/run.mjs --dump MAPPA` kimenti a jeleneteket, a `tools/sim/view.mjs` pedig képet rajzol belőlük
+(three.js kell hozzá, a használat a fájl elején). A fények csak közelítik a Robloxét.

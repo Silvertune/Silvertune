@@ -11,7 +11,7 @@ const ROOT = new URL("../../src/", import.meta.url).pathname;
 let seed = arg("seed", 1); const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const PLAYERS = arg("players", 1), GOAL = arg("chapters", 3), START = arg("start", 1), CHOICE = arg("choice", 0);
 
-let now = 0, current = "?"; const errors = [], warnings = [], enums = new Set(), stats = { caught: 0, spotted: 0, hid: 0 };
+let now = 0, current = "?"; const errors = [], warnings = [], enums = new Set(), stats = { caught: 0, spotted: 0, hid: 0, turns: 0, huntTime: 0 };
 const err = (m, line) => { throw new Error(`${current}:${line ?? "?"}: ${m}`); };
 
 // --- értékek ---------------------------------------------------------------
@@ -41,7 +41,7 @@ const CLASSES = {
   Folder: "", Model: "PrimaryPart", Part: PART, SpawnLocation: PART + " Neutral", WedgePart: PART, PointLight: "Range Brightness Color Enabled Shadows", SurfaceLight: "Range Brightness Color Enabled Shadows Face Angle", SpecialMesh: "MeshType Scale", BloomEffect: "Intensity Size Threshold", ParticleEmitter: "Texture Color Size Transparency Lifetime Rate Speed SpreadAngle Rotation RotSpeed LightEmission Acceleration LockedToPart Enabled", UIGradient: "Color Transparency Rotation", ProximityPrompt: "ActionText ObjectText HoldDuration MaxActivationDistance RequiresLineOfSight Enabled",
   WeldConstraint: "Part0 Part1", Humanoid: "WalkSpeed Health DisplayName RigType HipHeight", Animator: "", Animation: "AnimationId", BindableEvent: "", RemoteEvent: "", Decal: "",
   HumanoidDescription: "HeadColor LeftArmColor RightArmColor TorsoColor LeftLegColor RightLegColor WidthScale DepthScale HeightScale HeadScale HairAccessory Face Shirt Pants", ColorCorrectionEffect: "Saturation Contrast TintColor",
-  DataStore: "", BillboardGui: "Size StudsOffset MaxDistance", ScreenGui: "ResetOnSpawn IgnoreGuiInset", Frame: GUI, TextLabel: TXT, TextButton: TXT + " Modal", UICorner: "CornerRadius", UIStroke: "Color Thickness Transparency ApplyStrokeMode", UIPadding: "PaddingLeft PaddingRight PaddingTop PaddingBottom",
+  DataStore: "", BillboardGui: "Size StudsOffset MaxDistance", ScreenGui: "ResetOnSpawn IgnoreGuiInset ZIndexBehavior", Frame: GUI, TextLabel: TXT, TextButton: TXT + " Modal", UICorner: "CornerRadius", UIStroke: "Color Thickness Transparency ApplyStrokeMode", UIPadding: "PaddingLeft PaddingRight PaddingTop PaddingBottom",
   Sound: "SoundId Looped Volume PlaybackSpeed RollOffMinDistance RollOffMaxDistance IsPlaying", Player: "Character CameraMode DisplayName UserId", PlayerGui: "",
   Lighting: "ClockTime Brightness Ambient OutdoorAmbient FogColor FogStart FogEnd ExposureCompensation", Workspace: "", Script: "", Service: "LocalPlayer SelectedObject GamepadEnabled",
 };
@@ -70,10 +70,10 @@ const METHODS = {
   *FindFirstChildOfClass(c) { return [this.kids.find((k) => k.cls === c)]; }, *GetChildren() { return [arr([...this.kids])]; }, *GetDescendants() { return [arr([...this.desc()])]; },
   *IsA(c) { return [isA(this, c)]; }, *Destroy() { if (this.dead) return []; for (const k of [...this.desc()]) { k.dead = true; } this.setParent(null); this.dead = true; return []; }, *ClearAllChildren() { for (const k of [...this.kids]) k.setParent(null); return []; },
   *SetAttribute(n, v) { if (this.attrs[n] !== v) { this.attrs[n] = v; this.sig("@" + n).fire(); } return []; }, *GetAttribute(n) { return [this.attrs[n]]; }, *GetAttributeChangedSignal(n) { return [this.sig("@" + n)]; },
-  *PivotTo(cf) { pivot(this, cf); return []; }, *SetNetworkOwner() { return []; }, *ScaleTo(k) { if (typeof k !== "number") throw new Error("ScaleTo: szám kell"); const r = this.find("HumanoidRootPart"), i = r.p.CFrame.inv(); for (const x of this.desc()) if (x.isPart) { const l = i.mul(x.p.CFrame); x.p.CFrame = r.p.CFrame.mul(CF.of(l.Position.mul(k), l.m)); x.p.Size = x.p.Size.mul(k); } this.scale = k; return []; }, *Raycast(o, d, params) { return [raycast(o, d, list(params.FilterDescendantsInstances))]; },
+  *PivotTo(cf) { pivot(this, cf); return []; }, *GetScale() { return [this.scale ?? 1]; }, *SetNetworkOwner() { return []; }, *ScaleTo(k) { if (typeof k !== "number") throw new Error("ScaleTo: szám kell"); const r = this.find("HumanoidRootPart"), i = r.p.CFrame.inv(); for (const x of this.desc()) if (x.isPart) { const l = i.mul(x.p.CFrame); x.p.CFrame = r.p.CFrame.mul(CF.of(l.Position.mul(k), l.m)); x.p.Size = x.p.Size.mul(k); } this.scale = k; return []; }, *Raycast(o, d, params) { return [raycast(o, d, list(params.FilterDescendantsInstances))]; },
   *Fire(...a) { this.ev.Event.fire(...a); return []; },
   *FireAllClients(...a) { this.ev.OnClientEvent.fire(...a); onServerMessage(a); return []; }, *FireClient(pl, ...a) { if (pl.cls !== "Player") throw new Error("FireClient: az első paraméter nem játékos"); onServerMessage(a); if (pl === players[0]) this.ev.OnClientEvent.fire(...a); return []; }, *FireServer(...a) { this.ev.OnServerEvent.fire(players[0], ...a); return []; },
-  *Play() { this.p.IsPlaying = true; return []; }, *Stop() { this.p.IsPlaying = false; return []; }, *LoadAnimation() { return [new Val("Track", { IsPlaying: false, *Play() { this.IsPlaying = true; return []; }, *Stop() { this.IsPlaying = false; return []; } })]; },
+  *Play() { this.p.IsPlaying = true; return []; }, *Stop() { this.p.IsPlaying = false; return []; }, *LoadAnimation() { return [new Val("Track", { IsPlaying: false, *Play() { this.IsPlaying = true; return []; }, *Stop() { this.IsPlaying = false; return []; }, *AdjustSpeed(k) { if (!(k >= 0)) throw new Error("AdjustSpeed: szám kell"); return []; } })]; },
   *MoveTo(pos) { this.goal = pos; return []; }, *LoadCharacter() { loadCharacter(this); return []; },
 };
 const WRITABLE_VAL = new Set(["RaycastParams", "Track"]);
@@ -246,7 +246,7 @@ function bot(pl, dt) {
   goal = goal.sort((a, b) => flat(pos(a.parent), pos(root)) - flat(pos(b.parent), pos(root)))[0]; if (!goal) { root.p.AssemblyLinearVelocity = new V3(); return; }
   if (goal !== pl.goal || !pl.path?.length || now > pl.replan) { pl.goal = goal; pl.replan = now + 1; pl.path = route(pos(root), pos(goal.parent)); if (!pl.path) { if (!pl.warned?.has(goal)) { (pl.warned ??= new Set()).add(goal); errors.push(`A bot nem ér oda: ${goal.parent.name} ${fmt(pos(goal.parent))} innen ${fmt(pos(root))}, cél: ${lastObjective}`); } return; } }
   const d = pos(goal.parent).add(pos(root).mul(-1)).Magnitude;
-  if (d <= Math.min(goal.p.MaxActivationDistance, 7)) { pl.busy = now + 0.3 + random() * 5; if (goal.p.ActionText === "Hide") stats.hid++; goal.ev.Triggered.fire(pl); pl.path = null; return; }
+  if (d <= Math.min(goal.p.MaxActivationDistance, 7)) { pl.busy = now + 0.3 + random() * 5; if (goal.p.ActionText === "Hide") { stats.hid++; dump("búvóhely"); } goal.ev.Triggered.fire(pl); pl.path = null; return; }
   while (pl.path.length > 1 && flat(pl.path[0], pos(root)) < 0.8) pl.path.shift(); walk(root, pl.path[0], pl.p.Character.find("Humanoid").p.WalkSpeed, dt);
 }
 function addPlayer(i) { const pl = new Inst("Player", "Bot" + i); pl.p.DisplayName = "Bot" + i; pl.p.UserId = i; new Inst("PlayerGui", "PlayerGui").setParent(pl); pl.setParent(services.Players); players.push(pl); services.Players.ev.PlayerAdded.fire(pl); loadCharacter(pl); }
@@ -255,12 +255,15 @@ if (START > 1) workspace.attrs.StartChapter = START;
 run("server/Main.server.luau");
 at(0.5, () => { for (let i = 1; i <= PLAYERS; i++) addPlayer(i); services.Players.p.LocalPlayer = players[0]; for (const f of readdirSync(ROOT + "client")) run("client/" + f); });
 const DT = 0.05; let nextTick = 0;
+// Rángatózás mérése: üldözés közben hányszor fordul vissza hirtelen (0,3 mp-en belül 100 foknál többet).
+function jitter(npc, dt) { if (!workspace.attrs.Hunting || npc.name !== (workspace.attrs.Hunter ?? "Lumi")) return; stats.huntTime += dt; const v = rootOf(npc).p.AssemblyLinearVelocity; if (v.Magnitude < 1) return;
+  const u = v.Unit; npc.trail = (npc.trail ?? []).filter((x) => now - x.t < 0.3); if (npc.trail.some((x) => x.u.X * u.X + x.u.Z * u.Z < -0.17)) { stats.turns++; npc.trail = []; } npc.trail.push({ t: now, u }); }
 let endedAt = 0; const SETTLE = FLAKY ? 400 : 8; // a mentés a fejezet vége után még fut
 while ((endings < GOAL || now < (endedAt ||= now) + SETTLE) && now < 4000 && errors.length < 10) {
   now = nextTick; nextTick += DT;
   for (;;) { let b = null; for (const q of queue) if (q.t <= now && (!b || q.t < b.t || (q.t === b.t && q.n < b.n))) b = q; if (!b) break; queue.splice(queue.indexOf(b), 1); b.f(); }
   for (const pl of players) bot(pl, DT);
-  for (const npc of workspace.find("Map")?.kids.filter((k) => k.cls === "Model") ?? []) { const h = npc.find("Humanoid"); if (h.goal) walk(rootOf(npc), h.goal, h.p.WalkSpeed, DT); }
+  for (const npc of workspace.find("Map")?.kids.filter((k) => k.cls === "Model") ?? []) { const h = npc.find("Humanoid"); if (h.goal) walk(rootOf(npc), h.goal, h.p.WalkSpeed, DT); jitter(npc, DT); }
   if (endings < GOAL && lastObjective && now - objectiveSince > 400) { errors.push(`Elakadt ennél a célnál: "${lastObjective}"`); break; }
 }
 if (!NOSAVE && START === 1) for (const pl of players) { const s = store["player_" + pl.p.UserId]; if (!s || s.unlocked < Math.min(GOAL, 3) + (SAVED ? 0 : 1)) errors.push(`Hibás mentés: ${pl.name}: ${JSON.stringify(s)}`); }
@@ -268,7 +271,7 @@ if (RETURN && (menus < 2 || menuUnlocked[1] < 2)) errors.push(`Visszalépés ut�
 if (SAVED && menuUnlocked[0] !== Math.min(SAVED, 3)) errors.push(`Nem töltötte be a mentést: ${menuUnlocked}`);
 if (VERBOSE) console.log("mentés: " + JSON.stringify(store));
 console.log(`${process.argv.slice(2).filter((a) => a.startsWith("--") && a !== "--verbose").join(" ")}
-  seed ${arg("seed", 1)}, ${PLAYERS} játékos: ${Math.min(endings, GOAL)}/${GOAL} fejezet kész ${(endedAt / 60).toFixed(1)} perc alatt; meglátta ${stats.spotted}x, elkapta ${stats.caught}x, elbújt ${stats.hid}x`);
+  seed ${arg("seed", 1)}, ${PLAYERS} játékos: ${Math.min(endings, GOAL)}/${GOAL} fejezet kész ${(endedAt / 60).toFixed(1)} perc alatt; meglátta ${stats.spotted}x, elkapta ${stats.caught}x, elbújt ${stats.hid}x, visszafordult ${(stats.turns / Math.max(stats.huntTime / 60, 0.1)).toFixed(1)}x/perc`);
 for (const w of new Set(warnings)) console.log("  figyelmeztetés: " + w);
 for (const e of new Set(errors)) console.log("  HIBA: " + e);
 if (process.argv.includes("--enums")) console.log([...enums].sort().join("\n"));

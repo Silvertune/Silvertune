@@ -38,6 +38,7 @@ local gui = Instance.new("ScreenGui")
 gui.Name = "StoryGui"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- egy panel részei a panellel együtt rétegződnek
 gui.Parent = playerGui
 
 local function label(parent: Instance, name: string, textSize: number): TextLabel

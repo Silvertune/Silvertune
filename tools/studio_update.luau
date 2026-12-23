@@ -10,7 +10,9 @@ local RunService = game:GetService("RunService")
 
 local REPO = "Silvertune/Silvertune"
 local BRANCH = "claude/eager-fermi-ru4zch"
-local BUNDLE_PATH = "Silvertune.bundle.json"
+-- Melyik játékot frissítse: a betöltött függvény paramétere, alapból a Silvertune.
+local NAME = ... or "Silvertune"
+local BUNDLE_PATH = NAME .. ".bundle.json"
 
 if RunService:IsRunning() then
 	error("Előbb állítsd le a játékot (Stop), és utána futtasd újra a frissítést.")
@@ -62,6 +64,6 @@ for _, mount in bundle.mounts do
 end
 
 -- A játékban jobb alul ez a felirat mutatja, melyik változat fut.
-game:GetService("ReplicatedStorage"):SetAttribute("SilvertuneBuild", bundle.builtAt)
+game:GetService("ReplicatedStorage"):SetAttribute(NAME .. "Build", bundle.builtAt)
 
-print(string.format("Silvertune frissítve: %d szkript (%s). Mehet a Play!", count, bundle.builtAt))
+print(string.format("%s frissítve: %d szkript (%s). Mehet a Play!", NAME, count, bundle.builtAt))

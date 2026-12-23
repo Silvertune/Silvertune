@@ -9,15 +9,16 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(process.env.PLAYWRIGHT ?? "/opt/node22/lib/node_modules/")("playwright");
 const [, , file, out, ...shots] = process.argv; mkdirSync(out, { recursive: true });
-const scene = readFileSync(file, "utf8");
+const scene = readFileSync(file, "utf8"), W = Number(process.env.W ?? 1000), H = Number(process.env.H ?? 600);
 
-function draw(S) {
+function draw(S, W, H) {
   const T = window.T, V = (a) => new T.Vector3(a[0], a[1], a[2]), L = S.lighting, C = (a) => new T.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, T.SRGBColorSpace);
-  const world = new T.Scene(); const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(1000, 600); document.body.append(renderer.domElement);
+  const world = new T.Scene(); const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(W, H); document.body.append(renderer.domElement);
   renderer.toneMapping = T.NoToneMapping; const gain = 2 ** L.ExposureCompensation;
   const sky = L.ClockTime > 5 ? [235, 170, 165] : [10, 12, 30]; world.background = C(sky);
   if (L.FogEnd < 1000) { world.fog = new T.Fog(C(L.FogColor), L.FogStart, L.FogEnd); world.background = C(L.FogColor); }
   world.add(new T.AmbientLight(C(L.Ambient), 9 * gain));
+  if (S.people) { world.add(new T.HemisphereLight(C(L.OutdoorAmbient), C(L.Ambient), 3.2 * gain)); const sun = new T.DirectionalLight(L.ClockTime > 19 ? 0x8fa4ff : 0xffb27a, L.Brightness * 1.1 * gain); sun.position.set(-90, L.ClockTime > 19 ? 90 : 42, 50); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, far: 320 }); sun.shadow.normalBias = .12; world.add(sun); }
   const lights = [], textures = {};
   const grain = (m) => textures[m] ??= (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 128, 128); let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
     for (let i = 0; i < 500; i++) { x.fillStyle = `rgba(0,0,0,${rnd() * 0.09})`; if (/Wood/.test(m)) x.fillRect(rnd() * 128, rnd() * 128, 30 + rnd() * 60, 1); else x.fillRect(rnd() * 128, rnd() * 128, 2, 2); }
@@ -25,7 +26,10 @@ function draw(S) {
   const wedge = () => { const s = new T.Shape([[-.5, -.5], [.5, -.5], [.5, .5]].map((p) => new T.Vector2(...p))); const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -.5); g.rotateY(-Math.PI / 2); return g; };
   const G = { box: new T.BoxGeometry(), ball: new T.SphereGeometry(.5, 24, 16), cyl: new T.CylinderGeometry(.5, .5, 1, 28).rotateZ(Math.PI / 2), wedge: wedge() };
   let parts = 0;
-  (function add(i, up) {
+  const add = (function add(i, up) {
+    if (i.c === "SurfaceGui") { const t = i.kids.find((k) => k.Text); if (!t) return; const [w, h] = up.Size, c = document.createElement("canvas"); c.width = w * 40; c.height = h * 40; const x = c.getContext("2d"); x.font = `800 ${t.TextSize}px Arial`; x.fillStyle = "#f0eae2"; x.textAlign = "center"; x.textBaseline = "middle";
+      const rows = [""]; for (const word of t.Text.split(" ")) { const n = (rows.at(-1) + " " + word).trim(); if (x.measureText(n).width > c.width * .94) rows.push(word); else rows[rows.length - 1] = n; } rows.forEach((r, n) => x.fillText(r, c.width / 2, c.height / 2 + (n - (rows.length - 1) / 2) * t.TextSize));
+      const o = new T.Mesh(new T.PlaneGeometry(w, h).rotateY(Math.PI), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true })), [a, b, d, ...r] = up.CFrame; o.matrix = new T.Matrix4().set(r[0], r[1], r[2], a, r[3], r[4], r[5], b, r[6], r[7], r[8], d, 0, 0, 0, 1).multiply(new T.Matrix4().makeTranslation(0, 0, -up.Size[2] / 2 - .03)); o.matrixAutoUpdate = false; world.add(o); return; }
     if (i.CFrame) {
       up = i; const mesh = i.kids.find((k) => k.c === "SpecialMesh"); let s = i.Size, g = i.c === "WedgePart" ? "wedge" : i.Shape === "Ball" ? "ball" : i.Shape === "Cylinder" ? "cyl" : "box";
       if (g === "ball") s = Array(3).fill(Math.min(...s)); if (g === "cyl") { const d = Math.min(s[1], s[2]); s = [s[0], d, d]; } if (mesh) g = { Sphere: "ball", Cylinder: "cyl" }[mesh.MeshType] ?? g;
@@ -41,10 +45,10 @@ function draw(S) {
     }
     if (/Light$/.test(i.c) && i.Enabled && i.Brightness > 0) lights.push({ i, p: V(up.CFrame).add(i.c === "SurfaceLight" ? new T.Vector3() : new T.Vector3()) });
     i.kids.forEach((k) => add(k, up));
-  })(S.map);
+  }); add(S.map); (S.people ?? []).forEach((p) => add(p));
   document.title = parts + " elem, " + lights.length + " fény";
   const live = lights.map(({ i, p }) => { const l = new T.PointLight(C(i.Color), i.Brightness * 26 * gain, i.Range, 1.1); l.position.copy(p); if (i.c === "SurfaceLight") l.position.y -= .5; if (i.Shadows) l.shadow.mapSize.set(512, 512), l.shadow.bias = -.004, l.shadow.normalBias = .04; world.add(l); return { l, s: i.Shadows }; });
-  const cam = new T.PerspectiveCamera(70, 1000 / 600, .1, 300); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const cam = new T.PerspectiveCamera(70, W / H, .1, 600); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const k = L.kids.find((x) => x.c === "ColorCorrectionEffect");
   if (k) renderer.domElement.style.filter = `saturate(${1 + k.Saturation}) contrast(${1 + k.Contrast})`;
   window.shoot = (a, b) => { cam.position.set(...a); cam.lookAt(...b); const near = [...live].sort((x, y) => x.l.position.distanceTo(cam.position) - y.l.position.distanceTo(cam.position)); near.forEach((x, n) => { x.l.visible = n < 12; x.l.castShadow = x.s && n < 4; }); renderer.render(world, cam); };
@@ -65,13 +69,13 @@ function gui(S) {
   })(S.gui, document.body);
 }
 // név=@Lumi,távolság,magasság,szög: egy szereplő elölről (szög 0), oldalról (90) vagy hátulról (180)
-function portrait([who, d, h, deg = 0]) { const m = JSON.parse(scene).map.kids.find((k) => k.n === who && k.c === "Model"), r = m.kids.find((k) => k.n === "HumanoidRootPart").CFrame, t = Math.atan2(-r[5], -r[11]) + deg * Math.PI / 180;
+function portrait([who, d, h, deg = 0]) { const deep = (i) => i.n === who && i.c === "Model" ? i : i.kids.map(deep).find(Boolean), m = deep(JSON.parse(scene).map), r = m.kids.find((k) => k.n === "HumanoidRootPart").CFrame, t = Math.atan2(-r[5], -r[11]) + deg * Math.PI / 180;
   return [[r[0] + Math.sin(t) * d, r[1] + Number(h), r[2] + Math.cos(t) * d], [r[0], r[1] + Number(h) * 0.9, r[2]]]; }
 const three = process.env.THREE;
 const server = createServer((q, r) => { if (q.url === "/") { r.setHeader("content-type", "text/html"); r.end(`<body style="margin:0"><script type="module">import * as T from "/build/three.module.js"; window.T = T;</script>`); } else { r.setHeader("content-type", "text/javascript"); r.end(readFileSync(three + q.url)); } }).listen(0);
-const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }); const page = await browser.newPage({ viewport: { width: 1000, height: 600 } }); page.on("pageerror", (e) => console.log("HIBA: " + e.message));
+const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }); const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on("pageerror", (e) => console.log("HIBA: " + e.message));
 if (shots.some((s) => s !== "gui")) {
-  await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction(() => window.T); await page.evaluate(`(${draw})(${scene})`); console.log(await page.title());
+  await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction(() => window.T); await page.evaluate(`(${draw})(${scene},${W},${H})`); console.log(await page.title());
   for (const s of shots) { const [n, v] = s.split("="); if (!v) continue; const [a, b] = v[0] === "@" ? portrait(v.slice(1).split(",")) : v.split(">").map((x) => x.split(",").map(Number)); await page.evaluate(([a, b]) => window.shoot(a, b), [a, b]); await page.screenshot({ path: `${out}/${n}.png` }); }
 }
 if (shots.includes("gui")) { await page.goto("about:blank"); await page.evaluate(`(${gui})(${scene})`); await page.screenshot({ path: `${out}/gui.png` }); }

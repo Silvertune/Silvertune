@@ -1,28 +1,35 @@
 #!/usr/bin/env python3
-"""A src/ mappa szkriptjeiből Roblox Studióban megnyitható pályafájlt készít.
+"""A szkriptekből Roblox Studióban megnyitható pályafájlokat készít.
 
 Használat (a repó gyökeréből):
     python3 tools/build_place.py
 
-Az eredmény: Silvertune.rbxlx és Silvertune.bundle.json. Ugyanazt a felépítést adja, mint a
+    python3 tools/build_place.py Wrongwick      (csak az egyik játékot)
+
+Az eredmény játékonként egy .rbxlx és egy .bundle.json. Ugyanazt a felépítést adja, mint a
 default.project.json Rojo-val, csak semmit nem kell hozzá telepíteni.
 """
 
 import json
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "Silvertune.rbxlx"
-BUNDLE = ROOT / "Silvertune.bundle.json"
 
-# (szolgáltatások láncolata, mappa neve a játékban, forrásmappa)
-MOUNTS = [
-    (["ReplicatedStorage"], "Shared", ROOT / "src" / "shared"),
-    (["ServerScriptService"], "Server", ROOT / "src" / "server"),
-    (["StarterPlayer", "StarterPlayerScripts"], "Client", ROOT / "src" / "client"),
-]
+# játék neve -> a szkriptek mappája
+GAMES = {"Silvertune": ROOT / "src", "Wrongwick": ROOT / "town" / "src"}
+
+
+def mounts_of(source: Path) -> list:
+    # (szolgáltatások láncolata, mappa neve a játékban, forrásmappa)
+    return [
+        (["ReplicatedStorage"], "Shared", source / "shared"),
+        (["ServerScriptService"], "Server", source / "server"),
+        (["StarterPlayer", "StarterPlayerScripts"], "Client", source / "client"),
+    ]
+
 
 _next_id = 0
 
@@ -73,11 +80,13 @@ def close_item(depth: int) -> str:
     return "  " * depth + "</Item>\n"
 
 
-def main() -> None:
+def build(game: str, mounts: list) -> None:
+    output = ROOT / f"{game}.rbxlx"
+    built_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     parts = ['<roblox version="4">\n']
     count = 0
 
-    for services, folder_name, source_dir in MOUNTS:
+    for services, folder_name, source_dir in mounts:
         depth = 1
         for service in services:
             parts.append(open_item(service, service, depth) + close_properties(depth))
@@ -94,11 +103,11 @@ def main() -> None:
             parts.append(close_item(depth))
 
     parts.append("</roblox>\n")
-    OUTPUT.write_text("".join(parts), encoding="utf-8")
+    output.write_text("".join(parts), encoding="utf-8")
 
     # Ugyanez egyetlen JSON-ben: ezt tölti le a Studio-beli frissítő (tools/studio_update.luau).
     bundle = {
-        "builtAt": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+        "builtAt": built_at,
         "mounts": [
             {
                 "services": services,
@@ -112,12 +121,13 @@ def main() -> None:
                     for path in sorted(source_dir.glob("*.luau"))
                 ],
             }
-            for services, folder_name, source_dir in MOUNTS
+            for services, folder_name, source_dir in mounts
         ],
     }
-    BUNDLE.write_text(json.dumps(bundle, ensure_ascii=False), encoding="utf-8")
-    print(f"{OUTPUT.name}: {count} szkript becsomagolva")
+    (ROOT / f"{game}.bundle.json").write_text(json.dumps(bundle, ensure_ascii=False), encoding="utf-8")
+    print(f"{output.name}: {count} szkript becsomagolva")
 
 
 if __name__ == "__main__":
-    main()
+    for name in sys.argv[1:] or GAMES:
+        build(name, mounts_of(GAMES[name]))

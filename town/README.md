@@ -1,0 +1,33 @@
+# Wrongwick
+
+Többjátékos Roblox-játék az „In this town...” videókhoz. Minden nap új szabály van, félúton csavarral.
+Aki megszegi, azt elviszi a Felügyelő, és a toronyból nézi tovább a napot.
+
+| # | Szabály | Csavar |
+|---|---|---|
+| 1 | Never stand still | harangszóra meg kell dermedni |
+| 2 | No shadows after 8 PM | több lámpa, gyorsabb Felügyelő |
+| 3 | Everyone must smile | ketten vannak |
+| 4 | Never knock twice | az ajtók színe és száma helyet cserél |
+| 5 | One neighbour isn't human | elkezdi keresni azt, aki még nem találta meg |
+
+## Kipróbálás
+
+1. Töltsd le a repó gyökeréből a `Wrongwick.rbxlx` fájlt, és nyisd meg Roblox Studióban.
+2. Nyomj **Play**t. A város csak ekkor épül fel.
+
+Frissítés később (Stop után, a parancssorban; **csak a Wrongwick pályában** futtasd):
+
+```lua
+local h=game:GetService("HttpService") h.HttpEnabled=true loadstring(h:RequestAsync({Url="https://api.github.com/repos/Silvertune/Silvertune/contents/tools/studio_update.luau?ref=claude/eager-fermi-ru4zch",Headers={Accept="application/vnd.github.raw"}}).Body)("Wrongwick")
+```
+
+Egy adott szabály próbája: `workspace:SetAttribute("Rule", 2)` a Play előtt (1–5, `nil` = véletlen).
+Több játékos próbája egy gépen: Studio **Test** menü, helyi szerver 2–3 játékossal.
+
+## Fejlesztés
+
+- Hangolás: `src/shared/Config.luau`. Új szabály: `src/server/Rules.luau`.
+- Csomagolás: `python3 tools/build_place.py`
+- Próba botokkal: `tools/sim/town.sh`
+- Videók szövege: [VIDEOS.md](VIDEOS.md)

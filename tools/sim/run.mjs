@@ -7,7 +7,9 @@ import { compile } from "./luau.mjs";
 
 const arg = (n, d) => { const i = process.argv.indexOf("--" + n); return i < 0 ? d : Number(process.argv[i + 1]); };
 const VERBOSE = process.argv.includes("--verbose");
-const ROOT = new URL("../../src/", import.meta.url).pathname;
+// --game town: a Wrongwick játék (town/src), saját botokkal (town.mjs)
+const GAME = process.argv.includes("--game") ? process.argv[process.argv.indexOf("--game") + 1] : ""; let hooks = null;
+const ROOT = new URL(GAME ? `../../${GAME}/src/` : "../../src/", import.meta.url).pathname;
 let seed = arg("seed", 1); const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
 const PLAYERS = arg("players", 1), GOAL = arg("chapters", 3), START = arg("start", 1), CHOICE = arg("choice", 0);
 
@@ -38,12 +40,12 @@ const enumCache = {}; const enumItem = (n) => (enums.add(n), enumCache[n] ??= ne
 const GUI = "AnchorPoint Position Size BackgroundColor3 BackgroundTransparency BorderSizePixel Visible ZIndex AutomaticSize Rotation", TXT = GUI + " Font Text TextSize TextColor3 TextTransparency TextStrokeTransparency TextWrapped TextXAlignment TextYAlignment MaxVisibleGraphemes";
 const PART = "Anchored Size Position CFrame Color Material TopSurface BottomSurface CanCollide CanTouch CanQuery Massless Transparency LocalTransparencyModifier AssemblyLinearVelocity Shape CastShadow";
 const CLASSES = {
-  Folder: "", Model: "PrimaryPart", Part: PART, SpawnLocation: PART + " Neutral", WedgePart: PART, PointLight: "Range Brightness Color Enabled Shadows", SurfaceLight: "Range Brightness Color Enabled Shadows Face Angle", SpecialMesh: "MeshType Scale", BloomEffect: "Intensity Size Threshold", ParticleEmitter: "Texture Color Size Transparency Lifetime Rate Speed SpreadAngle Rotation RotSpeed LightEmission Acceleration LockedToPart Enabled", UIGradient: "Color Transparency Rotation", ProximityPrompt: "ActionText ObjectText HoldDuration MaxActivationDistance RequiresLineOfSight Enabled",
-  WeldConstraint: "Part0 Part1", Humanoid: "WalkSpeed Health DisplayName RigType HipHeight", Animator: "", Animation: "AnimationId", BindableEvent: "", RemoteEvent: "", Decal: "",
+  Folder: "", IntValue: "Value", SurfaceGui: "Face PixelsPerStud SizingMode", Model: "PrimaryPart", Part: PART, SpawnLocation: PART + " Neutral", WedgePart: PART, PointLight: "Range Brightness Color Enabled Shadows", SurfaceLight: "Range Brightness Color Enabled Shadows Face Angle", SpecialMesh: "MeshType Scale", BloomEffect: "Intensity Size Threshold", ParticleEmitter: "Texture Color Size Transparency Lifetime Rate Speed SpreadAngle Rotation RotSpeed LightEmission Acceleration LockedToPart Enabled", UIGradient: "Color Transparency Rotation", ProximityPrompt: "ActionText ObjectText HoldDuration MaxActivationDistance RequiresLineOfSight Enabled",
+  WeldConstraint: "Part0 Part1", Humanoid: "WalkSpeed Health DisplayName RigType HipHeight RequiresNeck BreakJointsOnDeath AutomaticScalingEnabled DisplayDistanceType NameDisplayDistance", Animator: "", Animation: "AnimationId", BindableEvent: "", RemoteEvent: "", Decal: "",
   HumanoidDescription: "HeadColor LeftArmColor RightArmColor TorsoColor LeftLegColor RightLegColor WidthScale DepthScale HeightScale HeadScale HairAccessory Face Shirt Pants", ColorCorrectionEffect: "Saturation Contrast TintColor",
-  DataStore: "", BillboardGui: "Size StudsOffset MaxDistance", ScreenGui: "ResetOnSpawn IgnoreGuiInset ZIndexBehavior", Frame: GUI, TextLabel: TXT, TextButton: TXT + " Modal", UICorner: "CornerRadius", UIStroke: "Color Thickness Transparency ApplyStrokeMode", UIPadding: "PaddingLeft PaddingRight PaddingTop PaddingBottom",
+  DataStore: "", BillboardGui: "Size StudsOffset MaxDistance", ScreenGui: "Enabled ResetOnSpawn IgnoreGuiInset ZIndexBehavior", Frame: GUI, TextLabel: TXT, TextButton: TXT + " Modal", UICorner: "CornerRadius", UIStroke: "Color Thickness Transparency ApplyStrokeMode", UIPadding: "PaddingLeft PaddingRight PaddingTop PaddingBottom",
   Sound: "SoundId Looped Volume PlaybackSpeed RollOffMinDistance RollOffMaxDistance IsPlaying", Player: "Character CameraMode DisplayName UserId", PlayerGui: "",
-  Lighting: "ClockTime Brightness Ambient OutdoorAmbient FogColor FogStart FogEnd ExposureCompensation", Workspace: "", Script: "", Service: "LocalPlayer SelectedObject GamepadEnabled",
+  Lighting: "ClockTime Brightness Ambient OutdoorAmbient FogColor FogStart FogEnd ExposureCompensation", Workspace: "", Script: "", Service: "LocalPlayer SelectedObject GamepadEnabled TouchEnabled",
 };
 const EVENTS = { ProximityPrompt: ["Triggered"], BindableEvent: ["Event"], RemoteEvent: ["OnServerEvent", "OnClientEvent"], Player: ["CharacterAdded"], Humanoid: ["Running"], TextButton: ["Activated"], Service: ["PlayerAdded", "PlayerRemoving", "InputBegan"] };
 const DEFAULTS = { Transparency: 0, CanCollide: true, CanQuery: true, CastShadow: true, Enabled: true, Brightness: 1, Health: 100, WalkSpeed: 16, IsPlaying: false, Visible: true, BackgroundTransparency: 0, LocalTransparencyModifier: 0, Size: new V3(2, 2, 2), MaxActivationDistance: 10 };
@@ -72,7 +74,7 @@ const METHODS = {
   *SetAttribute(n, v) { if (this.attrs[n] !== v) { this.attrs[n] = v; this.sig("@" + n).fire(); } return []; }, *GetAttribute(n) { return [this.attrs[n]]; }, *GetAttributeChangedSignal(n) { return [this.sig("@" + n)]; },
   *PivotTo(cf) { pivot(this, cf); return []; }, *GetScale() { return [this.scale ?? 1]; }, *SetNetworkOwner() { return []; }, *ScaleTo(k) { if (typeof k !== "number") throw new Error("ScaleTo: szám kell"); const r = this.find("HumanoidRootPart"), i = r.p.CFrame.inv(); for (const x of this.desc()) if (x.isPart) { const l = i.mul(x.p.CFrame); x.p.CFrame = r.p.CFrame.mul(CF.of(l.Position.mul(k), l.m)); x.p.Size = x.p.Size.mul(k); } this.scale = k; return []; }, *Raycast(o, d, params) { return [raycast(o, d, list(params.FilterDescendantsInstances))]; },
   *Fire(...a) { this.ev.Event.fire(...a); return []; },
-  *FireAllClients(...a) { this.ev.OnClientEvent.fire(...a); onServerMessage(a); return []; }, *FireClient(pl, ...a) { if (pl.cls !== "Player") throw new Error("FireClient: az első paraméter nem játékos"); onServerMessage(a); if (pl === players[0]) this.ev.OnClientEvent.fire(...a); return []; }, *FireServer(...a) { this.ev.OnServerEvent.fire(players[0], ...a); return []; },
+  *FireAllClients(...a) { this.ev.OnClientEvent.fire(...a); onServerMessage(a); return []; }, *FireClient(pl, ...a) { if (pl.cls !== "Player") throw new Error("FireClient: az első paraméter nem játékos"); onServerMessage(a, pl); if (pl === players[0]) this.ev.OnClientEvent.fire(...a); return []; }, *FireServer(...a) { this.ev.OnServerEvent.fire(players[0], ...a); return []; },
   *Play() { this.p.IsPlaying = true; return []; }, *Stop() { this.p.IsPlaying = false; return []; }, *LoadAnimation() { return [new Val("Track", { IsPlaying: false, *Play() { this.IsPlaying = true; return []; }, *Stop() { this.IsPlaying = false; return []; }, *AdjustSpeed(k) { if (!(k >= 0)) throw new Error("AdjustSpeed: szám kell"); return []; } })]; },
   *MoveTo(pos) { this.goal = pos; return []; }, *LoadCharacter() { loadCharacter(this); return []; },
 };
@@ -137,9 +139,10 @@ const G = {
   Color3: T({ fromRGB: fn(color), new: fn((r, g, b) => color(r * 255, g * 255, b * 255)) }), UDim2: T({ new: fn((...a) => { if (a.length !== 4) throw new Error("UDim2.new: 4 szám kell"); return new Val("UDim2", { a }); }) }), NumberRange: T({ new: fn((a, b = a) => new Val("NumberRange", { a, b })) }), NumberSequenceKeypoint: T({ new: fn((t, v) => new Val("NSK", { t, v })) }), ColorSequence: T({ new: fn((a, b = a) => new Val("ColorSequence", { a, b })) }), NumberSequence: T({ new: fn((a, b = a) => { const k = a instanceof Table ? list(a).map((x) => [x.t, x.v]) : [[0, a], [1, b]]; if (k[0][0] !== 0 || k.at(-1)[0] !== 1) throw new Error("NumberSequence: 0-tól 1-ig"); return new Val("NumberSequence", { k }); }) }), UDim: T({ new: fn((...a) => new Val("UDim", { a })) }),
   TweenInfo: T({ new: fn((s) => new Val("TweenInfo", { s })) }), RaycastParams: T({ new: fn(() => new Val("RaycastParams", {})) }),
   Enum: new Proxy({}, { get: (_, a) => new Proxy({}, { get: (_, b) => enumItem(`${String(a)}.${String(b)}`) }) }),
-  math: T({ huge: Infinity, abs: fn(Math.abs), max: fn(Math.max), min: fn(Math.min), sin: fn(Math.sin), cos: fn(Math.cos), floor: fn(Math.floor), sqrt: fn(Math.sqrt), pi: Math.PI, rad: fn((d) => d * Math.PI / 180), clamp: fn((v, a, b) => Math.min(Math.max(v, a), b)), random: fn((a, b) => a === undefined ? random() : b === undefined ? 1 + Math.floor(random() * a) : a + Math.floor(random() * (b - a + 1))) }),
+  math: T({ huge: Infinity, abs: fn(Math.abs), max: fn(Math.max), atan: fn(Math.atan), ceil: fn(Math.ceil), min: fn(Math.min), sin: fn(Math.sin), cos: fn(Math.cos), floor: fn(Math.floor), sqrt: fn(Math.sqrt), pi: Math.PI, rad: fn((d) => d * Math.PI / 180), clamp: fn((v, a, b) => Math.min(Math.max(v, a), b)), random: fn((a, b) => a === undefined ? random() : b === undefined ? 1 + Math.floor(random() * a) : a + Math.floor(random() * (b - a + 1))) }),
   string: T({ format: fn((f, ...a) => f.replace(/%[ds]/g, () => String(a.shift()))) }), utf8: T({ len: fn((s) => [...s].length) }), os: T({ clock: fn(() => now + 1000) }),
-  table: T({ insert: fn((t, v) => { t.m.set(list(t).length + 1, v); }) }),
+  table: T({ insert: fn((t, a, b) => { const l = list(t); if (b === undefined) { t.m.set(l.length + 1, a); return; } if (!(a >= 1 && a <= l.length + 1)) throw new Error("table.insert: rossz hely"); l.splice(a - 1, 0, b); l.forEach((v, i) => t.m.set(i + 1, v)); }), remove: fn((t, i) => { const l = list(t); const [v] = l.splice((i ?? l.length) - 1, 1); t.m.delete(l.length + 1); l.forEach((x, n) => t.m.set(n + 1, x)); return v; }) }),
+  next: fn((t) => [...t.m.keys()][0]),
   task: T({ wait: function* (s = 0) { yield { wait: Math.max(s, 1 / 60) }; return [s]; }, spawn: function* (f, ...a) { return [spawn(f, a, current)]; }, cancel: function* (t) { if (!t?.g) throw new Error("task.cancel: nem szál"); t.dead = true; return []; }, delay: function* (s, f, ...a) { const o = current; at(now + s, () => spawn(f, a, o)); return []; } }),
   pcall: function* (f, ...a) { try { return [true, ...(yield* R.call(f, a))]; } catch (e) { if (!e.message.includes("DataStore")) errors.push(e.message + " (pcall elkapta)"); return [false, e.message]; } },
   setmetatable: fn((t, m) => (t.meta = m, t)), tostring: fn(String), type: fn(typeOf), typeof: fn(typeOf), warn: fn((...a) => { warnings.push(a.join(" ")); }), print: fn((...a) => { console.log(...a); }),
@@ -170,7 +173,7 @@ function step(th, v, owner) {
 
 // --- világ: falak, útkeresés, látás --------------------------------------------
 const fmt = (v) => `(${v.X.toFixed(0)}, ${v.Z.toFixed(0)})`;
-let gridDirty = true, grid = null; const W = 100, X0 = -50, Z0 = -45;
+let gridDirty = true, grid = null; const W = GAME ? 164 : 100, X0 = GAME ? -82 : -50, Z0 = GAME ? -82 : -45;
 const solids = () => [...workspace.desc()].filter((i) => i.isPart && i.p.CanCollide && !i.char);
 function makeGrid() {
   grid = new Uint8Array(W * W); gridDirty = false;
@@ -215,7 +218,8 @@ let lastUnlocked = 1;
 
 // --- botok ---------------------------------------------------------------------
 const players = []; let endings = 0, lastObjective = "", objectiveSince = 0; const log = (m) => VERBOSE && console.log(`${now.toFixed(1).padStart(7)}  ${m}`);
-function onServerMessage([kind, p]) {
+function onServerMessage([kind, p], pl) {
+  if (hooks) { hooks.message(kind, p, pl); return; }
   if (kind === "Dialogue") log(`${p.m.get("speaker") || "-"}: ${p.m.get("text")}`);
   else if (kind === "Objective") { log(`CÉL: ${p}`); lastObjective = p; objectiveSince = now; if (p) dump(p); }
   else if (kind === "Effect" && p === "Caught") { stats.caught++; log("*** elkapta"); } else if (kind === "Sound" && p === "Spotted") { stats.spotted++; log("*** meglátta"); }
@@ -251,6 +255,17 @@ function bot(pl, dt) {
 }
 function addPlayer(i) { const pl = new Inst("Player", "Bot" + i); pl.p.DisplayName = "Bot" + i; pl.p.UserId = i; new Inst("PlayerGui", "PlayerGui").setParent(pl); pl.setParent(services.Players); players.push(pl); services.Players.ev.PlayerAdded.fire(pl); loadCharacter(pl); }
 
+if (GAME) {
+  hooks = (await import(`./${GAME}.mjs`)).default({ players, workspace, services, store, errors, warnings, V3, CF, pos, rootOf, flat, pivot, route, walk, random, arg, log, list, writeFileSync, plain, tree, service, DUMP, NOSAVE, time: () => now });
+  run("server/Main.server.luau"); at(0.5, () => { for (let i = 1; i <= PLAYERS; i++) addPlayer(i); services.Players.p.LocalPlayer = players[0]; for (const f of readdirSync(ROOT + "client")) run("client/" + f); });
+  const DT = 0.05;
+  for (let t = 0; !hooks.done() && now < 4000 && errors.length < 10; t++) { now = t * DT;
+    for (;;) { let b = null; for (const q of queue) if (q.t <= now && (!b || q.t < b.t || (q.t === b.t && q.n < b.n))) b = q; if (!b) break; queue.splice(queue.indexOf(b), 1); b.f(); }
+    hooks.tick(DT); }
+  hooks.finish(); for (const w of new Set(warnings)) console.log("  figyelmeztetés: " + w); for (const e of new Set(errors)) console.log("  HIBA: " + e);
+  if (process.argv.includes("--enums")) console.log([...enums].sort().join("\n"));
+  process.exit(errors.length || !hooks.done() ? 1 : 0);
+}
 if (START > 1) workspace.attrs.StartChapter = START;
 run("server/Main.server.luau");
 at(0.5, () => { for (let i = 1; i <= PLAYERS; i++) addPlayer(i); services.Players.p.LocalPlayer = players[0]; for (const f of readdirSync(ROOT + "client")) run("client/" + f); });

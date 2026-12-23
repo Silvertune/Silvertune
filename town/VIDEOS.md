@@ -1,0 +1,98 @@
+# Wrongwick: az első 5 videó
+
+Mindegyik álló kép (9:16), 20–35 másodperc. **Say** = amit a mesélő mond, **Show** = ami látszik.
+A magyar sor csak neked segít, a videóba nem kell.
+
+**Felvétel a játékban:** Play előtt futtasd a parancssorban, így mindig a kívánt szabály jön, felirat nélkül:
+
+```lua
+workspace:SetAttribute("Rule", 1) workspace:SetAttribute("FilmMode", true)
+```
+
+Visszaállítás: ugyanez `nil` értékkel mindkettőnél.
+
+**Minden videó végén (2 mp):** óratorony, a játék neve nagyban, és: *"I made this town in Roblox. It's called Wrongwick."*
+
+---
+
+## 1. Never stand still
+
+| Mp | Say | Show |
+|---|---|---|
+| 0–2 | In this town, you're not allowed to stop walking. | Egy alak megy az úton, mindenki más is megy. |
+| 2–6 | Not to talk. Not to tie your shoes. Not even to sleep. | Szomszédok köröznek a tér körül. |
+| 6–11 | I asked my neighbour why. He slowed down to answer. | A szomszéd lelassít és megáll. |
+| 11–15 | He never finished the sentence. | A Felügyelő ott áll mögötte. Vágás: üres utca. |
+| 15–20 | I've been walking for three days now. | Az alak egyedül megy, sötétedik. |
+| 20–25 | But tonight the bell rang. And everyone else... stopped. | Harang. Mindenki megdermed, csak ő mozog. |
+| 25–28 | Would you survive? Find Wrongwick on Roblox. | Óratorony, név. |
+
+*Csavar: harangszóra pont fordítva kell. A játékban is ez a szabály csavarja.*
+
+**Leírás:** the bell means the opposite 🔔 would you survive wrongwick? #roblox #robloxhorror #inthistown
+
+## 2. No shadows after 8 PM
+
+| Mp | Say | Show |
+|---|---|---|
+| 0–2 | In this town, nobody has a shadow after 8 PM. | Sötét utca, óratorony 8 órát mutat. |
+| 2–7 | So when the lamps turn on, we stay out of the light. | Lámpák gyulladnak ki egymás után. |
+| 7–12 | My little brother forgot. He stepped under one. | Kis alak a fénykörben. |
+| 12–16 | He had a shadow. | Közelítés a földre, az árnyékra. |
+| 16–21 | The Warden doesn't run. He just brings his own light. | A Felügyelő lámpással közeledik. |
+| 21–26 | That was last week. Today my brother came home. With no shadow at all. | A kis alak az ajtóban áll. |
+| 26–29 | Stay in the dark. Wrongwick, on Roblox. | Óratorony, név. |
+
+**Leírás:** don't let the lamp see you 💡 #roblox #robloxhorror #inthistown
+
+## 3. Everyone must smile
+
+| Mp | Say | Show |
+|---|---|---|
+| 0–2 | In this town, everyone has to smile. | Mosolygó szomszéd közelről. |
+| 2–7 | You can rest your face when he's not looking. | Üres utca. |
+| 7–12 | But he's tall. And he's always looking. | A Mosolyos a házak között. |
+| 12–17 | I've learned to smile when I'm tired. When I'm sad. When I'm scared. | Az alak a Mosolyos előtt. |
+| 17–22 | Yesterday he leaned down and said: "You can stop now." | A maszk közelről. |
+| 22–26 | I can't. | Az alak mosolyog, a kép elsötétül. |
+| 26–29 | How long can you smile? Wrongwick, on Roblox. | Óratorony, név. |
+
+**Leírás:** keep smiling :) #roblox #robloxhorror #inthistown
+
+## 4. Never knock twice
+
+| Mp | Say | Show |
+|---|---|---|
+| 0–2 | In this town, you never knock on the same door twice. | Piros ajtó, kopogás. |
+| 2–7 | The first time, your neighbour answers. | Kedves szomszéd az ajtóban. |
+| 7–12 | The second time, something else does. | Ugyanaz az ajtó, nyugtalanító szünet. |
+| 12–17 | So I remember every door. Red. Blue. Yellow. Done. | Ajtók gyors vágással. |
+| 17–22 | This morning, all the doors had changed colour. | Ugyanaz a ház, más ajtóval. |
+| 22–26 | And someone was knocking on mine. For the second time. | Belülről... kopogás. |
+| 26–29 | Remember your doors. Wrongwick, on Roblox. | Óratorony, név. |
+
+**Leírás:** which door did I already knock on?? 🚪 #roblox #robloxhorror #inthistown
+
+## 5. One neighbour isn't human
+
+| Mp | Say | Show |
+|---|---|---|
+| 0–2 | In this town, one of your neighbours isn't human. | Kilenc szomszéd az utcán. |
+| 2–7 | Every morning we look for the wrong one. No face. Red eyes. Too tall. | Gyors közelik. |
+| 7–12 | If you point at the right one, you're safe. | Rámutat valakire. |
+| 12–16 | If you're wrong, you're next. | A Felügyelő mögötte. |
+| 16–21 | Today I checked everyone. They were all normal. | Végigpásztázás, mind rendes. |
+| 21–25 | Then I noticed they were all pointing at me. | Mindenki felé fordul. |
+| 25–28 | Can you find it? Wrongwick, on Roblox. | Óratorony, név. |
+
+**Leírás:** wait for the end... 👀 comment who you'd pick #roblox #robloxhorror #inthistown
+
+---
+
+## Jó tudni
+
+- **Hang:** a saját hangod a legjobb. Ha géphangot használsz, válassz mindig ugyanazt, így felismerik a csatornát.
+- **Zene:** ne a „huss” hangot tedd alá. A TikTok üzleti hangtárából választott zene biztonságosabb.
+- **Sorrend:** 1, 5, 2, 4, 3. Az 1. és az 5. a legkönnyebben érthető hang nélkül is.
+- **Első komment tőled:** *"Which rule should the town have next?"* Ebből jönnek az új szabályok.
+- **Mérés:** írd fel naponta videónként a megtekintést, az átlagos nézési időt és az új játékosokat.

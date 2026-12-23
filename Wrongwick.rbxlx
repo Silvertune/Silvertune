@@ -1,0 +1,2380 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage" referent="RBX1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="RBX2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX3">
+        <Properties>
+          <string name="Name">Config</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+-- Wrongwick beállításai: itt lehet a legkönnyebben hangolni a játékot.
+
+local Config = {}
+
+Config.TownName = "Wrongwick"
+
+Config.IntermissionTime = 12 -- ennyi másodperc szünet van két nap között
+Config.CardTime = 6 -- ennyi ideig látszik a szabály, mielőtt élesedik
+Config.ResultTime = 6
+
+Config.SurviveCoins = 10
+Config.StreakCoins = 2 -- ennyivel több minden egymás után túlélt nap után
+Config.LetterCoins = 1
+Config.LetterCount = 14
+
+-- 1. szabály: tilos megállni
+Config.Stop = { Duration = 60, Patience = 1.6, SlowSpeed = 4, FreezeTime = 3.5, FreezeEvery = 9 }
+-- 2. szabály: tilos árnyékot vetni
+Config.Shadow = { Duration = 65, Patience = 1.5, LightRadius = 11, LampsOn = 5, LampsOnTwist = 9, Change = 7, ChangeTwist = 5, Warning = 2.5, WardenSpeed = 8, WardenSpeedTwist = 11 }
+-- 3. szabály: mosolyogni kell
+Config.Smile = { Duration = 65, Patience = 1.1, Radius = 15, Energy = 7, Recover = 4.5, Speed = 11 }
+-- 4. szabály: tilos kétszer kopogni
+Config.Knock = { Duration = 75, Needed = 8, TwistAt = 0.2, HoldTime = 0.8 }
+-- 5. szabály: az egyik szomszéd nem ember
+Config.Neighbour = { Duration = 80, Count = 9, WalkSpeed = 7, HuntSpeed = 13.5, CatchDistance = 4.5, TwistAt = 0.28 }
+
+return Config
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX4">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="RBX5">
+      <Properties>
+        <string name="Name">Server</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX6">
+        <Properties>
+          <string name="Name">Figures</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A város lakói. A Felügyelő (Warden) és a Mosolyos saját formákból épül, lába nem látszik
+-- a hosszú kabát alatt, ezért siklik. A szomszédok rendes Roblox-karakterek.
+
+local Players = game:GetService("Players")
+
+local Figures = {}
+
+local rgb = Color3.fromRGB
+local PLASTIC = Enum.Material.SmoothPlastic
+local NEON = Enum.Material.Neon
+local INK = rgb(24, 20, 32)
+local WHITE = rgb(255, 255, 255)
+
+local function attach(model: Model, base: BasePart, name: string, size: Vector3, frame: CFrame, color: Color3, mesh: string?, material: Enum.Material?): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = material or PLASTIC
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Massless = true
+	part.CFrame = base.CFrame * frame
+	part.Parent = model
+	if mesh then
+		local shape = Instance.new("SpecialMesh")
+		shape.MeshType = if mesh == "egg" then Enum.MeshType.Sphere else Enum.MeshType.Cylinder
+		shape.Parent = part
+	end
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = base
+	weld.Part1 = part
+	weld.Parent = part
+	return part
+end
+
+local UP = CFrame.Angles(0, 0, math.rad(90))
+
+-- kind: "warden" (lámpással, arc nélkül) vagy "smile" (óriási mosolygó maszk)
+function Figures.tall(kind: string, frame: CFrame, parent: Instance)
+	local model = Instance.new("Model")
+	model.Name = if kind == "smile" then "Smiler" else "Warden"
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Size = Vector3.new(2, 4, 2)
+	root.Transparency = 1
+	root.CanQuery = false
+	root.Parent = model
+	model.PrimaryPart = root
+
+	local coat = if kind == "smile" then rgb(120, 34, 52) else rgb(38, 34, 52)
+	local function egg(name, size, x, y, z, color, turn: CFrame?, material)
+		return attach(model, root, name, size, CFrame.new(x, y, z) * (turn or CFrame.new(0, 0, 0)), color, "egg", material)
+	end
+	local function tube(name, width, height, y, color)
+		return attach(model, root, name, Vector3.new(height, width, width * 0.85), CFrame.new(0, y, 0) * UP, color, "tube")
+	end
+
+	-- A gyökér közepe 4 magasan van a talaj fölött.
+	for step = 0, 9 do
+		tube("Coat", 3.7 - step * 0.16 + (step / 9) ^ 4 * 0.3, 0.9, -3.5 + step * 0.78, coat:Lerp(INK, 0.4 - step * 0.045))
+	end
+	egg("Shoulders", Vector3.new(3.4, 1.8, 2), 0, 3.7, 0, coat)
+	for button = 0, 3 do
+		egg("Button", Vector3.new(0.3, 0.3, 0.2), 0, 3 - button * 1.1, -1.03 - button * 0.09, rgb(214, 176, 92))
+	end
+	for _, side in { -1, 1 } do
+		egg("Arm", Vector3.new(0.85, 5.6, 0.9), side * 1.85, 1.2, -0.2, coat:Lerp(INK, 0.2), CFrame.Angles(math.rad(8), 0, math.rad(side * 7)))
+		egg("Hand", Vector3.new(0.6, 1, 0.5), side * 2.2, -1.8, -0.6, rgb(226, 220, 214))
+		for finger = -1, 1 do
+			egg("Finger", Vector3.new(0.16, 1.3, 0.16), side * 2.2 + finger * 0.18, -2.7, -0.7, rgb(226, 220, 214))
+		end
+	end
+	egg("Neck", Vector3.new(0.7, 1.4, 0.7), 0, 4.7, 0, rgb(226, 220, 214))
+
+	local head = attach(model, root, "Head", Vector3.new(1.9, 2.3, 1.8), CFrame.new(0, 6, 0), rgb(232, 226, 220), "egg")
+	if kind == "smile" then
+		attach(model, root, "Mask", Vector3.new(0.3, 3.6, 3.6), CFrame.new(0, 6.1, -0.95) * CFrame.Angles(0, math.rad(90), 0), rgb(255, 214, 84), "tube")
+		for _, side in { -1, 1 } do
+			egg("Eye", Vector3.new(0.42, 0.9, 0.2), side * 0.6, 6.6, -1.14, INK)
+		end
+		for piece = -4, 4 do
+			local x = piece * 0.27
+			egg("Smile", Vector3.new(0.36, 0.2, 0.16), x, 5.28 + piece * piece * 0.045, -1.14, INK, CFrame.Angles(0, 0, math.rad(piece * 11)))
+		end
+	else
+		-- Arc helyett csak két mélyedés
+		for _, side in { -1, 1 } do
+			egg("Socket", Vector3.new(0.5, 0.6, 0.2), side * 0.42, 6.15, -0.82, rgb(150, 142, 150))
+		end
+		local lantern = attach(model, root, "Lantern", Vector3.new(1.1, 1.5, 1.1), CFrame.new(2.2, -3.2, -1.1), rgb(255, 214, 130), nil, NEON)
+		attach(model, root, "LanternTop", Vector3.new(1.4, 0.3, 1.4), CFrame.new(2.2, -2.35, -1.1), INK)
+		local glow = Instance.new("PointLight")
+		glow.Color = rgb(255, 206, 130)
+		glow.Range = 20
+		glow.Brightness = 1.6
+		glow.Parent = lantern
+	end
+	attach(model, root, "HatBrim", Vector3.new(0.25, 3.2, 3.2), CFrame.new(0, 7, 0) * UP, INK, "tube")
+	attach(model, root, "Hat", Vector3.new(2, 1.9, 1.9), CFrame.new(0, 8, 0) * UP, INK, "tube")
+	attach(model, root, "HatBand", Vector3.new(0.35, 1.98, 1.98), CFrame.new(0, 7.35, 0) * UP, coat, "tube")
+
+	local humanoid = Instance.new("Humanoid")
+	humanoid.RigType = Enum.HumanoidRigType.R15
+	humanoid.RequiresNeck = false
+	humanoid.BreakJointsOnDeath = false
+	humanoid.AutomaticScalingEnabled = false
+	humanoid.HipHeight = 2
+	humanoid.DisplayName = ""
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.Parent = model
+
+	model:PivotTo(CFrame.new(frame.Position.X, 4.1, frame.Position.Z) * (frame - frame.Position))
+	model.Parent = parent
+	return { model = model, root = root, humanoid = humanoid, head = head }
+end
+
+local SKINS = { rgb(244, 208, 178), rgb(196, 146, 108), rgb(126, 86, 64), rgb(232, 184, 150) }
+local HAIRS = { rgb(70, 46, 38), rgb(222, 180, 96), rgb(40, 34, 44), rgb(168, 78, 52), rgb(190, 186, 196) }
+local SHIRTS = { rgb(208, 92, 88), rgb(84, 134, 186), rgb(232, 180, 84), rgb(110, 160, 108), rgb(156, 112, 180), rgb(232, 142, 164) }
+local NAMES = { "Mr. Pell", "Mrs. Orrin", "Tilda", "Old Bram", "Miss Finch", "Dot", "Mr. Hask", "Wren", "Agnes", "Little Joss", "Mrs. Vale", "Corwin" }
+
+-- A nem emberi szomszéd ismertetőjegyei; mindig csak az egyik látszik rajta.
+Figures.Tells = { "faceless", "eyes", "tall", "name" }
+
+local function neighbourRig(skin: Color3, shirt: Color3)
+	local description = Instance.new("HumanoidDescription")
+	description.HeadColor = skin
+	description.LeftArmColor = shirt
+	description.RightArmColor = shirt
+	description.TorsoColor = shirt
+	description.LeftLegColor = rgb(70, 66, 92)
+	description.RightLegColor = rgb(70, 66, 92)
+	local ok, model = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	end)
+	if ok and model and model:FindFirstChildOfClass("Humanoid") and model:FindFirstChild("HumanoidRootPart") and model:FindFirstChild("Head") then
+		return model
+	end
+	warn("[Figures] A szomszéd karaktere nem tölthető be:", model)
+	return nil
+end
+
+-- tell: nil (rendes ember) vagy a Tells egyike
+function Figures.neighbour(index: number, tell: string?, frame: CFrame, parent: Instance)
+	local skin = SKINS[(index - 1) % #SKINS + 1]
+	local hair = HAIRS[(index * 3 - 1) % #HAIRS + 1]
+	local model = neighbourRig(skin, SHIRTS[(index - 1) % #SHIRTS + 1])
+	if not model then
+		return nil
+	end
+	local animate = model:FindFirstChild("Animate")
+	if animate then
+		animate:Destroy()
+	end
+	local name = NAMES[(index - 1) % #NAMES + 1]
+	model.Name = "Neighbour" .. index
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local head = model:FindFirstChild("Head")
+	humanoid.DisplayName = if tell == "name" then "Human" else name
+	humanoid.NameDisplayDistance = 45
+
+	for _, child in head:GetChildren() do
+		if child:IsA("Decal") then
+			child:Destroy()
+		end
+	end
+	local size = head.Size
+	local function onHead(partName, partSize, x, y, z, color, turn: CFrame?, material)
+		return attach(model, head, partName, partSize, CFrame.new(x * size.X, y * size.Y, z * size.Z) * (turn or CFrame.new(0, 0, 0)), color, "egg", material)
+	end
+	onHead("Hair", Vector3.new(size.X * 1.3, size.Y * 0.95, size.Z * 1.3), 0, 0.36, 0.1, hair)
+	onHead("Hair", Vector3.new(size.X * 1.1, size.Y * (if index % 2 == 0 then 1.5 else 0.9), size.Z * 0.6), 0, if index % 2 == 0 then -0.2 else 0.05, 0.36, hair)
+	if tell ~= "faceless" then
+		local eye = if tell == "eyes" then rgb(255, 40, 50) else INK
+		for _, side in { -1, 1 } do
+			onHead("Eye", Vector3.new(0.17, 0.27, 0.12), side * 0.2, 0.04, -0.5, eye, nil, if tell == "eyes" then NEON else nil)
+			onHead("Cheek", Vector3.new(0.2, 0.12, 0.08), side * 0.3, -0.16, -0.47, skin:Lerp(rgb(240, 110, 110), 0.4))
+		end
+		for piece = -1, 1 do
+			onHead("Mouth", Vector3.new(0.17, 0.07, 0.1), piece * 0.1, -0.24 + math.abs(piece) * 0.035, -0.49, rgb(120, 50, 56), CFrame.Angles(0, 0, math.rad(piece * 22)))
+		end
+	end
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Not human!"
+	prompt.ObjectText = if tell == "name" then "Human" else name
+	prompt.HoldDuration = 1
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = root
+
+	if tell == "tall" then
+		model:ScaleTo(1.4)
+	end
+	model:PivotTo(CFrame.new(frame.Position.X, 3.5, frame.Position.Z))
+	model.Parent = parent
+	return { model = model, root = root, humanoid = humanoid, head = head, prompt = prompt, name = name }
+end
+
+-- Álló alak a játékos háta mögött, amikor elviszik.
+function Figures.behind(root: BasePart, parent: Instance)
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, -1)
+	local spot = root.Position - flat * 4
+	local figure = Figures.tall("warden", CFrame.lookAt(spot, spot + flat), parent)
+	figure.root.Anchored = true
+	figure.model:PivotTo(CFrame.lookAt(spot, spot + flat) + Vector3.new(0, 1, 0))
+	return figure
+end
+
+return Figures
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX7">
+        <Properties>
+          <string name="Name">Main</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A napok körforgása: szünet, szabályhirdetés, kör, eredmény.
+-- Akit elvisznek, a toronyból nézi tovább, és a következő napon újra játszik.
+--
+-- Próbához és videózáshoz (Play előtt, a parancssorban):
+--   workspace:SetAttribute("Rule", 2)        mindig ez a szabály jön (1-5), nil: véletlen
+--   workspace:SetAttribute("FilmMode", true) eltünteti a feliratokat
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Map = require(script.Parent:WaitForChild("Map"))
+local Rules = require(script.Parent:WaitForChild("Rules"))
+local Figures = require(script.Parent:WaitForChild("Figures"))
+local Save = require(script.Parent:WaitForChild("Save"))
+
+local TICK = 0.1
+
+local event = Instance.new("RemoteEvent")
+event.Name = "TownEvent"
+event.Parent = ReplicatedStorage
+
+local map = Map.build(workspace)
+local actors = Instance.new("Folder")
+actors.Name = "Actors"
+actors.Parent = map.folder
+
+local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat }
+local seats = 0
+local roundRunning = false
+
+-------------------------------------------------------------------------------
+-- Hangulat
+-------------------------------------------------------------------------------
+
+local function setClock(hour: number)
+	local night = hour > 19
+	Lighting.ClockTime = hour
+	Lighting.Brightness = if night then 0.6 else 1.6
+	Lighting.Ambient = if night then Color3.fromRGB(34, 34, 58) else Color3.fromRGB(74, 58, 78)
+	Lighting.OutdoorAmbient = if night then Color3.fromRGB(44, 48, 84) else Color3.fromRGB(116, 92, 112)
+	Lighting.ExposureCompensation = if night then -0.1 else -0.25
+	Lighting.FogColor = if night then Color3.fromRGB(16, 16, 34) else Color3.fromRGB(150, 104, 122)
+	Lighting.FogStart = if night then 40 else 70
+	Lighting.FogEnd = if night then 190 else 330
+end
+
+local grade = Instance.new("ColorCorrectionEffect")
+grade.Saturation = 0.08
+grade.Contrast = 0.08
+grade.TintColor = Color3.fromRGB(255, 244, 240)
+grade.Parent = Lighting
+local bloom = Instance.new("BloomEffect")
+bloom.Intensity = 0.4
+bloom.Size = 22
+bloom.Threshold = 1.5
+bloom.Parent = Lighting
+
+local function lampsOn()
+	for _, lamp in map.lamps do
+		map.setLamp(lamp, "on", false)
+	end
+end
+
+setClock(17.7)
+lampsOn()
+
+-------------------------------------------------------------------------------
+-- Játékosok
+-------------------------------------------------------------------------------
+
+-- A játékos jelenlegi teste, ha játszható állapotban van.
+local function refresh(person): boolean
+	local character = person.player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	person.root = root
+	person.humanoid = humanoid
+	return root ~= nil and humanoid ~= nil and humanoid.Health > 0
+end
+
+local function place(person, frame: CFrame)
+	if refresh(person) then
+		person.root.Anchored = false
+		person.player.Character:PivotTo(frame)
+	end
+end
+
+local function setAlive(person, alive: boolean)
+	person.alive = alive
+	person.danger = 0
+	person.player:SetAttribute("Alive", alive)
+	person.player:SetAttribute("Danger", 0)
+	person.player:SetAttribute("Smile", false)
+	person.player:SetAttribute("Watched", false)
+	person.player:SetAttribute("Goal", "")
+end
+
+local function onCharacter(person)
+	local character = person.player.Character
+	if character and character:WaitForChild("HumanoidRootPart", 10) then
+		task.wait(0.2)
+		if roundRunning then
+			-- Menet közben érkezett vagy újraéledt: a toronyból nézi a kört.
+			if person.alive then
+				setAlive(person, false)
+				person.streak = 0
+				person.player:SetAttribute("Streak", 0)
+			end
+			place(person, map.gallerySpot(person.seat))
+		else
+			place(person, map.plazaSpot(person.seat))
+		end
+	end
+end
+
+local function addPlayer(player: Player)
+	if people[player] then
+		return
+	end
+	seats += 1
+	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats }
+	people[player] = person
+	player:SetAttribute("Streak", 0)
+	setAlive(person, false)
+	task.spawn(Save.load, player)
+	player.CharacterAdded:Connect(function()
+		onCharacter(person)
+	end)
+	if player.Character then
+		task.spawn(onCharacter, person)
+	end
+end
+
+Players.PlayerAdded:Connect(addPlayer)
+Players.PlayerRemoving:Connect(function(player)
+	people[player] = nil
+end)
+Save.start()
+for _, player in Players:GetPlayers() do
+	addPlayer(player)
+end
+
+event.OnServerEvent:Connect(function(player, kind, value)
+	if kind == "Smile" and people[player] and people[player].alive and workspace:GetAttribute("CanSmile") then
+		local energy = player:GetAttribute("SmileEnergy") or 1
+		player:SetAttribute("Smile", value == true and energy > 0.15)
+	end
+end)
+
+-------------------------------------------------------------------------------
+-- Amit a szabályok használhatnak
+-------------------------------------------------------------------------------
+
+local ctx = { map = map, folder = actors, state = nil, allDone = false }
+
+function ctx.living()
+	local list = {}
+	for _, person in people do
+		if person.alive then
+			if refresh(person) then
+				table.insert(list, person)
+			else
+				setAlive(person, false)
+				person.streak = 0
+				person.player:SetAttribute("Streak", 0)
+			end
+		end
+	end
+	return list
+end
+
+function ctx.find(player: Player)
+	local person = people[player]
+	return if person and person.alive and refresh(person) then person else nil
+end
+
+-- text, style: "danger", "good" vagy "talk"; player nélkül mindenki látja
+function ctx.toast(text: string, style: string, player: Player?)
+	if player then
+		event:FireClient(player, "Toast", { text = text, style = style })
+	else
+		event:FireAllClients("Toast", { text = text, style = style })
+	end
+end
+
+function ctx.sound(name: string, player: Player?)
+	if player then
+		event:FireClient(player, "Sound", name)
+	else
+		event:FireAllClients("Sound", name)
+	end
+end
+
+function ctx.setGoal(player: Player, text: string)
+	player:SetAttribute("Goal", text)
+end
+
+local function showDanger(person)
+	person.player:SetAttribute("Danger", math.floor(person.danger * 20 + 0.5) / 20)
+end
+
+function ctx.catch(person, reason: string)
+	if not person.alive then
+		return
+	end
+	setAlive(person, false)
+	local streak = person.streak
+	person.streak = 0
+	person.player:SetAttribute("Streak", 0)
+	event:FireClient(person.player, "Caught", { reason = reason, days = streak })
+	event:FireAllClients("Toast", { text = person.player.DisplayName .. " was taken.", style = "danger" })
+	task.spawn(function()
+		if not refresh(person) then
+			return
+		end
+		local root = person.root
+		root.Anchored = true
+		local figure = Figures.behind(root, actors)
+		task.wait(1.8)
+		figure.model:Destroy()
+		if root.Parent then
+			root.Anchored = false
+		end
+		if people[person.player] == person and roundRunning then
+			place(person, map.gallerySpot(person.seat))
+		elseif people[person.player] == person then
+			place(person, map.plazaSpot(person.seat))
+		end
+	end)
+end
+
+function ctx.fill(person, dt: number, seconds: number, reason: string)
+	if not person.alive then
+		return
+	end
+	person.danger = math.min(1, person.danger + dt / seconds)
+	showDanger(person)
+	if person.danger >= 1 then
+		ctx.catch(person, reason)
+	end
+end
+
+function ctx.drain(person, dt: number)
+	if person.danger > 0 then
+		person.danger = math.max(0, person.danger - dt * 0.8)
+		showDanger(person)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Levelek: ezekért érdemes elindulni a biztos helyről
+-------------------------------------------------------------------------------
+
+local letters = {}
+
+local function dropLetter()
+	local spot = map.letterSpots[math.random(#map.letterSpots)]
+	for _, other in letters do
+		if (other.Position - spot).Magnitude < 3 then
+			return
+		end
+	end
+	local letter = Instance.new("Part")
+	letter.Name = "Letter"
+	letter.Anchored = true
+	letter.CanCollide = false
+	letter.CanTouch = false
+	letter.CanQuery = false
+	letter.Size = Vector3.new(1.8, 1.2, 0.15)
+	letter.Color = Color3.fromRGB(255, 244, 214)
+	letter.Material = Enum.Material.Neon
+	letter.CFrame = CFrame.new(spot) * CFrame.Angles(math.rad(-15), math.random() * 6, 0)
+	letter.Parent = actors
+	local seal = Instance.new("Part")
+	seal.Name = "Seal"
+	seal.Anchored = true
+	seal.CanCollide = false
+	seal.CanTouch = false
+	seal.CanQuery = false
+	seal.Size = Vector3.new(0.45, 0.45, 0.2)
+	seal.Color = Color3.fromRGB(200, 50, 60)
+	seal.CFrame = letter.CFrame
+	seal.Parent = letter
+	table.insert(letters, letter)
+end
+
+local function clearLetters()
+	for _, letter in letters do
+		letter:Destroy()
+	end
+	letters = {}
+end
+
+local function collectLetters()
+	for index = #letters, 1, -1 do
+		for _, person in ctx.living() do
+			local offset = person.root.Position - letters[index].Position
+			if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
+				letters[index]:Destroy()
+				table.remove(letters, index)
+				Save.add(person.player, Config.LetterCoins)
+				ctx.sound("Letter", person.player)
+				break
+			end
+		end
+	end
+	if #letters < Config.LetterCount and math.random() < 0.05 then
+		dropLetter()
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Egy nap
+-------------------------------------------------------------------------------
+
+local order = {}
+
+local function nextRule()
+	local forced = workspace:GetAttribute("Rule")
+	if type(forced) == "number" and Rules[forced] then
+		return Rules[forced]
+	end
+	-- Mind az öt sorra kerül, mielőtt bármelyik ismétlődne; az első nap mindig a legegyszerűbb.
+	if #order == 0 then
+		for index = 2, #Rules do
+			table.insert(order, math.random(#order + 1), index)
+		end
+		table.insert(order, 1)
+	end
+	return Rules[table.remove(order)]
+end
+
+local function countdown(seconds: number)
+	for left = seconds, 1, -1 do
+		workspace:SetAttribute("TimeLeft", left)
+		task.wait(1)
+	end
+	workspace:SetAttribute("TimeLeft", 0)
+end
+
+local function card(small: string, title: string, text: string, style: string, seconds: number, player: Player?)
+	local payload = { small = small, title = title, text = text, style = style, time = seconds }
+	if player then
+		event:FireClient(player, "Card", payload)
+	else
+		event:FireAllClients("Card", payload)
+	end
+end
+
+local function playDay()
+	workspace:SetAttribute("Phase", "Break")
+	workspace:SetAttribute("RuleTitle", "")
+	map.setBoards("TOMORROW HAS A NEW RULE")
+	countdown(Config.IntermissionTime)
+
+	local rule = nextRule()
+	setClock(rule.Clock)
+	map.setBoards(rule.Title)
+	workspace:SetAttribute("Phase", "Card")
+	workspace:SetAttribute("RuleTitle", rule.Title)
+	for _, person in people do
+		setAlive(person, true)
+		place(person, map.plazaSpot(person.seat))
+	end
+	roundRunning = true
+	card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime)
+	ctx.sound("Bell")
+	countdown(Config.CardTime)
+
+	ctx.allDone = false
+	ctx.state = nil
+	for _ = 1, Config.LetterCount do
+		dropLetter()
+	end
+	workspace:SetAttribute("Phase", "Round")
+	rule.start(ctx)
+
+	local started, last, twisted = os.clock(), os.clock(), false
+	while true do
+		task.wait(TICK)
+		local now = os.clock()
+		local elapsed = now - started
+		rule.step(ctx, math.min(now - last, 0.5))
+		last = now
+		collectLetters()
+		workspace:SetAttribute("TimeLeft", math.max(0, math.ceil(rule.Duration - elapsed)))
+		if not twisted and elapsed > rule.Duration * (rule.TwistAt or 0.45) then
+			twisted = true
+			card("THE RULE HAS CHANGED", rule.Twist, "", "danger", 3)
+			ctx.sound("Twist")
+			rule.twist(ctx)
+		end
+		if elapsed >= rule.Duration or #ctx.living() == 0 or ctx.allDone then
+			break
+		end
+	end
+
+	rule.finish(ctx)
+	clearLetters()
+	local survivors = 0
+	for _, person in ctx.living() do
+		survivors += 1
+		person.streak += 1
+		person.player:SetAttribute("Streak", person.streak)
+		local coins = Config.SurviveCoins + Config.StreakCoins * math.min(person.streak - 1, 10)
+		Save.add(person.player, coins, person.streak)
+		card("DAY " .. person.streak, "YOU SURVIVED", "+" .. coins .. " coins", "good", Config.ResultTime - 1, person.player)
+		ctx.sound("Good", person.player)
+	end
+	for _, person in people do
+		if not person.alive then
+			card("THE DAY IS OVER", if survivors == 1 then "1 SURVIVOR" else survivors .. " SURVIVORS", "You're back tomorrow.", "rule", Config.ResultTime - 1, person.player)
+		end
+		task.spawn(Save.write, person.player)
+	end
+	workspace:SetAttribute("Phase", "Result")
+	workspace:SetAttribute("RuleTitle", "")
+	task.wait(Config.ResultTime)
+	roundRunning = false
+	setClock(17.7)
+	for _, person in people do
+		setAlive(person, false)
+		place(person, map.plazaSpot(person.seat))
+	end
+end
+
+while true do
+	if next(people) == nil then
+		task.wait(1)
+	else
+		playDay()
+	end
+end
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX8">
+        <Properties>
+          <string name="Name">Map</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Wrongwick: a tér, az óratorony, tíz ház, az utcák, a lámpák és az erdő.
+-- A talaj teteje y = 0. A házak eleje a tér felé néz.
+
+local Shapes = require(script.Parent:WaitForChild("Shapes"))
+
+local Map = {}
+
+local M = Enum.Material
+local rgb = Color3.fromRGB
+local WHITE = rgb(240, 234, 226)
+local STONE = rgb(134, 128, 138)
+local DARK = rgb(44, 40, 52)
+local WOOD = rgb(112, 80, 60)
+local GLOW = rgb(255, 206, 130)
+
+local WALLS = { rgb(214, 132, 120), rgb(126, 168, 176), rgb(226, 190, 124), rgb(158, 140, 190), rgb(144, 178, 130) }
+local ROOFS = { rgb(92, 58, 70), rgb(62, 66, 92), rgb(104, 70, 58) }
+Map.DoorColors = {
+	rgb(200, 58, 62), rgb(58, 104, 190), rgb(240, 186, 60), rgb(66, 146, 90), rgb(150, 78, 176),
+	rgb(236, 122, 54), rgb(70, 180, 186), rgb(232, 120, 164), rgb(240, 238, 230), rgb(50, 48, 60),
+}
+
+-- x, z, merre néz az eleje (fok): 0 = -Z felé
+local HOUSES = {
+	{ -42, -62, 180 }, { 0, -62, 180 }, { 42, -62, 180 },
+	{ 62, -21, 90 }, { 62, 21, 90 },
+	{ 42, 62, 0 }, { 0, 62, 0 }, { -42, 62, 0 },
+	{ -62, 21, -90 }, { -62, -21, -90 },
+}
+
+local LAMPS = {
+	{ 24, 24 }, { -24, 24 }, { 24, -24 }, { -24, -24 }, { 50, 0 }, { -50, 0 },
+	{ 21, 50 }, { -21, 50 }, { 21, -50 }, { -21, -50 }, { 50, 50 }, { -50, 50 }, { 50, -50 }, { -50, -50 },
+}
+
+local TREES = { { 30, 12 }, { -30, -12 }, { 12, 31 }, { -12, -31 }, { -31, 13 }, { 31, -13 }, { 24, 68 }, { -24, -68 }, { 68, 42 }, { -68, -42 }, { -22, 68 }, { 22, -68 }, { 68, -44 }, { -68, 44 } }
+
+local function light(parent: Instance, color: Color3, range: number, brightness: number): PointLight
+	local lamp = Instance.new("PointLight")
+	lamp.Color = color
+	lamp.Range = range
+	lamp.Brightness = brightness
+	lamp.Shadows = false
+	lamp.Parent = parent
+	return lamp
+end
+
+local function sign(part: BasePart, face: Enum.NormalId, textSize: number): TextLabel
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.PixelsPerStud = 40
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.Parent = part
+	local text = Instance.new("TextLabel")
+	text.Name = "SignText"
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextSize = textSize
+	text.TextColor3 = WHITE
+	text.TextWrapped = true
+	text.Text = ""
+	text.Parent = gui
+	return text
+end
+
+local function buildHouse(parent: Instance, index: number, x: number, z: number, degrees: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "House" .. index
+	folder.Parent = parent
+	local origin = CFrame.new(x, 0, z) * CFrame.Angles(0, math.rad(degrees), 0)
+	local wall = WALLS[(index - 1) % #WALLS + 1]
+	local roof = ROOFS[(index - 1) % #ROOFS + 1]
+	local trim = WHITE:Lerp(wall, 0.15)
+	local sideways = math.abs(degrees) == 90
+
+	local function deco(name, size, px, py, pz, color, material, turn: CFrame?)
+		return Shapes.tilted(folder, name, size, origin * CFrame.new(px, py, pz) * (turn or CFrame.new(0, 0, 0)), color, material)
+	end
+	local function hull(size, px, py, pz)
+		local real = if sideways then Vector3.new(size.Z, size.Y, size.X) else size
+		return Shapes.hull(folder, "Hull", real, origin * Vector3.new(px, py, pz))
+	end
+
+	hull(Vector3.new(16, 16, 12), 0, 8, 0)
+	deco("Base", Vector3.new(16.6, 1, 12.6), 0, 0.5, 0, STONE, M.Cobblestone)
+	deco("Walls", Vector3.new(16, 9.2, 12), 0, 5.6, 0, wall, M.WoodPlanks)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			deco("Corner", Vector3.new(0.7, 9.3, 0.7), sx * 7.85, 5.6, sz * 5.85, trim)
+		end
+	end
+
+	-- Nyeregtető: két ferde lap, alattuk ékek töltik ki az oromfalat.
+	local slope = math.atan(5 / 7)
+	for _, side in { -1, 1 } do
+		deco("Roof", Vector3.new(18, 0.6, 9), 0, 12.65, side * 3.6, roof, M.Slate, CFrame.Angles(side * slope, 0, 0))
+		deco("Eave", Vector3.new(18.1, 0.5, 0.4), 0, 10.1, side * 7.3, trim)
+		Shapes.wedge(folder, "Gable", Vector3.new(15.9, 5, 6), origin * CFrame.new(0, 12.6, side * 3) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0), wall, M.WoodPlanks)
+	end
+	deco("Ridge", Vector3.new(18.2, 0.5, 0.8), 0, 15.35, 0, roof:Lerp(DARK, 0.4))
+	deco("Chimney", Vector3.new(2, 6, 2), 5, 15, 2.5, rgb(140, 86, 78), M.Brick)
+	deco("ChimneyTop", Vector3.new(2.5, 0.5, 2.5), 5, 18.1, 2.5, STONE)
+
+	local windows = {}
+	local function window(px, py, pz, turn: CFrame)
+		local frame = CFrame.new(px, py, pz) * turn
+		local function piece(name, size, ox, oy, oz, color, material)
+			return Shapes.tilted(folder, name, size, origin * frame * CFrame.new(ox, oy, oz), color, material)
+		end
+		piece("WindowFrame", Vector3.new(3.4, 3.8, 0.3), 0, 0, -0.1, trim)
+		table.insert(windows, piece("Window", Vector3.new(2.8, 3.2, 0.3), 0, 0, -0.18, GLOW, M.Neon))
+		piece("WindowBar", Vector3.new(0.2, 3.2, 0.3), 0, 0, -0.26, trim)
+		piece("WindowBar", Vector3.new(2.8, 0.2, 0.3), 0, 0.2, -0.26, trim)
+		for _, side in { -1, 1 } do
+			piece("Shutter", Vector3.new(1, 3.8, 0.25), side * 2.25, 0, -0.15, roof)
+		end
+		piece("FlowerBox", Vector3.new(3.4, 0.6, 0.8), 0, -2.2, -0.5, WOOD, M.Wood)
+		for flower = -1, 1 do
+			Shapes.egg(folder, "Flower", Vector3.new(1, 0.7, 0.8), Vector3.new(0, 0, 0), if flower == 0 then rgb(240, 150, 170) else rgb(96, 142, 84)).CFrame = origin * frame * CFrame.new(flower, -1.75, -0.5)
+		end
+	end
+	window(-5, 5.8, -6, CFrame.new(0, 0, 0))
+	window(5, 5.8, -6, CFrame.new(0, 0, 0))
+	window(8, 5.8, 0, CFrame.Angles(0, math.rad(-90), 0))
+	window(-8, 5.8, 0, CFrame.Angles(0, math.rad(90), 0))
+
+	-- Bejárat
+	deco("DoorFrame", Vector3.new(4.8, 7.6, 0.4), 0, 4.6, -6.05, trim)
+	local door = deco("Door", Vector3.new(3.8, 6.8, 0.4), 0, 4.3, -6.25, Map.DoorColors[index], M.Wood)
+	for _, py in { 2.6, 5.6 } do
+		deco("DoorPanel", Vector3.new(2.6, 2.2, 0.1), 0, py, -6.47, Map.DoorColors[index]:Lerp(DARK, 0.25)).Name = "DoorPanel"
+	end
+	deco("Knocker", Vector3.new(0.7, 0.9, 0.3), 0, 6.95, -6.5, rgb(214, 176, 92), M.Metal)
+	deco("Knob", Vector3.new(0.4, 0.4, 0.4), 1.4, 4.1, -6.6, rgb(214, 176, 92), M.Metal)
+	deco("Step", Vector3.new(6, 0.8, 3), 0, 0.4, -7.6, STONE, M.Cobblestone)
+	deco("PorchRoof", Vector3.new(6.4, 0.4, 3.6), 0, 9.1, -7.6, roof, M.Slate, CFrame.Angles(math.rad(-12), 0, 0))
+	for _, side in { -1, 1 } do
+		deco("PorchPost", Vector3.new(0.4, 8, 0.4), side * 2.9, 4.8, -8.9, trim)
+	end
+	local lantern = deco("PorchLamp", Vector3.new(0.6, 0.9, 0.6), 2.9, 6.6, -6.7, GLOW, M.Neon)
+	light(lantern, GLOW, 14, 0.8)
+	local plate = deco("NumberPlate", Vector3.new(1.8, 1.3, 0.2), -3.2, 7.2, -6.55, DARK)
+	local number = sign(plate, Enum.NormalId.Front, 44)
+	number.Text = tostring(index)
+
+	-- Előkert: ösvény, sövény, postaláda
+	deco("Path", Vector3.new(4, 0.24, 7), 0, 0.12, -11, rgb(170, 158, 150), M.Cobblestone)
+	for _, side in { -1, 1 } do
+		deco("Hedge", Vector3.new(6, 2.4, 1.6), side * 5.4, 1.2, -10.6, rgb(70, 108, 72), M.Grass)
+		hull(Vector3.new(6, 6, 1.6), side * 5.4, 3, -10.6)
+	end
+	deco("MailPost", Vector3.new(0.3, 3, 0.3), 3.2, 1.5, -12.6, WOOD, M.Wood)
+	deco("Mailbox", Vector3.new(1.2, 1, 1.8), 3.2, 3.3, -12.6, Map.DoorColors[index])
+
+	-- A kopogás: a láthatatlan kilincs elöl van, hogy a fal ne takarja.
+	local handle = deco("Handle", Vector3.new(1, 1, 1), 0, 4, -8, WHITE)
+	handle.Transparency = 1
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Knock"
+	prompt.ObjectText = "Door"
+	prompt.MaxActivationDistance = 9
+	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 0
+	prompt.Enabled = false
+	prompt.Parent = handle
+
+	return { door = door, folder = folder, prompt = prompt, number = number, windows = windows, front = origin * Vector3.new(0, 3, -14) }
+end
+
+local function buildLamp(parent: Instance, index: number, x: number, z: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "Lamp" .. index
+	folder.Parent = parent
+	Shapes.hull(folder, "Hull", Vector3.new(1, 12, 1), Vector3.new(x, 6, z))
+	Shapes.rod(folder, "Foot", "y", 0.8, 2, Vector3.new(x, 0.4, z), DARK, M.Metal)
+	Shapes.rod(folder, "Pole", "y", 11, 0.5, Vector3.new(x, 5.5, z), DARK, M.Metal)
+	Shapes.rod(folder, "Collar", "y", 0.3, 1.8, Vector3.new(x, 10.9, z), DARK, M.Metal)
+	local bulb = Shapes.rod(folder, "Bulb", "y", 1.8, 1.4, Vector3.new(x, 11.9, z), GLOW, M.Neon)
+	Shapes.rod(folder, "Cap", "y", 0.4, 2.2, Vector3.new(x, 13, z), DARK, M.Metal)
+	Shapes.egg(folder, "Tip", Vector3.new(0.7, 1, 0.7), Vector3.new(x, 13.5, z), DARK, M.Metal)
+	local glow = light(bulb, GLOW, 24, 1.6)
+	-- Fényfolt a földön: pontosan mutatja, meddig veszélyes a fény.
+	local pool = Shapes.rod(folder, "Pool", "y", 0.1, 22, Vector3.new(x, 0.34, z), GLOW, M.Neon)
+	pool.Transparency = 1
+	pool.CastShadow = false
+	return { position = Vector3.new(x, 3, z), bulb = bulb, light = glow, pool = pool }
+end
+
+local function buildTree(parent: Instance, x: number, z: number, size: number, dark: number)
+	local leaf = rgb(92, 128, 84):Lerp(rgb(26, 30, 48), dark)
+	Shapes.rod(parent, "Trunk", "y", 6 * size, 1.4 * size, Vector3.new(x, 3 * size, z), WOOD:Lerp(DARK, dark), M.Wood)
+	Shapes.egg(parent, "Leaves", Vector3.new(9, 7, 9) * size, Vector3.new(x, 8 * size, z), leaf)
+	Shapes.egg(parent, "Leaves", Vector3.new(6.5, 6, 6.5) * size, Vector3.new(x + 1 * size, 11 * size, z - 0.8 * size), leaf:Lerp(WHITE, 0.07))
+end
+
+local function buildTower(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "ClockTower"
+	folder.Parent = parent
+	local brick = rgb(122, 104, 118)
+	Shapes.hull(folder, "Hull", Vector3.new(10, 25, 10), Vector3.new(0, 12.5, 0))
+	Shapes.deco(folder, "Foot", Vector3.new(12, 2, 12), Vector3.new(0, 1, 0), STONE, M.Cobblestone)
+	Shapes.deco(folder, "Shaft", Vector3.new(9, 24, 9), Vector3.new(0, 13, 0), brick, M.Brick)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			Shapes.deco(folder, "Edge", Vector3.new(1.2, 24, 1.2), Vector3.new(sx * 4.4, 13, sz * 4.4), STONE)
+		end
+	end
+	for level = 1, 2 do
+		for _, side in { -1, 1 } do
+			Shapes.deco(folder, "Slit", Vector3.new(1.4, 3.4, 0.3), Vector3.new(0, 4 + level * 7, side * 4.55), GLOW, M.Neon)
+			Shapes.deco(folder, "Slit", Vector3.new(0.3, 3.4, 1.4), Vector3.new(side * 4.55, 4 + level * 7, 0), GLOW, M.Neon)
+		end
+	end
+
+	-- Erkély: innen nézik tovább a játékot, akiket elvittek.
+	Shapes.box(folder, "Gallery", Vector3.new(19, 1, 19), Vector3.new(0, 25.5, 0), STONE, M.Cobblestone)
+	for _, side in { -1, 1 } do
+		Shapes.hull(folder, "Rail", Vector3.new(19, 12, 0.6), Vector3.new(0, 32, side * 9.4))
+		Shapes.hull(folder, "Rail", Vector3.new(0.6, 12, 19), Vector3.new(side * 9.4, 32, 0))
+		Shapes.deco(folder, "RailTop", Vector3.new(19.4, 0.4, 0.6), Vector3.new(0, 28.8, side * 9.3), DARK)
+		Shapes.deco(folder, "RailTop", Vector3.new(0.6, 0.4, 19.4), Vector3.new(side * 9.3, 28.8, 0), DARK)
+		for post = -4, 4 do
+			Shapes.deco(folder, "RailPost", Vector3.new(0.3, 2.8, 0.3), Vector3.new(post * 2.3, 27.3, side * 9.3), DARK)
+			Shapes.deco(folder, "RailPost", Vector3.new(0.3, 2.8, 0.3), Vector3.new(side * 9.3, 27.3, post * 2.3), DARK)
+		end
+	end
+
+	Shapes.hull(folder, "Hull", Vector3.new(9, 14, 9), Vector3.new(0, 33, 0))
+	Shapes.deco(folder, "Belfry", Vector3.new(9, 13, 9), Vector3.new(0, 32.5, 0), brick, M.Brick)
+	local faces = {}
+	for quarter = 0, 3 do
+		local side = CFrame.new(0, 34.5, 0) * CFrame.Angles(0, math.rad(quarter * 90), 0)
+		local function face(name, size, frame, color, material)
+			return Shapes.tilted(folder, name, size, side * frame, color, material)
+		end
+		local lying = CFrame.Angles(0, math.rad(90), 0)
+		local ring = face("ClockRing", Vector3.new(0.3, 7.6, 7.6), CFrame.new(0, 0, -4.6) * lying, DARK, M.Metal)
+		ring.Shape = Enum.PartType.Cylinder
+		local dial = face("ClockFace", Vector3.new(0.3, 6.8, 6.8), CFrame.new(0, 0, -4.75) * lying, rgb(255, 236, 190), M.Neon)
+		dial.Shape = Enum.PartType.Cylinder
+		table.insert(faces, dial)
+		for hour = 0, 11 do
+			local turn = CFrame.Angles(0, 0, math.rad(hour * 30))
+			face("ClockMark", Vector3.new(0.22, if hour % 3 == 0 then 0.9 else 0.5, 0.2), CFrame.new(0, 0, -4.9) * turn * CFrame.new(0, 2.8, 0), DARK)
+		end
+		-- Mindig 8 óra van.
+		face("ClockHand", Vector3.new(0.4, 2, 0.2), CFrame.new(0, 0, -5) * CFrame.Angles(0, 0, math.rad(-120)) * CFrame.new(0, 0.8, 0), DARK)
+		face("ClockHand", Vector3.new(0.28, 2.8, 0.2), CFrame.new(0, 0, -5.05) * CFrame.new(0, 1.2, 0), DARK)
+	end
+	for step = 0, 4 do
+		local width = 11 - step * 2.1
+		Shapes.deco(folder, "Spire", Vector3.new(width, 1.6, width), Vector3.new(0, 39.8 + step * 1.6, 0), rgb(62, 66, 92):Lerp(DARK, step % 2 * 0.3), M.Slate)
+	end
+	Shapes.rod(folder, "Spike", "y", 4, 0.4, Vector3.new(0, 49, 0), rgb(214, 176, 92), M.Metal)
+	return faces
+end
+
+local function buildBoard(parent: Instance, boards, z: number, degrees: number)
+	local origin = CFrame.new(0, 0, z) * CFrame.Angles(0, math.rad(degrees), 0)
+	for _, side in { -1, 1 } do
+		Shapes.tilted(parent, "BoardPost", Vector3.new(0.6, 9, 0.6), origin * CFrame.new(side * 5.4, 4.5, 0), WOOD, M.Wood)
+	end
+	Shapes.tilted(parent, "BoardFrame", Vector3.new(11.6, 5.4, 0.5), origin * CFrame.new(0, 6.6, 0), WOOD, M.Wood)
+	Shapes.hull(parent, "Hull", Vector3.new(11.6, 9, 1), origin * Vector3.new(0, 4.5, 0))
+	-- Mindkét oldaláról olvasható
+	for _, turn in { 0, math.pi } do
+		local panel = Shapes.tilted(parent, "RuleBoard", Vector3.new(10.8, 4.6, 0.3), origin * CFrame.Angles(0, turn, 0) * CFrame.new(0, 6.6, -0.25), rgb(38, 46, 44))
+		local text = sign(panel, Enum.NormalId.Front, 58)
+		text.Text = "WELCOME TO WRONGWICK"
+		table.insert(boards, text)
+	end
+end
+
+function Map.build(parent: Instance)
+	local folder = Instance.new("Folder")
+	folder.Name = "Map"
+	folder.Parent = parent
+
+	local map = { folder = folder, houses = {}, lamps = {}, boards = {}, letterSpots = {}, walkPoints = {} }
+
+	-- Talaj, utak, tér
+	Shapes.box(folder, "Ground", Vector3.new(420, 4, 420), Vector3.new(0, -2, 0), rgb(84, 108, 78), M.Grass)
+	local asphalt = rgb(78, 74, 88)
+	for _, side in { -1, 1 } do
+		Shapes.deco(folder, "Road", Vector3.new(96, 0.1, 12), Vector3.new(0, 0.05, side * 42), asphalt, M.Concrete)
+		Shapes.deco(folder, "Road", Vector3.new(12, 0.1, 72), Vector3.new(side * 42, 0.05, 0), asphalt, M.Concrete)
+		Shapes.deco(folder, "Road", Vector3.new(12, 0.12, 20), Vector3.new(0, 0.06, side * 27), asphalt, M.Concrete)
+		Shapes.deco(folder, "Road", Vector3.new(20, 0.12, 12), Vector3.new(side * 27, 0.06, 0), asphalt, M.Concrete)
+		Shapes.deco(folder, "Sidewalk", Vector3.new(103, 0.3, 3), Vector3.new(0, 0.15, side * 50), STONE, M.Concrete)
+		Shapes.deco(folder, "Sidewalk", Vector3.new(3, 0.3, 97), Vector3.new(side * 50, 0.15, 0), STONE, M.Concrete)
+		for dash = -4, 4 do
+			Shapes.deco(folder, "Line", Vector3.new(4, 0.06, 0.5), Vector3.new(dash * 9, 0.13, side * 42), WHITE)
+			Shapes.deco(folder, "Line", Vector3.new(0.5, 0.06, 4), Vector3.new(side * 42, 0.13, dash * 8), WHITE)
+		end
+	end
+	Shapes.rod(folder, "PlazaRim", "y", 0.24, 42, Vector3.new(0, 0.12, 0), DARK, M.Cobblestone)
+	Shapes.rod(folder, "Plaza", "y", 0.32, 39, Vector3.new(0, 0.16, 0), rgb(156, 142, 148), M.Cobblestone)
+
+	map.clockFaces = buildTower(folder)
+	for index, spot in HOUSES do
+		map.houses[index] = buildHouse(folder, index, spot[1], spot[2], spot[3])
+	end
+	for index, spot in LAMPS do
+		map.lamps[index] = buildLamp(folder, index, spot[1], spot[2])
+	end
+	buildBoard(folder, map.boards, -19, 180)
+	buildBoard(folder, map.boards, 19, 0)
+
+	for _, spot in TREES do
+		buildTree(folder, spot[1], spot[2], 1, 0.15)
+		Shapes.hull(folder, "Hull", Vector3.new(1.6, 10, 1.6), Vector3.new(spot[1], 5, spot[2]))
+	end
+	for _, side in { -1, 1 } do
+		for _, x in { -11, 11 } do
+			Shapes.deco(folder, "BenchSeat", Vector3.new(5, 0.4, 1.6), Vector3.new(x, 1.8, side * 14), WOOD, M.Wood)
+			Shapes.deco(folder, "BenchBack", Vector3.new(5, 1.6, 0.3), Vector3.new(x, 3, side * 14.8), WOOD, M.Wood)
+			Shapes.deco(folder, "BenchLeg", Vector3.new(4.4, 1.6, 0.4), Vector3.new(x, 0.9, side * 14), DARK, M.Metal)
+			Shapes.hull(folder, "Hull", Vector3.new(5, 3.4, 1.6), Vector3.new(x, 1.7, side * 14.2))
+		end
+	end
+
+	-- Kerítés, láthatatlan fal és a sötét erdő
+	for _, side in { -1, 1 } do
+		Shapes.hull(folder, "Border", Vector3.new(156, 40, 2), Vector3.new(0, 20, side * 77))
+		Shapes.hull(folder, "Border", Vector3.new(2, 40, 156), Vector3.new(side * 77, 20, 0))
+		for _, height in { 1.4, 3 } do
+			Shapes.deco(folder, "FenceRail", Vector3.new(153, 0.3, 0.3), Vector3.new(0, height, side * 75.5), WHITE)
+			Shapes.deco(folder, "FenceRail", Vector3.new(0.3, 0.3, 153), Vector3.new(side * 75.5, height, 0), WHITE)
+		end
+		for post = -12, 12 do
+			Shapes.deco(folder, "FencePost", Vector3.new(0.7, 4.2, 0.4), Vector3.new(post * 6.2, 2.1, side * 75.5), WHITE)
+			Shapes.deco(folder, "FencePost", Vector3.new(0.4, 4.2, 0.7), Vector3.new(side * 75.5, 2.1, post * 6.2), WHITE)
+		end
+	end
+	for index = 1, 56 do
+		local angle = index / 56 * math.pi * 2
+		local far = 104 + (index * 37 % 5) * 9
+		buildTree(folder, math.cos(angle) * far, math.sin(angle) * far, 1.7 + (index * 13 % 4) * 0.3, 0.75)
+	end
+
+	-- Ahová levél kerülhet, és ahol a szereplők járkálnak
+	for _, side in { -1, 1 } do
+		for _, x in { -46, -32, -12, 12, 32, 46 } do
+			table.insert(map.letterSpots, Vector3.new(x, 2, side * 46))
+			table.insert(map.letterSpots, Vector3.new(side * 46, 2, x * 0.8))
+		end
+		for _, x in { -15, 15 } do
+			table.insert(map.letterSpots, Vector3.new(x, 2, side * 6))
+			table.insert(map.letterSpots, Vector3.new(x * 1.4, 2, side * 32))
+		end
+		for _, x in { -42, -14, 14, 42 } do
+			table.insert(map.walkPoints, Vector3.new(x, 3, side * 42))
+			table.insert(map.walkPoints, Vector3.new(side * 42, 3, x * 0.7))
+		end
+		table.insert(map.walkPoints, Vector3.new(side * 13, 3, 0))
+		table.insert(map.walkPoints, Vector3.new(side * 27, 3, 0))
+		table.insert(map.walkPoints, Vector3.new(0, 3, side * 30))
+	end
+
+	local spawnPad = Instance.new("SpawnLocation")
+	spawnPad.Name = "Spawn"
+	spawnPad.Anchored = true
+	spawnPad.Size = Vector3.new(6, 0.2, 6)
+	spawnPad.CFrame = CFrame.new(13, 0.3, 0)
+	spawnPad.Transparency = 1
+	spawnPad.CanCollide = false
+	spawnPad.Neutral = true
+	spawnPad.Parent = folder
+
+	-- Kezdőhely a téren a játékos sorszáma szerint, és hely a torony erkélyén.
+	function map.plazaSpot(index: number): CFrame
+		local angle = index * 2.4
+		return CFrame.new(math.cos(angle) * 13, 4, math.sin(angle) * 13 * 0.8) * CFrame.Angles(0, -angle, 0)
+	end
+	function map.gallerySpot(index: number): CFrame
+		local along = (index * 3 % 13) - 6
+		local side = index % 4
+		local spot = if side == 0 then Vector3.new(along, 29.5, -7) elseif side == 1 then Vector3.new(7, 29.5, along) elseif side == 2 then Vector3.new(along, 29.5, 7) else Vector3.new(-7, 29.5, along)
+		return CFrame.lookAt(spot, Vector3.new(spot.X * 2, 29.5, spot.Z * 2))
+	end
+
+	-- Lámpa: "on" ég, "warn" halványan jelzi, hogy mindjárt felgyullad, "off" sötét.
+	function map.setLamp(lamp, state: string, showPool: boolean?)
+		lamp.state = state
+		lamp.light.Enabled = state ~= "off"
+		lamp.light.Brightness = if state == "warn" then 0.35 else 1.6
+		lamp.bulb.Color = if state == "off" then rgb(70, 66, 80) elseif state == "warn" then rgb(190, 90, 70) else GLOW
+		lamp.pool.Transparency = if not showPool or state == "off" then 1 elseif state == "warn" then 0.93 else 0.78
+		lamp.pool.Color = if state == "warn" then rgb(255, 90, 70) else GLOW
+	end
+
+	function map.setBoards(text: string)
+		for _, board in map.boards do
+			board.Text = text
+		end
+	end
+
+	function map.paintDoors(order: { number })
+		for index, house in map.houses do
+			local color = Map.DoorColors[order[index]]
+			house.door.Color = color
+			house.number.Text = tostring(order[index])
+			for _, part in house.folder:GetChildren() do
+				if part.Name == "DoorPanel" then
+					part.Color = color:Lerp(DARK, 0.25)
+				elseif part.Name == "Mailbox" then
+					part.Color = color
+				end
+			end
+		end
+	end
+
+	return map
+end
+
+return Map
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX9">
+        <Properties>
+          <string name="Name">Rules</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Az öt szabály. Mindegyik ugyanazt a felületet adja a Main szkriptnek:
+--   Title, Hint, Twist (a csavar felirata), Duration, Clock (napszak),
+--   TwistAt (a kör hányad részénél jön a csavar; alapból 0.45)
+--   start(ctx), step(ctx, dt), twist(ctx), finish(ctx)
+-- ctx: map, living(), fill(p, dt, idő, ok), drain(p, dt), catch(p, ok), toast(...), sound(...),
+--      setGoal(p, szöveg), folder (ide kerülnek a kör végén törlendő szereplők)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Figures = require(script.Parent:WaitForChild("Figures"))
+local Walker = require(script.Parent:WaitForChild("Walker"))
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function pick(list)
+	return list[math.random(#list)]
+end
+
+local function shuffled(count: number): { number }
+	local order = {}
+	for index = 1, count do
+		order[index] = index
+	end
+	for index = count, 2, -1 do
+		local other = math.random(index)
+		order[index], order[other] = order[other], order[index]
+	end
+	return order
+end
+
+-- A legközelebbi élő játékos, akire a feltétel igaz.
+local function nearest(ctx, position: Vector3, accept)
+	local best, distance = nil, math.huge
+	for _, person in ctx.living() do
+		local far = flatDistance(person.root.Position, position)
+		if far < distance and (not accept or accept(person)) then
+			best, distance = person, far
+		end
+	end
+	return best, distance
+end
+
+-- Messze kezd mindenkitől, hogy ne a játékosok nyakába érkezzen.
+local function farPoint(ctx): Vector3
+	local best, bestDistance = ctx.map.walkPoints[1], -1
+	for _ = 1, 8 do
+		local point = pick(ctx.map.walkPoints)
+		local _, distance = nearest(ctx, point)
+		if distance > bestDistance and distance < math.huge then
+			best, bestDistance = point, distance
+		end
+	end
+	return best
+end
+
+-------------------------------------------------------------------------------
+-- 1. Tilos megállni
+-------------------------------------------------------------------------------
+
+local Stop = {
+	Id = "stop",
+	Title = "NEVER STAND STILL",
+	Hint = "Keep walking. If you stop, it finds you.",
+	Twist = "WHEN THE BELL RINGS: FREEZE",
+	Duration = Config.Stop.Duration,
+	Clock = 17.7,
+}
+
+function Stop.start(ctx)
+	ctx.state = { last = {}, speed = {}, freezeUntil = 0, freezeFrom = 0, nextFreeze = math.huge }
+end
+
+function Stop.step(ctx, dt)
+	local state, now = ctx.state, os.clock()
+	if now >= state.nextFreeze then
+		state.freezeFrom = now + 1 -- ennyi ideje van mindenkinek lefékezni
+		state.freezeUntil = state.freezeFrom + Config.Stop.FreezeTime
+		state.nextFreeze = state.freezeUntil + Config.Stop.FreezeEvery + math.random() * 4
+		workspace:SetAttribute("Freeze", true)
+		ctx.sound("Bell")
+		ctx.toast("FREEZE!", "danger")
+	end
+	local freezing = now < state.freezeUntil
+	if not freezing and workspace:GetAttribute("Freeze") then
+		workspace:SetAttribute("Freeze", false)
+		ctx.sound("Tick")
+		ctx.toast("KEEP WALKING!", "good")
+		state.restAt = now + 1
+	end
+	for _, person in ctx.living() do
+		local position = person.root.Position
+		local last = state.last[person.player] or position
+		state.last[person.player] = position
+		local speed = (state.speed[person.player] or 16) * 0.6 + flatDistance(position, last) / dt * 0.4
+		state.speed[person.player] = speed
+		if freezing then
+			if now > state.freezeFrom and speed > 3 then
+				ctx.fill(person, dt, 0.5, "You moved while the bell was ringing.")
+			elseif now > state.freezeFrom then
+				ctx.drain(person, dt)
+			end
+		elseif speed < Config.Stop.SlowSpeed and now > (state.restAt or 0) then
+			ctx.fill(person, dt, Config.Stop.Patience, "You stood still.")
+		else
+			ctx.drain(person, dt)
+		end
+	end
+end
+
+function Stop.twist(ctx)
+	ctx.state.nextFreeze = os.clock() + 3
+end
+
+function Stop.finish(_ctx)
+	workspace:SetAttribute("Freeze", false)
+end
+
+-------------------------------------------------------------------------------
+-- 2. Este 8 után nincs árnyékod: maradj a sötétben
+-------------------------------------------------------------------------------
+
+local Shadow = {
+	Id = "shadow",
+	Title = "NO SHADOWS AFTER 8 PM",
+	Hint = "Stay out of the light. Red lamps are about to turn on.",
+	Twist = "THE TOWN IS WAKING UP: MORE LAMPS",
+	Duration = Config.Shadow.Duration,
+	Clock = 21,
+}
+
+local function chooseLamps(ctx, count: number)
+	local chosen = {}
+	local order = shuffled(#ctx.map.lamps)
+	for index = 1, count do
+		chosen[order[index]] = true
+	end
+	return chosen
+end
+
+function Shadow.start(ctx)
+	local state = { on = {}, coming = nil, count = Config.Shadow.LampsOn, every = Config.Shadow.Change, speed = Config.Shadow.WardenSpeed }
+	ctx.state = state
+	for _, lamp in ctx.map.lamps do
+		ctx.map.setLamp(lamp, "off", true)
+	end
+	state.changeAt = os.clock()
+	local figure = Figures.tall("warden", CFrame.new(farPoint(ctx)), ctx.folder)
+	state.warden = Walker.new(figure, false)
+	workspace:SetAttribute("Hunter", "Warden")
+end
+
+function Shadow.step(ctx, dt)
+	local state, now = ctx.state, os.clock()
+	if state.coming and now >= state.lightAt then
+		state.on, state.coming = state.coming, nil
+		for index, lamp in ctx.map.lamps do
+			ctx.map.setLamp(lamp, if state.on[index] then "on" else "off", true)
+		end
+		state.changeAt = now + state.every
+		ctx.sound("Lamp")
+	elseif not state.coming and now >= state.changeAt then
+		state.coming = chooseLamps(ctx, state.count)
+		state.lightAt = now + Config.Shadow.Warning
+		for index, lamp in ctx.map.lamps do
+			if state.coming[index] and not state.on[index] then
+				ctx.map.setLamp(lamp, "warn", true)
+			end
+		end
+	end
+
+	local warden = state.warden
+	local target = nearest(ctx, warden.root.Position)
+	if target then
+		warden:goTo(target.root.Position, state.speed)
+	else
+		warden:stop()
+	end
+
+	for _, person in ctx.living() do
+		local lit = flatDistance(person.root.Position, warden.root.Position) < Config.Shadow.LightRadius - 2
+		local reason = "The Warden's lantern found your shadow."
+		if not lit then
+			for index, lamp in ctx.map.lamps do
+				if state.on[index] and flatDistance(person.root.Position, lamp.position) < Config.Shadow.LightRadius then
+					lit = true
+					reason = "The lamp saw your shadow."
+					break
+				end
+			end
+		end
+		if lit then
+			ctx.fill(person, dt, Config.Shadow.Patience, reason)
+		else
+			ctx.drain(person, dt)
+		end
+	end
+end
+
+function Shadow.twist(ctx)
+	ctx.state.count = Config.Shadow.LampsOnTwist
+	ctx.state.every = Config.Shadow.ChangeTwist
+	ctx.state.speed = Config.Shadow.WardenSpeedTwist
+	ctx.state.changeAt = os.clock()
+end
+
+function Shadow.finish(ctx)
+	ctx.state.warden:destroy()
+	workspace:SetAttribute("Hunter", nil)
+	for _, lamp in ctx.map.lamps do
+		ctx.map.setLamp(lamp, "on", false)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- 3. Mindenki mosolyog
+-------------------------------------------------------------------------------
+
+local Smile = {
+	Id = "smile",
+	Title = "EVERYONE MUST SMILE",
+	Hint = "Smile when it comes close. You can't smile forever.",
+	Twist = "THERE ARE TWO OF THEM",
+	Duration = Config.Smile.Duration,
+	Clock = 17.4,
+}
+
+local function addSmiler(ctx)
+	local figure = Figures.tall("smile", CFrame.new(farPoint(ctx)), ctx.folder)
+	table.insert(ctx.state.smilers, { walker = Walker.new(figure, false), goal = nil, follow = nil, untilTime = 0 })
+end
+
+function Smile.start(ctx)
+	ctx.state = { smilers = {}, energy = {} }
+	addSmiler(ctx)
+	workspace:SetAttribute("Hunter", "Smiler")
+	workspace:SetAttribute("CanSmile", true)
+end
+
+function Smile.step(ctx, dt)
+	local state, now = ctx.state, os.clock()
+	for _, smiler in state.smilers do
+		-- Felváltva egy játékost követ, aztán elsétál egy távoli pontra.
+		if now > smiler.untilTime then
+			smiler.untilTime = now + 5 + math.random() * 4
+			local living = ctx.living()
+			if smiler.follow == nil and #living > 0 then
+				smiler.follow = pick(living).player
+			else
+				smiler.follow = nil
+				smiler.goal = farPoint(ctx)
+			end
+		end
+		local goal = smiler.goal
+		if smiler.follow then
+			for _, person in ctx.living() do
+				if person.player == smiler.follow then
+					goal = person.root.Position
+				end
+			end
+		end
+		if goal then
+			smiler.walker:goTo(goal, Config.Smile.Speed)
+		end
+	end
+
+	for _, person in ctx.living() do
+		local player = person.player
+		local energy = state.energy[player] or 1
+		local smiling = player:GetAttribute("Smile") == true
+		energy = math.clamp(energy + (if smiling then -dt / Config.Smile.Energy else dt / Config.Smile.Recover), 0, 1)
+		if smiling and energy <= 0 then
+			player:SetAttribute("Smile", false)
+			smiling = false
+			ctx.toast("Your face hurts. Rest it.", "danger", player)
+		end
+		state.energy[player] = energy
+		player:SetAttribute("SmileEnergy", math.floor(energy * 20 + 0.5) / 20)
+
+		local watched = false
+		for _, smiler in state.smilers do
+			watched = watched or smiler.walker:distance(person.root.Position) < Config.Smile.Radius
+		end
+		player:SetAttribute("Watched", watched)
+		if watched and not smiling then
+			ctx.fill(person, dt, Config.Smile.Patience, "You weren't smiling.")
+		else
+			ctx.drain(person, dt)
+		end
+	end
+end
+
+function Smile.twist(ctx)
+	addSmiler(ctx)
+end
+
+function Smile.finish(ctx)
+	for _, smiler in ctx.state.smilers do
+		smiler.walker:destroy()
+	end
+	workspace:SetAttribute("Hunter", nil)
+	workspace:SetAttribute("CanSmile", false)
+end
+
+-------------------------------------------------------------------------------
+-- 4. Tilos kétszer kopogni ugyanott
+-------------------------------------------------------------------------------
+
+local Knock = {
+	Id = "knock",
+	Title = "NEVER KNOCK TWICE",
+	Hint = "Knock on " .. Config.Knock.Needed .. " different doors. Remember which ones.",
+	Twist = "THE DOORS HAVE CHANGED",
+	Duration = Config.Knock.Duration,
+	TwistAt = Config.Knock.TwistAt,
+	Clock = 18.1,
+}
+
+local ANSWERS = { "Not today, dear.", "...who is it?", "Leave it on the step.", "You again? No. Someone else.", "We're all smiling in here.", "Shhh. It's listening.", "Wrong house. Lucky you.", "Don't come back." }
+
+function Knock.start(ctx)
+	local state = { visited = {}, count = {}, connections = {} }
+	ctx.state = state
+	for _, person in ctx.living() do
+		ctx.setGoal(person.player, "Doors: 0 / " .. Config.Knock.Needed)
+	end
+	for index, house in ctx.map.houses do
+		house.prompt.HoldDuration = Config.Knock.HoldTime
+		house.prompt.Enabled = true
+		table.insert(state.connections, house.prompt.Triggered:Connect(function(player)
+			local person = ctx.find(player)
+			if not person or flatDistance(person.root.Position, house.front) > 16 then
+				return
+			end
+			local visited = state.visited[player] or {}
+			state.visited[player] = visited
+			ctx.sound("Knock", player)
+			if visited[index] then
+				ctx.catch(person, "You knocked on the same door twice.")
+				return
+			end
+			visited[index] = true
+			local count = (state.count[player] or 0) + 1
+			state.count[player] = count
+			ctx.setGoal(player, if count >= Config.Knock.Needed then "Done. Now don't touch anything." else "Doors: " .. count .. " / " .. Config.Knock.Needed)
+			ctx.toast("\"" .. pick(ANSWERS) .. "\"", "talk", player)
+		end))
+	end
+end
+
+function Knock.step(ctx, _dt)
+	local allDone = true
+	for _, person in ctx.living() do
+		allDone = allDone and (ctx.state.count[person.player] or 0) >= Config.Knock.Needed
+	end
+	ctx.allDone = allDone
+end
+
+function Knock.twist(ctx)
+	-- A színek és a házszámok helyet cserélnek; ami számít, az a ház helye.
+	ctx.map.paintDoors(shuffled(#ctx.map.houses))
+	ctx.sound("Lamp")
+end
+
+function Knock.finish(ctx)
+	for _, connection in ctx.state.connections do
+		connection:Disconnect()
+	end
+	for _, house in ctx.map.houses do
+		house.prompt.Enabled = false
+	end
+	for _, person in ctx.living() do
+		if (ctx.state.count[person.player] or 0) < Config.Knock.Needed then
+			ctx.catch(person, "You didn't finish your rounds.")
+		end
+	end
+	local order = {}
+	for index in ctx.map.houses do
+		order[index] = index
+	end
+	ctx.map.paintDoors(order)
+end
+
+-------------------------------------------------------------------------------
+-- 5. Az egyik szomszéd nem ember
+-------------------------------------------------------------------------------
+
+local Neighbour = {
+	Id = "neighbour",
+	Title = "ONE NEIGHBOUR ISN'T HUMAN",
+	Hint = "Find it and point at it. If you're wrong, you're next.",
+	Twist = "IT KNOWS YOU'RE LOOKING",
+	Duration = Config.Neighbour.Duration,
+	TwistAt = Config.Neighbour.TwistAt,
+	Clock = 17.6,
+}
+
+function Neighbour.start(ctx)
+	local state = { people = {}, found = {}, connections = {}, hunting = false }
+	ctx.state = state
+	local wrong = math.random(Config.Neighbour.Count)
+	local tell = pick(Figures.Tells)
+	state.tell = tell
+	local names = shuffled(12)
+	local places = shuffled(#ctx.map.walkPoints)
+	for index = 1, Config.Neighbour.Count do
+		local figure = Figures.neighbour(names[index], if index == wrong then tell else nil, CFrame.new(ctx.map.walkPoints[places[index]]), ctx.folder)
+		if figure then
+			local neighbour = { walker = Walker.new(figure, true), goal = nil, restUntil = 0, figure = figure }
+			table.insert(state.people, neighbour)
+			if index == wrong then
+				state.monster = neighbour
+			end
+			table.insert(state.connections, figure.prompt.Triggered:Connect(function(player)
+				local person = ctx.find(player)
+				if not person or state.found[player] or flatDistance(person.root.Position, figure.root.Position) > 16 then
+					return
+				end
+				if index == wrong then
+					state.found[player] = true
+					ctx.setGoal(player, "You found it. Act normal.")
+					ctx.toast("Yes. That one. Don't let it see you smile.", "good", player)
+					ctx.sound("Good", player)
+				else
+					ctx.catch(person, figure.name .. " was human.")
+				end
+			end))
+		end
+	end
+	for _, person in ctx.living() do
+		ctx.setGoal(person.player, "Find the one that isn't human")
+	end
+end
+
+function Neighbour.step(ctx, _dt)
+	local state, now = ctx.state, os.clock()
+	local allDone = true
+	for _, person in ctx.living() do
+		allDone = allDone and state.found[person.player] == true
+	end
+	-- Ha a karakterek nem töltődtek be, a kör ne legyen megoldhatatlan.
+	ctx.allDone = allDone or state.monster == nil
+
+	for _, neighbour in state.people do
+		local walker = neighbour.walker
+		if state.hunting and neighbour == state.monster then
+			local target, distance = nearest(ctx, walker.root.Position, function(person)
+				return not state.found[person.player]
+			end)
+			if target then
+				walker:goTo(target.root.Position, Config.Neighbour.HuntSpeed)
+				if distance < Config.Neighbour.CatchDistance then
+					ctx.catch(target, "It found you first.")
+				end
+			else
+				walker:stop()
+			end
+		elseif now > neighbour.restUntil then
+			neighbour.goal = neighbour.goal or pick(ctx.map.walkPoints)
+			if walker:goTo(neighbour.goal, Config.Neighbour.WalkSpeed) then
+				neighbour.goal = nil
+				neighbour.restUntil = now + 1 + math.random() * 4
+			end
+		end
+	end
+end
+
+function Neighbour.twist(ctx)
+	ctx.state.hunting = true
+	if ctx.state.monster then
+		workspace:SetAttribute("Hunter", ctx.state.monster.figure.model.Name)
+	end
+end
+
+function Neighbour.finish(ctx)
+	local state = ctx.state
+	if state.monster then
+		for _, person in ctx.living() do
+			if not state.found[person.player] then
+				ctx.catch(person, "You never found it.")
+			end
+		end
+	end
+	for _, connection in state.connections do
+		connection:Disconnect()
+	end
+	for _, neighbour in state.people do
+		neighbour.walker:destroy()
+	end
+	workspace:SetAttribute("Hunter", nil)
+end
+
+return { Stop, Shadow, Smile, Knock, Neighbour }
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX10">
+        <Properties>
+          <string name="Name">Save</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Mentés: pénz és a leghosszabb túlélési sorozat. Csak közzétett játékban működik;
+-- addig minden csak a szerver leállásáig él. Az értékek csak nőhetnek, így egy hibás
+-- betöltés sem tudja visszaállítani őket.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local Save = {}
+local sessions = {}
+
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore("Wrongwick_v1")
+	end)
+	if ok then
+		store = result
+	else
+		warn("[Save] A mentés most nem elérhető (a játék nincs közzétéve?):", result)
+	end
+end
+
+local function attempt(action)
+	local ok, result = false, nil
+	for try = 1, 3 do
+		ok, result = pcall(action)
+		if ok then
+			break
+		elseif try < 3 then
+			task.wait(try * 2)
+		end
+	end
+	return ok, result
+end
+
+local function show(player: Player, session)
+	player:SetAttribute("Coins", session.coins)
+	player:SetAttribute("Best", session.best)
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		stats.Coins.Value = session.coins
+		stats.Best.Value = session.best
+	end
+end
+
+function Save.load(player: Player)
+	-- "saved": amennyi pénz már biztosan a tárolóban van
+	local session = { coins = 0, best = 0, saved = 0, savedBest = 0, saving = false }
+	sessions[player] = session
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	for _, name in { "Best", "Coins" } do
+		local value = Instance.new("IntValue")
+		value.Name = name
+		value.Parent = stats
+	end
+	stats.Parent = player
+	show(player, session)
+	if store then
+		local ok, data = attempt(function()
+			return store:GetAsync("player_" .. player.UserId)
+		end)
+		if not ok then
+			warn("[Save] Nem sikerült betölteni:", data)
+		elseif type(data) == "table" and sessions[player] == session then
+			-- Betöltés közben is szerezhetett pénzt: azt hozzáadjuk.
+			local coins = if type(data.coins) == "number" then data.coins else 0
+			local best = if type(data.best) == "number" then data.best else 0
+			session.coins += coins
+			session.saved = coins
+			session.best = math.max(session.best, best)
+			session.savedBest = best
+			show(player, session)
+		end
+	end
+end
+
+function Save.add(player: Player, coins: number, streak: number?)
+	local session = sessions[player]
+	if session then
+		session.coins += coins
+		session.best = math.max(session.best, streak or 0)
+		show(player, session)
+	end
+end
+
+function Save.write(player: Player)
+	local session = sessions[player]
+	if not store or not session or session.saving then
+		return
+	end
+	if session.coins == session.saved and session.best == session.savedBest then
+		return
+	end
+	session.saving = true
+	local coins, best = session.coins, session.best
+	local gained = coins - session.saved
+	local ok, problem = attempt(function()
+		store:UpdateAsync("player_" .. player.UserId, function(old)
+			local data = if type(old) == "table" then old else {}
+			-- A különbséget adjuk hozzá, így egy elmaradt betöltés sem törli a régi pénzt.
+			data.coins = (if type(data.coins) == "number" then data.coins else 0) + gained
+			data.best = math.max(if type(data.best) == "number" then data.best else 0, best)
+			return data
+		end)
+	end)
+	if ok then
+		session.saved = coins
+		session.savedBest = best
+	else
+		warn("[Save] Nem sikerült menteni:", problem)
+	end
+	session.saving = false
+end
+
+function Save.start()
+	Players.PlayerRemoving:Connect(function(player)
+		Save.write(player)
+		sessions[player] = nil
+	end)
+	game:BindToClose(function()
+		local waiting = 0
+		for player in sessions do
+			waiting += 1
+			task.spawn(function()
+				Save.write(player)
+				waiting -= 1
+			end)
+		end
+		local deadline = os.clock() + 20
+		while waiting > 0 and os.clock() < deadline do
+			task.wait(0.2)
+		end
+	end)
+end
+
+return Save
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX11">
+        <Properties>
+          <string name="Name">Shapes</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Építőelemek a bútorokhoz és a házhoz: dobozok, hengerek, gömbölyű formák.
+-- A "hull" a láthatatlan ütköződoboz: ez adja a bútor fizikai alakját, a látványt
+-- a rárakott díszek (nem ütköznek, és nem takarják el a szereplők látóvonalát).
+
+local Shapes = {}
+
+local PLASTIC = Enum.Material.SmoothPlastic
+local TINY = 0.6 -- ennél kisebb dísz nem vet árnyékot (gyorsabb így)
+
+local function make(className: string, parent: Instance, name: string, size: Vector3, frame: CFrame, color: Color3, material: Enum.Material?, solid: boolean)
+	local part = Instance.new(className)
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = frame
+	part.Color = color
+	part.Material = material or PLASTIC
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	if not solid then
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = math.max(size.X, size.Y, size.Z) > TINY and math.min(size.X, size.Y, size.Z) > 0.1
+	end
+	part.Parent = parent
+	return part
+end
+
+-- Tömör doboz, aminek neki lehet menni.
+function Shapes.box(parent, name, size, position, color, material): Part
+	return make("Part", parent, name, size, CFrame.new(position), color, material, true)
+end
+
+-- Dísz: doboz, amin át lehet menni.
+function Shapes.deco(parent, name, size, position, color, material): Part
+	return make("Part", parent, name, size, CFrame.new(position), color, material, false)
+end
+
+-- Elforgatott dísz.
+function Shapes.tilted(parent, name, size, frame, color, material): Part
+	return make("Part", parent, name, size, frame, color, material, false)
+end
+
+-- Láthatatlan ütköződoboz.
+function Shapes.hull(parent, name, size, position): Part
+	local part = make("Part", parent, name, size, CFrame.new(position), Color3.fromRGB(255, 255, 255), nil, true)
+	part.Transparency = 1
+	part.CastShadow = false
+	return part
+end
+
+-- A henger a saját X tengelye mentén fekszik; ezekkel a forgatásokkal áll a kívánt irányba.
+local AXES = {
+	x = CFrame.new(0, 0, 0),
+	y = CFrame.Angles(0, 0, math.rad(90)),
+	z = CFrame.Angles(0, math.rad(90), 0),
+}
+
+-- Henger a megadott tengely ("x", "y" = álló, "z") mentén.
+function Shapes.rod(parent, name, axis: string, length: number, diameter: number, position, color, material): Part
+	local part = make("Part", parent, name, Vector3.new(length, diameter, diameter), CFrame.new(position) * AXES[axis], color, material, false)
+	part.Shape = Enum.PartType.Cylinder
+	return part
+end
+
+-- Tojásforma: bármilyen arányban nyújtható gömb.
+function Shapes.egg(parent, name, size, position, color, material): Part
+	local part = make("Part", parent, name, size, CFrame.new(position), color, material, false)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
+
+-- Ék (tető): a lejtő a saját -Z oldala felé ereszkedik.
+function Shapes.wedge(parent, name, size, frame, color, material)
+	return make("WedgePart", parent, name, size, frame, color, material, false)
+end
+
+return Shapes
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX12">
+        <Properties>
+          <string name="Name">Walker</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Mozgatja a szereplőket: útvonalat keres, végigköveti, és lejátssza a járás-animációt.
+
+local PathfindingService = game:GetService("PathfindingService")
+
+local IDLE_ANIMATION = "rbxassetid://507766388"
+local WALK_ANIMATION = "rbxassetid://507777826"
+
+local Walker = {}
+Walker.__index = Walker
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+function Walker.new(figure, animated: boolean)
+	local self = setmetatable({}, Walker)
+	self.figure = figure
+	self.root = figure.root
+	self.humanoid = figure.humanoid
+	self.route = nil
+	self.index = 2
+	self.goal = nil
+	self.plannedAt = 0
+	self.path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = false })
+	pcall(function()
+		self.root:SetNetworkOwner(nil) -- a szerver mozgassa, ne egy közeli játékos gépe
+	end)
+	if animated then
+		self:_animate()
+	end
+	return self
+end
+
+function Walker:_animate()
+	local humanoid = self.humanoid
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = humanoid
+	end
+	local function load(id: string, priority: Enum.AnimationPriority)
+		local animation = Instance.new("Animation")
+		animation.AnimationId = id
+		local ok, track = pcall(function()
+			return animator:LoadAnimation(animation)
+		end)
+		if ok and track then
+			track.Priority = priority
+			track.Looped = true
+			return track
+		end
+		return nil
+	end
+	local idle = load(IDLE_ANIMATION, Enum.AnimationPriority.Idle)
+	local walk = load(WALK_ANIMATION, Enum.AnimationPriority.Movement)
+	if idle then
+		idle:Play()
+	end
+	humanoid.Running:Connect(function(speed)
+		if not walk then
+			return
+		end
+		if speed > 0.5 then
+			if not walk.IsPlaying then
+				walk:Play(0.2)
+			end
+			walk:AdjustSpeed(math.clamp(speed / 12.8, 0.5, 1.6))
+		elseif walk.IsPlaying then
+			walk:Stop(0.2)
+		end
+	end)
+end
+
+function Walker:distance(position: Vector3): number
+	return flatDistance(self.root.Position, position)
+end
+
+function Walker:stop()
+	self.route = nil
+	self.goal = nil
+	self.humanoid:MoveTo(self.root.Position)
+end
+
+-- Ismételten kell hívni; igazat ad, ha odaért.
+function Walker:goTo(goal: Vector3, speed: number): boolean
+	self.humanoid.WalkSpeed = speed
+	if self:distance(goal) < 3 then
+		self:stop()
+		return true
+	end
+	local now = os.clock()
+	local moved = self.goal == nil or flatDistance(self.goal, goal) > 4
+	if moved or self.route == nil or now - self.plannedAt > 2 then
+		self.goal = goal
+		self.plannedAt = now
+		local ok = pcall(function()
+			self.path:ComputeAsync(self.root.Position, goal)
+		end)
+		if ok and self.path.Status == Enum.PathStatus.Success then
+			self.route = self.path:GetWaypoints()
+			self.index = 2
+		elseif moved then
+			self.route = nil
+		end
+	end
+	local route = self.route
+	if route then
+		while self.index <= #route and self:distance(route[self.index].Position) < 2.5 do
+			self.index += 1
+		end
+		if self.index <= #route then
+			self.humanoid:MoveTo(route[self.index].Position)
+			return false
+		end
+		self.route = nil
+	end
+	self.humanoid:MoveTo(goal)
+	return false
+end
+
+function Walker:destroy()
+	self.figure.model:Destroy()
+end
+
+return Walker
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX13">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="RBX14">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="RBX15">
+        <Properties>
+          <string name="Name">Client</string>
+        </Properties>
+        <Item class="LocalScript" referent="RBX16">
+          <Properties>
+            <string name="Name">Audio</string>
+            <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Hangok. Csak a Robloxszal telepített alaphangokat használja (rbxasset://sounds/...),
+-- más sebességgel lejátszva, így semmit nem kell feltölteni, és jogilag sem gond.
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+local player = Players.LocalPlayer
+local event = ReplicatedStorage:WaitForChild("TownEvent")
+
+local PING = "rbxasset://sounds/electronicpingshort.wav"
+local BASS = "rbxasset://sounds/bass.wav"
+local SWITCH = "rbxasset://sounds/switch.wav"
+local THUD = "rbxasset://sounds/action_jump_land.mp3"
+
+local function play(id: string, speed: number, volume: number)
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.PlaybackSpeed = speed
+	sound.Volume = volume
+	sound.Parent = SoundService
+	sound:Play()
+	Debris:AddItem(sound, 5)
+end
+
+-- { fájl, sebesség, hangerő, szünet utána }
+local EFFECTS = {
+	Bell = { { PING, 0.3, 0.9, 0.7 }, { PING, 0.3, 0.8, 0.7 }, { PING, 0.3, 0.7, 0 } },
+	Tick = { { PING, 1.2, 0.4, 0 } },
+	Lamp = { { SWITCH, 0.6, 0.8, 0 } },
+	Knock = { { THUD, 0.8, 1, 0.2 }, { THUD, 0.8, 1, 0.2 }, { THUD, 0.75, 1, 0 } },
+	Letter = { { PING, 1.6, 0.35, 0 } },
+	Twist = { { BASS, 0.4, 1, 0.25 }, { BASS, 0.33, 1, 0 } },
+	Good = { { PING, 1, 0.4, 0.14 }, { PING, 1.26, 0.4, 0.14 }, { PING, 1.5, 0.45, 0 } },
+	Caught = { { BASS, 0.3, 1, 0.3 }, { PING, 0.25, 0.9, 0 } },
+}
+
+event.OnClientEvent:Connect(function(kind, name)
+	local steps = if kind == "Sound" then EFFECTS[name] elseif kind == "Caught" then EFFECTS.Caught else nil
+	if steps then
+		for _, step in steps do
+			play(step[1], step[2], step[3])
+			if step[4] > 0 then
+				task.wait(step[4])
+			end
+		end
+	end
+end)
+
+-- Szívverés: gyorsul, ahogy a veszély nő, vagy ahogy a vadász közeledik.
+while true do
+	local pause = 0.3
+	if player:GetAttribute("Alive") then
+		local threat = player:GetAttribute("Danger") or 0
+		local hunterName = workspace:GetAttribute("Hunter")
+		local map = workspace:FindFirstChild("Map")
+		local actors = map and map:FindFirstChild("Actors")
+		local hunter = hunterName and actors and actors:FindFirstChild(hunterName)
+		local hunterRoot = hunter and hunter:FindFirstChild("HumanoidRootPart")
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if hunterRoot and root then
+			threat = math.max(threat, 1 - (hunterRoot.Position - root.Position).Magnitude / 40)
+		end
+		if threat > 0.05 then
+			play(BASS, 0.3, 0.2 + threat * 0.6)
+			task.wait(0.18)
+			play(BASS, 0.26, 0.15 + threat * 0.5)
+			pause = 1.1 - math.min(threat, 1) * 0.7
+		end
+	end
+	task.wait(pause)
+end
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="RBX17">
+          <Properties>
+            <string name="Name">Main</string>
+            <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Minden, amit a játékos a képernyőn lát: szabály és idő, veszélyjelző, kártyák, mosoly gomb.
+-- Az állandó állapot attribútumokban érkezik, az egyszeri események a TownEvent csatornán.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local event = ReplicatedStorage:WaitForChild("TownEvent")
+
+local TITLE = Enum.Font.FredokaOne
+local TEXT = Enum.Font.GothamMedium
+local WHITE = Color3.fromRGB(255, 255, 255)
+local INK = Color3.fromRGB(24, 20, 34)
+local STYLES = {
+	rule = Color3.fromRGB(255, 206, 110),
+	danger = Color3.fromRGB(255, 82, 88),
+	good = Color3.fromRGB(130, 226, 150),
+	talk = Color3.fromRGB(200, 186, 255),
+}
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "TownGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function corner(parent: Instance, radius: number)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0, radius)
+	round.Parent = parent
+end
+
+local function outline(parent: Instance, color: Color3, thickness: number, onText: boolean?): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.ApplyStrokeMode = if onText then Enum.ApplyStrokeMode.Contextual else Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+	return stroke
+end
+
+local function place(object: GuiObject, name: string, ax: number, ay: number, position: UDim2, size: UDim2, parent: Instance)
+	object.Name = name
+	object.AnchorPoint = Vector2.new(ax, ay)
+	object.Position = position
+	object.Size = size
+	object.BorderSizePixel = 0
+	object.Parent = parent
+end
+
+local function newText(class: string, name: string, ax, ay, position, size, parent, textSize: number, font: Enum.Font, color: Color3)
+	local text = Instance.new(class)
+	place(text, name, ax, ay, position, size, parent)
+	text.BackgroundTransparency = 1
+	text.Font = font
+	text.TextSize = textSize
+	text.TextColor3 = color
+	text.TextWrapped = true
+	text.Text = ""
+	return text
+end
+
+-- Piros képszélek: annál erősebb, minél nagyobb a veszély.
+local edges = {}
+for index, rotation in { 0, 180, 90, 270 } do
+	local edge = Instance.new("Frame")
+	local ax = if rotation == 180 then 1 else 0
+	local ay = if rotation == 270 then 1 else 0
+	place(edge, "Edge", ax, ay, UDim2.new(ax, 0, ay, 0), if index <= 2 then UDim2.new(0.25, 0, 1, 0) else UDim2.new(1, 0, 0.3, 0), gui)
+	edge.BackgroundColor3 = Color3.fromRGB(200, 16, 30)
+	edge.BackgroundTransparency = 1
+	edge.ZIndex = 0
+	local fade = Instance.new("UIGradient")
+	fade.Rotation = rotation
+	fade.Transparency = NumberSequence.new(0.1, 1)
+	fade.Parent = edge
+	edges[index] = edge
+end
+
+-- Felső sáv: a mai szabály és az idő
+local bar = Instance.new("Frame")
+place(bar, "Bar", 0.5, 0, UDim2.new(0.5, 0, 0, 14), UDim2.new(0, 430, 0, 58), gui)
+bar.BackgroundColor3 = INK
+bar.BackgroundTransparency = 0.15
+corner(bar, 16)
+local barStroke = outline(bar, STYLES.rule, 2)
+local ruleText = newText("TextLabel", "Rule", 0, 0, UDim2.new(0, 14, 0, 5), UDim2.new(1, -90, 0, 28), bar, 22, TITLE, WHITE)
+ruleText.TextXAlignment = Enum.TextXAlignment.Left
+local goalText = newText("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 32), UDim2.new(1, -90, 0, 20), bar, 15, TEXT, Color3.fromRGB(210, 204, 224))
+goalText.TextXAlignment = Enum.TextXAlignment.Left
+local timeText = newText("TextLabel", "Time", 1, 0, UDim2.new(1, -12, 0, 0), UDim2.new(0, 64, 1, 0), bar, 34, TITLE, STYLES.rule)
+
+-- Veszélyjelző a sáv alatt
+local meter = Instance.new("Frame")
+place(meter, "Meter", 0.5, 0, UDim2.new(0.5, 0, 0, 80), UDim2.new(0, 300, 0, 12), gui)
+meter.BackgroundColor3 = INK
+meter.BackgroundTransparency = 0.2
+meter.Visible = false
+corner(meter, 6)
+local meterFill = Instance.new("Frame")
+place(meterFill, "Fill", 0, 0, UDim2.new(0, 0, 0, 0), UDim2.new(0, 0, 1, 0), meter)
+meterFill.BackgroundColor3 = STYLES.danger
+corner(meterFill, 6)
+
+-- Rövid üzenet
+local toast = newText("TextLabel", "Toast", 0.5, 0, UDim2.new(0.5, 0, 0.2, 0), UDim2.new(0.8, 0, 0, 44), gui, 32, TITLE, WHITE)
+toast.Visible = false
+outline(toast, INK, 3, true)
+
+-- Nagy kártya középen
+local cardFrame = Instance.new("Frame")
+place(cardFrame, "Card", 0.5, 0.5, UDim2.new(0.5, 0, 0.42, 0), UDim2.new(0.86, 0, 0, 210), gui)
+cardFrame.BackgroundTransparency = 1
+cardFrame.Visible = false
+cardFrame.ZIndex = 5
+local cardSmall = newText("TextLabel", "Small", 0.5, 0, UDim2.new(0.5, 0, 0, 0), UDim2.new(1, 0, 0, 30), cardFrame, 24, TITLE, WHITE)
+local cardTitle = newText("TextLabel", "Title", 0.5, 0, UDim2.new(0.5, 0, 0, 32), UDim2.new(1, 0, 0, 120), cardFrame, 54, TITLE, STYLES.rule)
+local cardText = newText("TextLabel", "Text", 0.5, 0, UDim2.new(0.5, 0, 0, 156), UDim2.new(1, 0, 0, 50), cardFrame, 22, TEXT, WHITE)
+for _, text in { cardSmall, cardTitle, cardText } do
+	outline(text, INK, 3, true)
+end
+
+-- Elkapás: elsötétül a kép
+local dark = Instance.new("Frame")
+place(dark, "Dark", 0, 0, UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), gui)
+dark.BackgroundColor3 = Color3.fromRGB(10, 4, 10)
+dark.BackgroundTransparency = 1
+dark.ZIndex = 4
+
+-- Mosoly gomb
+local smileButton = newText("TextButton", "Smile", 0.5, 1, UDim2.new(0.5, 0, 1, -34), UDim2.new(0, 190, 0, 64), gui, 30, TITLE, INK)
+smileButton.BackgroundTransparency = 0
+smileButton.BackgroundColor3 = STYLES.rule
+smileButton.Visible = false
+corner(smileButton, 32)
+local smileStroke = outline(smileButton, INK, 3)
+local energy = Instance.new("Frame")
+place(energy, "Energy", 0, 1, UDim2.new(0, 24, 1, -7), UDim2.new(1, -48, 0, 6), smileButton)
+energy.BackgroundColor3 = INK
+corner(energy, 3)
+
+-- Pénz és túlélt napok
+local stats = newText("TextLabel", "Stats", 0, 1, UDim2.new(0, 16, 1, -14), UDim2.new(0, 240, 0, 48), gui, 20, TITLE, WHITE)
+stats.TextXAlignment = Enum.TextXAlignment.Left
+outline(stats, INK, 2, true)
+local build = newText("TextLabel", "Build", 1, 1, UDim2.new(1, -12, 1, -8), UDim2.new(0, 260, 0, 18), gui, 14, TEXT, WHITE)
+build.TextXAlignment = Enum.TextXAlignment.Right
+build.TextTransparency = 0.6
+local builtAt = ReplicatedStorage:GetAttribute("WrongwickBuild")
+build.Text = if builtAt then "build " .. builtAt else ""
+
+-------------------------------------------------------------------------------
+-- Állapot
+-------------------------------------------------------------------------------
+
+local function update()
+	local phase = workspace:GetAttribute("Phase") or "Break"
+	local alive = player:GetAttribute("Alive") == true
+	local title = workspace:GetAttribute("RuleTitle") or ""
+	ruleText.Text = if title ~= "" then title else "A new rule is coming"
+	local goal = player:GetAttribute("Goal") or ""
+	if phase == "Round" and not alive then
+		goal = "You were taken. Watch from the clock tower."
+	elseif phase == "Break" then
+		goal = "Meet everyone on the square"
+	elseif goal == "" then
+		goal = "Survive until the time runs out"
+	end
+	goalText.Text = goal
+	timeText.Text = tostring(workspace:GetAttribute("TimeLeft") or 0)
+	timeText.Visible = phase ~= "Result"
+
+	local danger = if alive then player:GetAttribute("Danger") or 0 else 0
+	meter.Visible = danger > 0
+	meterFill.Size = UDim2.new(danger, 0, 1, 0)
+	for _, edge in edges do
+		edge.BackgroundTransparency = 1 - danger * 0.75
+	end
+	local freeze = workspace:GetAttribute("Freeze") == true
+	barStroke.Color = if danger > 0 or freeze then STYLES.danger else STYLES.rule
+
+	local smiling = player:GetAttribute("Smile") == true
+	smileButton.Visible = alive and workspace:GetAttribute("CanSmile") == true
+	smileButton.Text = if smiling then ":D" elseif UserInputService.TouchEnabled then "SMILE" else "SMILE [F]"
+	smileButton.BackgroundColor3 = if smiling then STYLES.good elseif player:GetAttribute("Watched") then STYLES.danger else STYLES.rule
+	smileStroke.Thickness = if smiling then 5 else 3
+	energy.Size = UDim2.new(player:GetAttribute("SmileEnergy") or 1, -48, 0, 6)
+
+	stats.Text = "Day " .. (player:GetAttribute("Streak") or 0) .. "   Best " .. (player:GetAttribute("Best") or 0) .. "\nCoins " .. (player:GetAttribute("Coins") or 0)
+	gui.Enabled = workspace:GetAttribute("FilmMode") ~= true
+end
+
+for _, name in { "Phase", "RuleTitle", "TimeLeft", "Freeze", "CanSmile", "FilmMode" } do
+	workspace:GetAttributeChangedSignal(name):Connect(update)
+end
+for _, name in { "Alive", "Danger", "Goal", "Smile", "SmileEnergy", "Watched", "Streak", "Best", "Coins" } do
+	player:GetAttributeChangedSignal(name):Connect(update)
+end
+update()
+
+local function toggleSmile()
+	if smileButton.Visible then
+		event:FireServer("Smile", player:GetAttribute("Smile") ~= true)
+	end
+end
+smileButton.Activated:Connect(toggleSmile)
+UserInputService.InputBegan:Connect(function(input, handled)
+	if not handled and input.KeyCode == Enum.KeyCode.F then
+		toggleSmile()
+	end
+end)
+
+-------------------------------------------------------------------------------
+-- Események
+-------------------------------------------------------------------------------
+
+local cardId, toastId = 0, 0
+
+local function showCard(data)
+	cardId += 1
+	local id = cardId
+	cardSmall.Text = data.small
+	cardTitle.Text = data.title
+	cardTitle.TextColor3 = STYLES[data.style] or WHITE
+	cardText.Text = data.text
+	cardFrame.Visible = true
+	cardFrame.Position = UDim2.new(0.5, 0, 0.36, 0)
+	TweenService:Create(cardFrame, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 0.42, 0) }):Play()
+	task.wait(data.time)
+	if id == cardId then
+		cardFrame.Visible = false
+	end
+end
+
+local function showToast(data)
+	toastId += 1
+	local id = toastId
+	toast.Text = data.text
+	toast.TextColor3 = STYLES[data.style] or WHITE
+	toast.Visible = true
+	task.wait(2.4)
+	if id == toastId then
+		toast.Visible = false
+	end
+end
+
+local function showCaught(data)
+	TweenService:Create(dark, TweenInfo.new(1.4), { BackgroundTransparency = 0.05 }):Play()
+	task.wait(1.6)
+	task.spawn(showCard, { small = "YOU BROKE THE RULE", title = "IT TOOK YOU", text = data.reason, style = "danger", time = 3.4 })
+	task.wait(1.4)
+	TweenService:Create(dark, TweenInfo.new(0.8), { BackgroundTransparency = 1 }):Play()
+end
+
+event.OnClientEvent:Connect(function(kind, data)
+	if kind == "Card" then
+		showCard(data)
+	elseif kind == "Toast" then
+		showToast(data)
+	elseif kind == "Caught" then
+		showCaught(data)
+	end
+end)
+]]></ProtectedString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

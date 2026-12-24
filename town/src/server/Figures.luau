@@ -127,7 +127,13 @@ local NAMES = { "Mr. Pell", "Mrs. Orrin", "Tilda", "Old Bram", "Miss Finch", "Do
 -- A nem emberi szomszéd ismertetőjegyei; mindig csak az egyik látszik rajta.
 Figures.Tells = { "faceless", "eyes", "tall", "name" }
 
-local function neighbourRig(skin: Color3, shirt: Color3)
+-- A karakterek betöltése a Roblox szerveréről jön, és lassú lehet. Ezért induláskor, a háttérben
+-- mind elkészül egyszer, a kör elején pedig már csak lemásoljuk.
+local templates = {}
+
+local function buildRig(index: number)
+	local skin = SKINS[(index - 1) % #SKINS + 1]
+	local shirt = SHIRTS[(index - 1) % #SHIRTS + 1]
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = skin
 	description.LeftArmColor = shirt
@@ -136,7 +142,7 @@ local function neighbourRig(skin: Color3, shirt: Color3)
 	description.LeftLegColor = rgb(70, 66, 92)
 	description.RightLegColor = rgb(70, 66, 92)
 	local ok, model = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+		return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
 	end)
 	if ok and model and model:FindFirstChildOfClass("Humanoid") and model:FindFirstChild("HumanoidRootPart") and model:FindFirstChild("Head") then
 		return model
@@ -145,11 +151,25 @@ local function neighbourRig(skin: Color3, shirt: Color3)
 	return nil
 end
 
+local function neighbourRig(index: number)
+	local template = templates[index] or buildRig(index)
+	templates[index] = template
+	return template and template:Clone()
+end
+
+function Figures.prepare()
+	task.spawn(function()
+		for index = 1, #NAMES do
+			templates[index] = templates[index] or buildRig(index)
+		end
+	end)
+end
+
 -- tell: nil (rendes ember) vagy a Tells egyike
 function Figures.neighbour(index: number, tell: string?, frame: CFrame, parent: Instance)
 	local skin = SKINS[(index - 1) % #SKINS + 1]
 	local hair = HAIRS[(index * 3 - 1) % #HAIRS + 1]
-	local model = neighbourRig(skin, SHIRTS[(index - 1) % #SHIRTS + 1])
+	local model = neighbourRig(index)
 	if not model then
 		return nil
 	end

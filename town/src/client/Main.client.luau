@@ -1,7 +1,9 @@
 --!nonstrict
 -- Minden, amit a játékos a képernyőn lát: szabály és idő, veszélyjelző, kártyák, mosoly gomb.
 -- Az állandó állapot attribútumokban érkezik, az egyszeri események a TownEvent csatornán.
+-- A méreteket és a helyeket a layout() számolja ki, hogy fekvő és álló telefonon is elférjen minden.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -64,6 +66,12 @@ local function newText(class: string, name: string, ax, ay, position, size, pare
 	return text
 end
 
+local function newScale(parent: Instance): UIScale
+	local scale = Instance.new("UIScale")
+	scale.Parent = parent
+	return scale
+end
+
 -- Piros képszélek: annál erősebb, minél nagyobb a veszély.
 local edges = {}
 for index, rotation in { 0, 180, 90, 270 } do
@@ -84,19 +92,21 @@ end
 -- Felső sáv: a mai szabály és az idő
 local bar = Instance.new("Frame")
 place(bar, "Bar", 0.5, 0, UDim2.new(0.5, 0, 0, 14), UDim2.new(0, 430, 0, 58), gui)
+local barScale = newScale(bar)
 bar.BackgroundColor3 = INK
 bar.BackgroundTransparency = 0.15
 corner(bar, 16)
 local barStroke = outline(bar, STYLES.rule, 2)
 local ruleText = newText("TextLabel", "Rule", 0, 0, UDim2.new(0, 14, 0, 5), UDim2.new(1, -90, 0, 28), bar, 22, TITLE, WHITE)
 ruleText.TextXAlignment = Enum.TextXAlignment.Left
-local goalText = newText("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 32), UDim2.new(1, -90, 0, 20), bar, 15, TEXT, Color3.fromRGB(210, 204, 224))
+local goalText = newText("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 32), UDim2.new(1, -90, 0, 20), bar, 16, TEXT, Color3.fromRGB(210, 204, 224))
 goalText.TextXAlignment = Enum.TextXAlignment.Left
 local timeText = newText("TextLabel", "Time", 1, 0, UDim2.new(1, -12, 0, 0), UDim2.new(0, 64, 1, 0), bar, 34, TITLE, STYLES.rule)
 
 -- Veszélyjelző a sáv alatt
 local meter = Instance.new("Frame")
 place(meter, "Meter", 0.5, 0, UDim2.new(0.5, 0, 0, 80), UDim2.new(0, 300, 0, 12), gui)
+local meterScale = newScale(meter)
 meter.BackgroundColor3 = INK
 meter.BackgroundTransparency = 0.2
 meter.Visible = false
@@ -109,6 +119,7 @@ corner(meterFill, 6)
 -- Rövid üzenet
 local toast = newText("TextLabel", "Toast", 0.5, 0, UDim2.new(0.5, 0, 0.2, 0), UDim2.new(0.8, 0, 0, 44), gui, 32, TITLE, WHITE)
 toast.Visible = false
+toast.TextYAlignment = Enum.TextYAlignment.Top
 outline(toast, INK, 3, true)
 
 -- Nagy kártya középen
@@ -117,9 +128,11 @@ place(cardFrame, "Card", 0.5, 0.5, UDim2.new(0.5, 0, 0.42, 0), UDim2.new(0.86, 0
 cardFrame.BackgroundTransparency = 1
 cardFrame.Visible = false
 cardFrame.ZIndex = 5
+local cardScale = newScale(cardFrame)
 local cardSmall = newText("TextLabel", "Small", 0.5, 0, UDim2.new(0.5, 0, 0, 0), UDim2.new(1, 0, 0, 30), cardFrame, 24, TITLE, WHITE)
 local cardTitle = newText("TextLabel", "Title", 0.5, 0, UDim2.new(0.5, 0, 0, 32), UDim2.new(1, 0, 0, 120), cardFrame, 54, TITLE, STYLES.rule)
 local cardText = newText("TextLabel", "Text", 0.5, 0, UDim2.new(0.5, 0, 0, 156), UDim2.new(1, 0, 0, 50), cardFrame, 22, TEXT, WHITE)
+cardText.TextYAlignment = Enum.TextYAlignment.Top -- a hosszabb szöveg lefelé nőjön
 for _, text in { cardSmall, cardTitle, cardText } do
 	outline(text, INK, 3, true)
 end
@@ -137,6 +150,7 @@ smileButton.BackgroundTransparency = 0
 smileButton.BackgroundColor3 = STYLES.rule
 smileButton.Visible = false
 corner(smileButton, 32)
+local smileScale = newScale(smileButton)
 local smileStroke = outline(smileButton, INK, 3)
 local energy = Instance.new("Frame")
 place(energy, "Energy", 0, 1, UDim2.new(0, 24, 1, -7), UDim2.new(1, -48, 0, 6), smileButton)
@@ -154,6 +168,59 @@ local builtAt = ReplicatedStorage:GetAttribute("WrongwickBuild")
 build.Text = if builtAt then "build " .. builtAt else ""
 
 -------------------------------------------------------------------------------
+-- Elrendezés
+-------------------------------------------------------------------------------
+
+local camera = workspace.CurrentCamera
+local onTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local cardY, cardBottom, toastY = 0, 0, 0
+
+local function layout()
+	local view = camera.ViewportSize
+	local scale = math.clamp(math.min(view.X / 460, view.Y / 620), 0.8, 1.2)
+	local portrait = view.X < view.Y
+
+	-- Keskeny képernyőn a sáv a Roblox saját gombjai alá kerül, különben melléjük.
+	local inset = GuiService:GetGuiInset()
+	local top = if view.X < 900 then inset.Y + 4 else 14
+	barScale.Scale = scale
+	bar.Position = UDim2.new(0.5, 0, 0, top)
+	bar.Size = UDim2.new(0, math.min(430, (view.X - 16) / scale), 0, 58)
+	local under = top + 58 * scale
+	meterScale.Scale = scale
+	meter.Position = UDim2.new(0.5, 0, 0, under + 6)
+	under += 6 + 12 * scale
+
+	toast.TextSize = 32 * scale * (if portrait then 0.8 else 1)
+	toastY = math.max(view.Y * 0.2, under + 8)
+	toast.Position = UDim2.new(0.5, 0, 0, toastY)
+
+	cardScale.Scale = scale
+	cardFrame.Size = UDim2.new(0.9 / scale, 0, 0, 210)
+	cardTitle.TextSize = if portrait then 40 elseif view.Y < 500 then 44 else 54
+	cardY = math.max(view.Y * 0.42, under + 105 * scale)
+	cardBottom = cardY + 105 * scale
+	cardFrame.Position = UDim2.new(0.5, 0, 0, cardY)
+
+	smileScale.Scale = scale
+	if onTouch then
+		-- Az ugrás gomb mellé, hogy a jobb hüvelykujj elérje; a bal alsó sarok a mozgásé.
+		local small = math.min(view.X, view.Y) <= 500
+		smileButton.AnchorPoint = Vector2.new(1, 1)
+		smileButton.Position = if small then UDim2.new(1, -110, 1, -28) else UDim2.new(1, -190, 1, -110)
+		stats.AnchorPoint = Vector2.new(0, 0)
+		stats.Position = UDim2.new(0, 14, 0, if portrait then under + 6 else inset.Y + 4) -- fekve a sáv mellett is elfér
+		stats.TextSize = 16
+		build.AnchorPoint = Vector2.new(0.5, 1)
+		build.Position = UDim2.new(0.5, 0, 1, -2)
+		build.TextXAlignment = Enum.TextXAlignment.Center
+		build.TextSize = 11
+	end
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+layout()
+
+-------------------------------------------------------------------------------
 -- Állapot
 -------------------------------------------------------------------------------
 
@@ -163,8 +230,10 @@ local function update()
 	local title = workspace:GetAttribute("RuleTitle") or ""
 	ruleText.Text = if title ~= "" then title else "A new rule is coming"
 	local goal = player:GetAttribute("Goal") or ""
-	if phase == "Round" and not alive then
+	if phase == "Round" and not alive and goal == "" then
 		goal = "You were taken. Watch from the clock tower."
+	elseif phase == "Result" then
+		goal = "Get ready for tomorrow"
 	elseif phase == "Break" then
 		goal = "Meet everyone on the square"
 	elseif goal == "" then
@@ -185,7 +254,7 @@ local function update()
 
 	local smiling = player:GetAttribute("Smile") == true
 	smileButton.Visible = alive and workspace:GetAttribute("CanSmile") == true
-	smileButton.Text = if smiling then ":D" elseif UserInputService.TouchEnabled then "SMILE" else "SMILE [F]"
+	smileButton.Text = if smiling then ":D" elseif onTouch then "SMILE" elseif UserInputService.KeyboardEnabled then "SMILE [F]" else "SMILE [Y]"
 	smileButton.BackgroundColor3 = if smiling then STYLES.good elseif player:GetAttribute("Watched") then STYLES.danger else STYLES.rule
 	smileStroke.Thickness = if smiling then 5 else 3
 	energy.Size = UDim2.new(player:GetAttribute("SmileEnergy") or 1, -48, 0, 6)
@@ -209,7 +278,7 @@ local function toggleSmile()
 end
 smileButton.Activated:Connect(toggleSmile)
 UserInputService.InputBegan:Connect(function(input, handled)
-	if not handled and input.KeyCode == Enum.KeyCode.F then
+	if not handled and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY) then
 		toggleSmile()
 	end
 end)
@@ -223,13 +292,14 @@ local cardId, toastId = 0, 0
 local function showCard(data)
 	cardId += 1
 	local id = cardId
+	toast.Visible = false
 	cardSmall.Text = data.small
 	cardTitle.Text = data.title
 	cardTitle.TextColor3 = STYLES[data.style] or WHITE
 	cardText.Text = data.text
 	cardFrame.Visible = true
-	cardFrame.Position = UDim2.new(0.5, 0, 0.36, 0)
-	TweenService:Create(cardFrame, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 0.42, 0) }):Play()
+	cardFrame.Position = UDim2.new(0.5, 0, 0, cardY - 40)
+	TweenService:Create(cardFrame, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 0, cardY) }):Play()
 	task.wait(data.time)
 	if id == cardId then
 		cardFrame.Visible = false
@@ -241,6 +311,7 @@ local function showToast(data)
 	local id = toastId
 	toast.Text = data.text
 	toast.TextColor3 = STYLES[data.style] or WHITE
+	toast.Position = UDim2.new(0.5, 0, 0, if cardFrame.Visible then cardBottom else toastY) -- ne takarják egymást
 	toast.Visible = true
 	task.wait(2.4)
 	if id == toastId then

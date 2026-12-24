@@ -17,9 +17,18 @@ local Config = {}
 
 Config.TownName = "Wrongwick"
 
-Config.IntermissionTime = 12 -- ennyi másodperc szünet van két nap között
-Config.CardTime = 6 -- ennyi ideig látszik a szabály, mielőtt élesedik
-Config.ResultTime = 6
+Config.IntermissionTime = 8 -- ennyi másodperc szünet van két nap között
+Config.FirstBreak = 4 -- új szerveren az első nap előtt: aki most jött, ne várjon
+Config.CardTime = 5 -- ennyi ideig látszik a szabály, mielőtt élesedik
+Config.ResultTime = 5
+
+-- Új szerveren ez az első nap szabálya (1-5). Érdemes az éppen legnépszerűbb videó szabályára
+-- állítani, mert aki a névre keres rá, az valószínűleg azt látta. Aki a videó linkjéről jön
+-- (LaunchData = a szabály száma), annak a saját videója szabálya kerül sorra.
+Config.FirstRule = 1
+
+Config.JoinTime = 20 -- ennyi hátralévő időnél még be lehet szállni a folyó napba
+Config.JoinGrace = 5 -- a késve érkezőt ennyi másodpercig nem bántja semmi
 
 Config.SurviveCoins = 10
 Config.StreakCoins = 2 -- ennyivel több minden egymás után túlélt nap után
@@ -35,7 +44,7 @@ Config.Smile = { Duration = 65, Patience = 1.1, Radius = 15, Energy = 7, Recover
 -- 4. szabály: tilos kétszer kopogni
 Config.Knock = { Duration = 75, Needed = 8, TwistAt = 0.2, HoldTime = 0.8 }
 -- 5. szabály: az egyik szomszéd nem ember
-Config.Neighbour = { Duration = 80, Count = 9, WalkSpeed = 7, HuntSpeed = 13.5, CatchDistance = 4.5, TwistAt = 0.28 }
+Config.Neighbour = { Duration = 80, JoinTime = 30, Count = 9, WalkSpeed = 7, HuntSpeed = 13.5, CatchDistance = 4.5, TwistAt = 0.28 }
 
 return Config
 ]]></ProtectedString>
@@ -183,7 +192,13 @@ local NAMES = { "Mr. Pell", "Mrs. Orrin", "Tilda", "Old Bram", "Miss Finch", "Do
 -- A nem emberi szomszéd ismertetőjegyei; mindig csak az egyik látszik rajta.
 Figures.Tells = { "faceless", "eyes", "tall", "name" }
 
-local function neighbourRig(skin: Color3, shirt: Color3)
+-- A karakterek betöltése a Roblox szerveréről jön, és lassú lehet. Ezért induláskor, a háttérben
+-- mind elkészül egyszer, a kör elején pedig már csak lemásoljuk.
+local templates = {}
+
+local function buildRig(index: number)
+	local skin = SKINS[(index - 1) % #SKINS + 1]
+	local shirt = SHIRTS[(index - 1) % #SHIRTS + 1]
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = skin
 	description.LeftArmColor = shirt
@@ -192,7 +207,7 @@ local function neighbourRig(skin: Color3, shirt: Color3)
 	description.LeftLegColor = rgb(70, 66, 92)
 	description.RightLegColor = rgb(70, 66, 92)
 	local ok, model = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+		return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R15)
 	end)
 	if ok and model and model:FindFirstChildOfClass("Humanoid") and model:FindFirstChild("HumanoidRootPart") and model:FindFirstChild("Head") then
 		return model
@@ -201,11 +216,25 @@ local function neighbourRig(skin: Color3, shirt: Color3)
 	return nil
 end
 
+local function neighbourRig(index: number)
+	local template = templates[index] or buildRig(index)
+	templates[index] = template
+	return template and template:Clone()
+end
+
+function Figures.prepare()
+	task.spawn(function()
+		for index = 1, #NAMES do
+			templates[index] = templates[index] or buildRig(index)
+		end
+	end)
+end
+
 -- tell: nil (rendes ember) vagy a Tells egyike
 function Figures.neighbour(index: number, tell: string?, frame: CFrame, parent: Instance)
 	local skin = SKINS[(index - 1) % #SKINS + 1]
 	local hair = HAIRS[(index * 3 - 1) % #HAIRS + 1]
-	local model = neighbourRig(skin, SHIRTS[(index - 1) % #SHIRTS + 1])
+	local model = neighbourRig(index)
 	if not model then
 		return nil
 	end
@@ -281,6 +310,7 @@ return Figures
           <ProtectedString name="Source"><![CDATA[--!nonstrict
 -- A napok körforgása: szünet, szabályhirdetés, kör, eredmény.
 -- Akit elvisznek, a toronyból nézi tovább, és a következő napon újra játszik.
+-- Aki menet közben érkezik, azonnal beszáll a folyó napba, ha van még belőle elég.
 --
 -- Próbához és videózáshoz (Play előtt, a parancssorban):
 --   workspace:SetAttribute("Rule", 2)        mindig ez a szabály jön (1-5), nil: véletlen
@@ -307,9 +337,17 @@ local actors = Instance.new("Folder")
 actors.Name = "Actors"
 actors.Parent = map.folder
 
-local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat }
+local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat, graceUntil, watching }
 local seats = 0
-local roundRunning = false
+local phase = "Break" -- Break, Card, Round, Result
+local today = nil -- a mai nap: { rule, endsAt, twisted }; szünetben nil
+local out = {} -- akik ma már kiestek, UserId szerint: kilépéssel sem lehet újrakezdeni a napot
+local wishes = {} -- videós linkről érkezők: { player, rule }, érkezési sorrendben
+
+local function setPhase(name: string)
+	phase = name
+	workspace:SetAttribute("Phase", name)
+end
 
 -------------------------------------------------------------------------------
 -- Hangulat
@@ -378,22 +416,80 @@ local function setAlive(person, alive: boolean)
 	person.player:SetAttribute("Goal", "")
 end
 
+-- Mára kiesett: a toronyból nézi tovább.
+local function drop(person)
+	setAlive(person, false)
+	person.streak = 0
+	person.player:SetAttribute("Streak", 0)
+	out[person.player.UserId] = true
+end
+
+local function toPlaza(person)
+	person.watching = false
+	place(person, map.plazaSpot(person.seat))
+end
+
+local function toTower(person)
+	person.watching = true
+	place(person, map.gallerySpot(person.seat))
+end
+
+local function canJoin(person): boolean
+	if not today or out[person.player.UserId] then
+		return false
+	end
+	return phase == "Card" or phase == "Round" and today.endsAt - os.clock() >= (today.rule.JoinTime or Config.JoinTime)
+end
+
+local joinDay -- lentebb, mert a szabályoknak is szólnia kell
+
 local function onCharacter(person)
-	local character = person.player.Character
-	if character and character:WaitForChild("HumanoidRootPart", 10) then
-		task.wait(0.2)
-		if roundRunning then
-			-- Menet közben érkezett vagy újraéledt: a toronyból nézi a kört.
-			if person.alive then
-				setAlive(person, false)
-				person.streak = 0
-				person.player:SetAttribute("Streak", 0)
-			end
-			place(person, map.gallerySpot(person.seat))
-		else
-			place(person, map.plazaSpot(person.seat))
+	local player = person.player
+	local character = player.Character
+	if not (character and character:WaitForChild("HumanoidRootPart", 10)) then
+		return
+	end
+	task.wait(0.2)
+	if people[player] ~= person or player.Character ~= character then
+		return
+	end
+	if person.alive and phase == "Round" then
+		drop(person) -- menet közben újraéledt
+	end
+	if person.alive then
+		toPlaza(person) -- a szabály hirdetése közben ért ide a karaktere
+	elseif canJoin(person) then
+		joinDay(person)
+	elseif phase == "Round" then
+		toTower(person)
+		if not out[player.UserId] then
+			player:SetAttribute("Goal", "This day is almost over. You're in the next one!")
+		end
+	else
+		toPlaza(person)
+	end
+	-- Aki videóról jött, tudja meg, hogy az ő szabálya is sorra kerül.
+	for _, wish in wishes do
+		if wish.player == player and phase == "Round" then
+			task.wait(4.5)
+			event:FireClient(player, "Toast", { text = "Coming up: " .. Rules[wish.rule].Title, style = "talk" })
+			break
 		end
 	end
+end
+
+-- A videók linkje magában hordozza, melyik szabályról szólt a videó (például "3").
+local function wishOf(player: Player): number?
+	local ok, data = pcall(function()
+		return player:GetJoinData().LaunchData
+	end)
+	if ok and type(data) == "string" and #data <= 40 then
+		local rule = tonumber(string.match(data, "%d+"))
+		if rule and Rules[rule] then
+			return rule
+		end
+	end
+	return nil
 end
 
 local function addPlayer(player: Player)
@@ -401,11 +497,15 @@ local function addPlayer(player: Player)
 		return
 	end
 	seats += 1
-	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats }
+	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats, graceUntil = 0, watching = false }
 	people[player] = person
 	player:SetAttribute("Streak", 0)
 	setAlive(person, false)
 	task.spawn(Save.load, player)
+	local wish = wishOf(player)
+	if wish then
+		table.insert(wishes, { player = player, rule = wish })
+	end
 	player.CharacterAdded:Connect(function()
 		onCharacter(person)
 	end)
@@ -434,7 +534,7 @@ end)
 -- Amit a szabályok használhatnak
 -------------------------------------------------------------------------------
 
-local ctx = { map = map, folder = actors, state = nil, allDone = false }
+local ctx = { map = map, folder = actors, state = nil, allDone = false, timeLeft = 0 }
 
 function ctx.living()
 	local list = {}
@@ -443,13 +543,16 @@ function ctx.living()
 			if refresh(person) then
 				table.insert(list, person)
 			else
-				setAlive(person, false)
-				person.streak = 0
-				person.player:SetAttribute("Streak", 0)
+				drop(person)
 			end
 		end
 	end
 	return list
+end
+
+-- Aki menet közben szállt be, azt az első pár másodpercben semmi nem bánthatja.
+function ctx.protected(person): boolean
+	return os.clock() < person.graceUntil
 end
 
 function ctx.find(player: Player)
@@ -486,10 +589,8 @@ function ctx.catch(person, reason: string)
 	if not person.alive then
 		return
 	end
-	setAlive(person, false)
 	local streak = person.streak
-	person.streak = 0
-	person.player:SetAttribute("Streak", 0)
+	drop(person)
 	event:FireClient(person.player, "Caught", { reason = reason, days = streak })
 	event:FireAllClients("Toast", { text = person.player.DisplayName .. " was taken.", style = "danger" })
 	task.spawn(function()
@@ -504,16 +605,18 @@ function ctx.catch(person, reason: string)
 		if root.Parent then
 			root.Anchored = false
 		end
-		if people[person.player] == person and roundRunning then
-			place(person, map.gallerySpot(person.seat))
-		elseif people[person.player] == person then
-			place(person, map.plazaSpot(person.seat))
+		if people[person.player] ~= person then
+			return -- közben kilépett
+		elseif phase == "Round" or phase == "Result" then
+			toTower(person)
+		else
+			toPlaza(person)
 		end
 	end)
 end
 
 function ctx.fill(person, dt: number, seconds: number, reason: string)
-	if not person.alive then
+	if not person.alive or ctx.protected(person) then
 		return
 	end
 	person.danger = math.min(1, person.danger + dt / seconds)
@@ -597,20 +700,59 @@ end
 -------------------------------------------------------------------------------
 
 local order = {}
+local lastRule = nil
+
+-- A legrégebben várakozó kérés, ami nem a tegnapi szabály (hogy egy felkapott videó
+-- se ismételje végtelenül ugyanazt azoknak, akik már bent vannak).
+local function nextWish(): number?
+	for index, wish in wishes do
+		if wish.rule ~= lastRule and people[wish.player] then
+			return wish.rule
+		end
+	end
+	return nil
+end
+
+local function forgetWishes(rule: number?)
+	for index = #wishes, 1, -1 do
+		if wishes[index].rule == rule or not people[wishes[index].player] then
+			table.remove(wishes, index)
+		end
+	end
+end
 
 local function nextRule()
 	local forced = workspace:GetAttribute("Rule")
 	if type(forced) == "number" and Rules[forced] then
 		return Rules[forced]
 	end
-	-- Mind az öt sorra kerül, mielőtt bármelyik ismétlődne; az első nap mindig a legegyszerűbb.
+	-- Mind az öt sorra kerül, mielőtt bármelyik ismétlődne.
 	if #order == 0 then
-		for index = 2, #Rules do
-			table.insert(order, math.random(#order + 1), index)
+		local first = if lastRule then nil else Config.FirstRule
+		for index = 1, #Rules do
+			if index ~= first then
+				table.insert(order, math.random(#order + 1), index)
+			end
 		end
-		table.insert(order, 1)
+		if first then
+			table.insert(order, first)
+		elseif order[#order] == lastRule then
+			order[1], order[#order] = order[#order], order[1]
+		end
 	end
-	return Rules[table.remove(order)]
+	local chosen = nextWish()
+	if chosen then
+		for index = #order, 1, -1 do
+			if order[index] == chosen then
+				table.remove(order, index)
+			end
+		end
+	else
+		chosen = table.remove(order)
+	end
+	lastRule = chosen
+	forgetWishes(chosen)
+	return Rules[chosen]
 end
 
 local function countdown(seconds: number)
@@ -630,23 +772,67 @@ local function card(small: string, title: string, text: string, style: string, s
 	end
 end
 
+function joinDay(person)
+	local rule = today.rule
+	setAlive(person, true)
+	toPlaza(person)
+	for index = #wishes, 1, -1 do
+		if wishes[index].player == person.player and Rules[wishes[index].rule] == rule then
+			table.remove(wishes, index) -- épp az ő szabálya megy
+		end
+	end
+	if phase == "Card" then
+		card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", 4, person.player)
+		return
+	end
+	person.graceUntil = os.clock() + Config.JoinGrace
+	card("IN THIS TOWN, TODAY", rule.Title, if today.twisted then rule.Hint .. "\n" .. rule.Twist else rule.Hint, "rule", 4, person.player)
+	ctx.timeLeft = today.endsAt - os.clock()
+	if rule.join then
+		rule.join(ctx, person)
+	end
+end
+
+local function anyoneReady(): boolean
+	for _, person in people do
+		if refresh(person) then
+			return true
+		end
+	end
+	return false
+end
+
+local firstDay = true
+
 local function playDay()
-	workspace:SetAttribute("Phase", "Break")
+	setPhase("Break")
 	workspace:SetAttribute("RuleTitle", "")
 	map.setBoards("TOMORROW HAS A NEW RULE")
-	countdown(Config.IntermissionTime)
+	countdown(if firstDay then Config.FirstBreak else Config.IntermissionTime)
+	while not anyoneReady() do
+		task.wait(0.5) -- lassan töltő játékosnál ne múljon el üresen a nap
+		if next(people) == nil then
+			return
+		end
+	end
+	firstDay = false
 
 	local rule = nextRule()
+	today = { rule = rule, endsAt = math.huge, twisted = false }
+	out = {}
 	setClock(rule.Clock)
 	map.setBoards(rule.Title)
-	workspace:SetAttribute("Phase", "Card")
 	workspace:SetAttribute("RuleTitle", rule.Title)
+	setPhase("Card")
 	for _, person in people do
-		setAlive(person, true)
-		place(person, map.plazaSpot(person.seat))
+		-- Akinek most töltődik be a karaktere, az onCharacter-ben száll be.
+		if refresh(person) then
+			person.graceUntil = 0
+			setAlive(person, true)
+			toPlaza(person)
+			card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime, person.player)
+		end
 	end
-	roundRunning = true
-	card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime)
 	ctx.sound("Bell")
 	countdown(Config.CardTime)
 
@@ -655,20 +841,29 @@ local function playDay()
 	for _ = 1, Config.LetterCount do
 		dropLetter()
 	end
-	workspace:SetAttribute("Phase", "Round")
+	for _, person in people do
+		if person.alive and not refresh(person) then
+			setAlive(person, false) -- a hirdetés közben halt meg: újraéledve még beszállhat
+		end
+	end
+	ctx.timeLeft = rule.Duration
 	rule.start(ctx)
-
-	local started, last, twisted = os.clock(), os.clock(), false
+	local started = os.clock()
+	local last = started
+	today.endsAt = started + rule.Duration
+	workspace:SetAttribute("TimeLeft", rule.Duration)
+	setPhase("Round")
 	while true do
 		task.wait(TICK)
 		local now = os.clock()
 		local elapsed = now - started
+		ctx.timeLeft = rule.Duration - elapsed
 		rule.step(ctx, math.min(now - last, 0.5))
 		last = now
 		collectLetters()
 		workspace:SetAttribute("TimeLeft", math.max(0, math.ceil(rule.Duration - elapsed)))
-		if not twisted and elapsed > rule.Duration * (rule.TwistAt or 0.45) then
-			twisted = true
+		if not today.twisted and elapsed > rule.Duration * (rule.TwistAt or 0.45) then
+			today.twisted = true
 			card("THE RULE HAS CHANGED", rule.Twist, "", "danger", 3)
 			ctx.sound("Twist")
 			rule.twist(ctx)
@@ -678,6 +873,7 @@ local function playDay()
 		end
 	end
 
+	setPhase("Result")
 	rule.finish(ctx)
 	clearLetters()
 	local survivors = 0
@@ -696,22 +892,52 @@ local function playDay()
 		end
 		task.spawn(Save.write, person.player)
 	end
-	workspace:SetAttribute("Phase", "Result")
 	workspace:SetAttribute("RuleTitle", "")
 	task.wait(Config.ResultTime)
-	roundRunning = false
+	today = nil
 	setClock(17.7)
 	for _, person in people do
 		setAlive(person, false)
-		place(person, map.plazaSpot(person.seat))
+		if person.watching then
+			toPlaza(person)
+		end
 	end
 end
 
+-- Ha egy nap közben váratlan hiba történik, ne álljon meg a szerver: eltakarít, és jön a következő nap.
+local function cleanUp(problem)
+	warn("[Main] Hiba a nap közben, új nap kezdődik:", problem)
+	for _, person in people do
+		setAlive(person, false) -- előbb, hogy a finish() senkit ne büntessen
+	end
+	if today and ctx.state then
+		pcall(today.rule.finish, ctx)
+	end
+	today = nil
+	ctx.state = nil
+	letters = {}
+	actors:ClearAllChildren()
+	for _, name in { "Hunter", "CanSmile", "Freeze" } do
+		workspace:SetAttribute(name, nil)
+	end
+	setClock(17.7)
+	lampsOn()
+	setPhase("Break")
+	for _, person in people do
+		toPlaza(person)
+	end
+end
+
+Figures.prepare()
 while true do
 	if next(people) == nil then
 		task.wait(1)
 	else
-		playDay()
+		local ok, problem = pcall(playDay)
+		if not ok then
+			cleanUp(problem)
+			task.wait(1)
+		end
 	end
 end
 ]]></ProtectedString>
@@ -807,7 +1033,12 @@ local function buildHouse(parent: Instance, index: number, x: number, z: number,
 
 	hull(Vector3.new(16, 16, 12), 0, 8, 0)
 	deco("Base", Vector3.new(16.6, 1, 12.6), 0, 0.5, 0, STONE, M.Cobblestone)
-	deco("Walls", Vector3.new(16, 9.2, 12), 0, 5.6, 0, wall, M.WoodPlanks)
+	-- A kamera csak a látható ÉS tömör elemeknél áll meg, ezért a falak és a tető is tömör.
+	local function solid(part: BasePart)
+		part.CanCollide = true
+		part.CanQuery = true
+	end
+	solid(deco("Walls", Vector3.new(16, 9.2, 12), 0, 5.6, 0, wall, M.WoodPlanks))
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			deco("Corner", Vector3.new(0.7, 9.3, 0.7), sx * 7.85, 5.6, sz * 5.85, trim)
@@ -817,7 +1048,7 @@ local function buildHouse(parent: Instance, index: number, x: number, z: number,
 	-- Nyeregtető: két ferde lap, alattuk ékek töltik ki az oromfalat.
 	local slope = math.atan(5 / 7)
 	for _, side in { -1, 1 } do
-		deco("Roof", Vector3.new(18, 0.6, 9), 0, 12.65, side * 3.6, roof, M.Slate, CFrame.Angles(side * slope, 0, 0))
+		solid(deco("Roof", Vector3.new(18, 0.6, 9), 0, 12.65, side * 3.6, roof, M.Slate, CFrame.Angles(side * slope, 0, 0)))
 		deco("Eave", Vector3.new(18.1, 0.5, 0.4), 0, 10.1, side * 7.3, trim)
 		Shapes.wedge(folder, "Gable", Vector3.new(15.9, 5, 6), origin * CFrame.new(0, 12.6, side * 3) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0), wall, M.WoodPlanks)
 	end
@@ -924,7 +1155,7 @@ local function buildTower(parent: Instance)
 	local brick = rgb(122, 104, 118)
 	Shapes.hull(folder, "Hull", Vector3.new(10, 25, 10), Vector3.new(0, 12.5, 0))
 	Shapes.deco(folder, "Foot", Vector3.new(12, 2, 12), Vector3.new(0, 1, 0), STONE, M.Cobblestone)
-	Shapes.deco(folder, "Shaft", Vector3.new(9, 24, 9), Vector3.new(0, 13, 0), brick, M.Brick)
+	Shapes.box(folder, "Shaft", Vector3.new(9, 24, 9), Vector3.new(0, 13, 0), brick, M.Brick)
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			Shapes.deco(folder, "Edge", Vector3.new(1.2, 24, 1.2), Vector3.new(sx * 4.4, 13, sz * 4.4), STONE)
@@ -951,7 +1182,7 @@ local function buildTower(parent: Instance)
 	end
 
 	Shapes.hull(folder, "Hull", Vector3.new(9, 14, 9), Vector3.new(0, 33, 0))
-	Shapes.deco(folder, "Belfry", Vector3.new(9, 13, 9), Vector3.new(0, 32.5, 0), brick, M.Brick)
+	Shapes.box(folder, "Belfry", Vector3.new(9, 13, 9), Vector3.new(0, 32.5, 0), brick, M.Brick)
 	local faces = {}
 	for quarter = 0, 3 do
 		local side = CFrame.new(0, 34.5, 0) * CFrame.Angles(0, math.rad(quarter * 90), 0)
@@ -1090,6 +1321,7 @@ function Map.build(parent: Instance)
 	spawnPad.Transparency = 1
 	spawnPad.CanCollide = false
 	spawnPad.Neutral = true
+	spawnPad.Duration = 0 -- ne csillogjon körülötte védőpajzs
 	spawnPad.Parent = folder
 
 	-- Kezdőhely a téren a játékos sorszáma szerint, és hely a torony erkélyén.
@@ -1149,9 +1381,11 @@ return Map
 -- Az öt szabály. Mindegyik ugyanazt a felületet adja a Main szkriptnek:
 --   Title, Hint, Twist (a csavar felirata), Duration, Clock (napszak),
 --   TwistAt (a kör hányad részénél jön a csavar; alapból 0.45)
---   start(ctx), step(ctx, dt), twist(ctx), finish(ctx)
+--   start(ctx), step(ctx, dt), twist(ctx), finish(ctx), join(ctx, p): p menet közben szállt be (elhagyható)
+--   JoinTime: legalább ennyi hátralévő időnél lehet még beszállni (alapból Config.JoinTime)
 -- ctx: map, living(), fill(p, dt, idő, ok), drain(p, dt), catch(p, ok), toast(...), sound(...),
---      setGoal(p, szöveg), folder (ide kerülnek a kör végén törlendő szereplők)
+--      setGoal(p, szöveg), protected(p): most érkezett, még nem bántható,
+--      timeLeft: a körből hátralévő idő, folder (ide kerülnek a kör végén törlendő szereplők)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1242,7 +1476,9 @@ function Stop.step(ctx, dt)
 		local position = person.root.Position
 		local last = state.last[person.player] or position
 		state.last[person.player] = position
-		local speed = (state.speed[person.player] or 16) * 0.6 + flatDistance(position, last) / dt * 0.4
+		-- Akadozó internetnél a hely néha nagyot ugrik; a felső korlát miatt ez nem számít futásnak.
+		local now_speed = math.min(flatDistance(position, last) / dt, 20)
+		local speed = (state.speed[person.player] or 16) * 0.6 + now_speed * 0.4
 		state.speed[person.player] = speed
 		if freezing then
 			if now > state.freezeFrom and speed > 3 then
@@ -1468,11 +1704,27 @@ local Knock = {
 
 local ANSWERS = { "Not today, dear.", "...who is it?", "Leave it on the step.", "You again? No. Someone else.", "We're all smiling in here.", "Shhh. It's listening.", "Wrong house. Lucky you.", "Don't come back." }
 
+local function doorsNeeded(ctx, player: Player): number
+	return ctx.state.needed[player] or Config.Knock.Needed
+end
+
+local function showDoors(ctx, player: Player)
+	local count, needed = ctx.state.count[player] or 0, doorsNeeded(ctx, player)
+	ctx.setGoal(player, if count >= needed then "Done. Now don't touch anything." else "Doors: " .. count .. " / " .. needed)
+end
+
+-- Aki később jött, annak arányosan kevesebb ajtó jut.
+function Knock.join(ctx, person)
+	local share = ctx.timeLeft / Config.Knock.Duration
+	ctx.state.needed[person.player] = math.clamp(math.ceil(Config.Knock.Needed * share), 1, Config.Knock.Needed)
+	showDoors(ctx, person.player)
+end
+
 function Knock.start(ctx)
-	local state = { visited = {}, count = {}, connections = {} }
+	local state = { visited = {}, count = {}, needed = {}, connections = {} }
 	ctx.state = state
 	for _, person in ctx.living() do
-		ctx.setGoal(person.player, "Doors: 0 / " .. Config.Knock.Needed)
+		showDoors(ctx, person.player)
 	end
 	for index, house in ctx.map.houses do
 		house.prompt.HoldDuration = Config.Knock.HoldTime
@@ -1492,7 +1744,7 @@ function Knock.start(ctx)
 			visited[index] = true
 			local count = (state.count[player] or 0) + 1
 			state.count[player] = count
-			ctx.setGoal(player, if count >= Config.Knock.Needed then "Done. Now don't touch anything." else "Doors: " .. count .. " / " .. Config.Knock.Needed)
+			showDoors(ctx, player)
 			ctx.toast("\"" .. pick(ANSWERS) .. "\"", "talk", player)
 		end))
 	end
@@ -1501,7 +1753,7 @@ end
 function Knock.step(ctx, _dt)
 	local allDone = true
 	for _, person in ctx.living() do
-		allDone = allDone and (ctx.state.count[person.player] or 0) >= Config.Knock.Needed
+		allDone = allDone and (ctx.state.count[person.player] or 0) >= doorsNeeded(ctx, person.player)
 	end
 	ctx.allDone = allDone
 end
@@ -1520,7 +1772,7 @@ function Knock.finish(ctx)
 		house.prompt.Enabled = false
 	end
 	for _, person in ctx.living() do
-		if (ctx.state.count[person.player] or 0) < Config.Knock.Needed then
+		if (ctx.state.count[person.player] or 0) < doorsNeeded(ctx, person.player) then
 			ctx.catch(person, "You didn't finish your rounds.")
 		end
 	end
@@ -1542,8 +1794,13 @@ local Neighbour = {
 	Twist = "IT KNOWS YOU'RE LOOKING",
 	Duration = Config.Neighbour.Duration,
 	TwistAt = Config.Neighbour.TwistAt,
+	JoinTime = Config.Neighbour.JoinTime,
 	Clock = 17.6,
 }
+
+function Neighbour.join(ctx, person)
+	ctx.setGoal(person.player, "Find the one that isn't human")
+end
 
 function Neighbour.start(ctx)
 	local state = { people = {}, found = {}, connections = {}, hunting = false }
@@ -1561,6 +1818,13 @@ function Neighbour.start(ctx)
 			if index == wrong then
 				state.monster = neighbour
 			end
+			-- Amíg valaki rámutat, megáll, hogy ne sétáljon ki a gomb alól.
+			table.insert(state.connections, figure.prompt.PromptButtonHoldBegan:Connect(function()
+				if not state.hunting or neighbour ~= state.monster then
+					neighbour.walker:stop()
+					neighbour.restUntil = os.clock() + 1.5
+				end
+			end))
 			table.insert(state.connections, figure.prompt.Triggered:Connect(function(player)
 				local person = ctx.find(player)
 				if not person or state.found[player] or flatDistance(person.root.Position, figure.root.Position) > 16 then
@@ -1578,7 +1842,7 @@ function Neighbour.start(ctx)
 		end
 	end
 	for _, person in ctx.living() do
-		ctx.setGoal(person.player, "Find the one that isn't human")
+		Neighbour.join(ctx, person)
 	end
 end
 
@@ -1595,7 +1859,7 @@ function Neighbour.step(ctx, _dt)
 		local walker = neighbour.walker
 		if state.hunting and neighbour == state.monster then
 			local target, distance = nearest(ctx, walker.root.Position, function(person)
-				return not state.found[person.player]
+				return not state.found[person.player] and not ctx.protected(person)
 			end)
 			if target then
 				walker:goTo(target.root.Position, Config.Neighbour.HuntSpeed)
@@ -1736,8 +2000,11 @@ end
 
 function Save.write(player: Player)
 	local session = sessions[player]
-	if not store or not session or session.saving then
+	if not store or not session then
 		return
+	end
+	while session.saving do
+		task.wait(0.1) -- az előző írás óta is szerezhetett pénzt, ezért megvárjuk, és újra nézzük
 	end
 	if session.coins == session.saved and session.best == session.savedBest then
 		return
@@ -1903,6 +2170,11 @@ function Walker.new(figure, animated: boolean)
 	self.index = 2
 	self.goal = nil
 	self.plannedAt = 0
+	self.planning = false
+	self.direct = false
+	self.checkedAt = 0
+	self.checkedFrom = figure.root.Position
+	self.sideUntil = 0
 	self.path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = false })
 	pcall(function()
 		self.root:SetNetworkOwner(nil) -- a szerver mozgassa, ne egy közeli játékos gépe
@@ -1960,7 +2232,58 @@ end
 function Walker:stop()
 	self.route = nil
 	self.goal = nil
+	self.direct = false
 	self.humanoid:MoveTo(self.root.Position)
+end
+
+-- Új utat keres a háttérben. Amíg számol, a szereplő a régi útján megy tovább.
+function Walker:_plan(goal: Vector3)
+	if self.planning then
+		return
+	end
+	self.planning = true
+	self.goal = goal
+	self.plannedAt = os.clock()
+	task.spawn(function()
+		local path = self.path
+		local ok = pcall(function()
+			path:ComputeAsync(self.root.Position, goal)
+		end)
+		self.planning = false
+		if self.goal ~= goal then
+			return -- közben megállították
+		end
+		if ok and path.Status == Enum.PathStatus.Success then
+			self.route = path:GetWaypoints()
+			self.index = 2
+			self.direct = false
+		else
+			self.route = nil
+			self.direct = true -- nincs út: egyenesen próbálja
+		end
+	end)
+end
+
+-- Ha másfél másodperce alig mozdult, oldalra lép egyet, és újratervez.
+function Walker:_unstick(now: number): boolean
+	if now < self.sideUntil then
+		return true
+	end
+	if now - self.checkedAt > 1.5 then
+		local moved = flatDistance(self.root.Position, self.checkedFrom)
+		local fresh = now - self.checkedAt < 3 -- közben végig menni akart
+		self.checkedAt = now
+		self.checkedFrom = self.root.Position
+		if fresh and moved < 1 and (self.route or self.direct) then
+			local angle = math.random() * math.pi * 2
+			self.humanoid:MoveTo(self.root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 5)
+			self.sideUntil = now + 0.7
+			self.route = nil
+			self.plannedAt = 0
+			return true
+		end
+	end
+	return false
 end
 
 -- Ismételten kell hívni; igazat ad, ha odaért.
@@ -1971,19 +2294,12 @@ function Walker:goTo(goal: Vector3, speed: number): boolean
 		return true
 	end
 	local now = os.clock()
+	if self:_unstick(now) then
+		return false
+	end
 	local moved = self.goal == nil or flatDistance(self.goal, goal) > 4
-	if moved or self.route == nil or now - self.plannedAt > 2 then
-		self.goal = goal
-		self.plannedAt = now
-		local ok = pcall(function()
-			self.path:ComputeAsync(self.root.Position, goal)
-		end)
-		if ok and self.path.Status == Enum.PathStatus.Success then
-			self.route = self.path:GetWaypoints()
-			self.index = 2
-		elseif moved then
-			self.route = nil
-		end
+	if moved or (self.route == nil and not self.direct) or now - self.plannedAt > 2 then
+		self:_plan(goal)
 	end
 	local route = self.route
 	if route then
@@ -1995,12 +2311,15 @@ function Walker:goTo(goal: Vector3, speed: number): boolean
 			return false
 		end
 		self.route = nil
+		self.humanoid:MoveTo(goal)
+	elseif self.direct then
+		self.humanoid:MoveTo(goal)
 	end
-	self.humanoid:MoveTo(goal)
 	return false
 end
 
 function Walker:destroy()
+	self.goal = nil
 	self.figure.model:Destroy()
 end
 
@@ -2109,7 +2428,9 @@ end
             <ProtectedString name="Source"><![CDATA[--!nonstrict
 -- Minden, amit a játékos a képernyőn lát: szabály és idő, veszélyjelző, kártyák, mosoly gomb.
 -- Az állandó állapot attribútumokban érkezik, az egyszeri események a TownEvent csatornán.
+-- A méreteket és a helyeket a layout() számolja ki, hogy fekvő és álló telefonon is elférjen minden.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -2172,6 +2493,12 @@ local function newText(class: string, name: string, ax, ay, position, size, pare
 	return text
 end
 
+local function newScale(parent: Instance): UIScale
+	local scale = Instance.new("UIScale")
+	scale.Parent = parent
+	return scale
+end
+
 -- Piros képszélek: annál erősebb, minél nagyobb a veszély.
 local edges = {}
 for index, rotation in { 0, 180, 90, 270 } do
@@ -2192,19 +2519,21 @@ end
 -- Felső sáv: a mai szabály és az idő
 local bar = Instance.new("Frame")
 place(bar, "Bar", 0.5, 0, UDim2.new(0.5, 0, 0, 14), UDim2.new(0, 430, 0, 58), gui)
+local barScale = newScale(bar)
 bar.BackgroundColor3 = INK
 bar.BackgroundTransparency = 0.15
 corner(bar, 16)
 local barStroke = outline(bar, STYLES.rule, 2)
 local ruleText = newText("TextLabel", "Rule", 0, 0, UDim2.new(0, 14, 0, 5), UDim2.new(1, -90, 0, 28), bar, 22, TITLE, WHITE)
 ruleText.TextXAlignment = Enum.TextXAlignment.Left
-local goalText = newText("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 32), UDim2.new(1, -90, 0, 20), bar, 15, TEXT, Color3.fromRGB(210, 204, 224))
+local goalText = newText("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 32), UDim2.new(1, -90, 0, 20), bar, 16, TEXT, Color3.fromRGB(210, 204, 224))
 goalText.TextXAlignment = Enum.TextXAlignment.Left
 local timeText = newText("TextLabel", "Time", 1, 0, UDim2.new(1, -12, 0, 0), UDim2.new(0, 64, 1, 0), bar, 34, TITLE, STYLES.rule)
 
 -- Veszélyjelző a sáv alatt
 local meter = Instance.new("Frame")
 place(meter, "Meter", 0.5, 0, UDim2.new(0.5, 0, 0, 80), UDim2.new(0, 300, 0, 12), gui)
+local meterScale = newScale(meter)
 meter.BackgroundColor3 = INK
 meter.BackgroundTransparency = 0.2
 meter.Visible = false
@@ -2217,6 +2546,7 @@ corner(meterFill, 6)
 -- Rövid üzenet
 local toast = newText("TextLabel", "Toast", 0.5, 0, UDim2.new(0.5, 0, 0.2, 0), UDim2.new(0.8, 0, 0, 44), gui, 32, TITLE, WHITE)
 toast.Visible = false
+toast.TextYAlignment = Enum.TextYAlignment.Top
 outline(toast, INK, 3, true)
 
 -- Nagy kártya középen
@@ -2225,9 +2555,11 @@ place(cardFrame, "Card", 0.5, 0.5, UDim2.new(0.5, 0, 0.42, 0), UDim2.new(0.86, 0
 cardFrame.BackgroundTransparency = 1
 cardFrame.Visible = false
 cardFrame.ZIndex = 5
+local cardScale = newScale(cardFrame)
 local cardSmall = newText("TextLabel", "Small", 0.5, 0, UDim2.new(0.5, 0, 0, 0), UDim2.new(1, 0, 0, 30), cardFrame, 24, TITLE, WHITE)
 local cardTitle = newText("TextLabel", "Title", 0.5, 0, UDim2.new(0.5, 0, 0, 32), UDim2.new(1, 0, 0, 120), cardFrame, 54, TITLE, STYLES.rule)
 local cardText = newText("TextLabel", "Text", 0.5, 0, UDim2.new(0.5, 0, 0, 156), UDim2.new(1, 0, 0, 50), cardFrame, 22, TEXT, WHITE)
+cardText.TextYAlignment = Enum.TextYAlignment.Top -- a hosszabb szöveg lefelé nőjön
 for _, text in { cardSmall, cardTitle, cardText } do
 	outline(text, INK, 3, true)
 end
@@ -2245,6 +2577,7 @@ smileButton.BackgroundTransparency = 0
 smileButton.BackgroundColor3 = STYLES.rule
 smileButton.Visible = false
 corner(smileButton, 32)
+local smileScale = newScale(smileButton)
 local smileStroke = outline(smileButton, INK, 3)
 local energy = Instance.new("Frame")
 place(energy, "Energy", 0, 1, UDim2.new(0, 24, 1, -7), UDim2.new(1, -48, 0, 6), smileButton)
@@ -2262,6 +2595,59 @@ local builtAt = ReplicatedStorage:GetAttribute("WrongwickBuild")
 build.Text = if builtAt then "build " .. builtAt else ""
 
 -------------------------------------------------------------------------------
+-- Elrendezés
+-------------------------------------------------------------------------------
+
+local camera = workspace.CurrentCamera
+local onTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local cardY, cardBottom, toastY = 0, 0, 0
+
+local function layout()
+	local view = camera.ViewportSize
+	local scale = math.clamp(math.min(view.X / 460, view.Y / 620), 0.8, 1.2)
+	local portrait = view.X < view.Y
+
+	-- Keskeny képernyőn a sáv a Roblox saját gombjai alá kerül, különben melléjük.
+	local inset = GuiService:GetGuiInset()
+	local top = if view.X < 900 then inset.Y + 4 else 14
+	barScale.Scale = scale
+	bar.Position = UDim2.new(0.5, 0, 0, top)
+	bar.Size = UDim2.new(0, math.min(430, (view.X - 16) / scale), 0, 58)
+	local under = top + 58 * scale
+	meterScale.Scale = scale
+	meter.Position = UDim2.new(0.5, 0, 0, under + 6)
+	under += 6 + 12 * scale
+
+	toast.TextSize = 32 * scale * (if portrait then 0.8 else 1)
+	toastY = math.max(view.Y * 0.2, under + 8)
+	toast.Position = UDim2.new(0.5, 0, 0, toastY)
+
+	cardScale.Scale = scale
+	cardFrame.Size = UDim2.new(0.9 / scale, 0, 0, 210)
+	cardTitle.TextSize = if portrait then 40 elseif view.Y < 500 then 44 else 54
+	cardY = math.max(view.Y * 0.42, under + 105 * scale)
+	cardBottom = cardY + 105 * scale
+	cardFrame.Position = UDim2.new(0.5, 0, 0, cardY)
+
+	smileScale.Scale = scale
+	if onTouch then
+		-- Az ugrás gomb mellé, hogy a jobb hüvelykujj elérje; a bal alsó sarok a mozgásé.
+		local small = math.min(view.X, view.Y) <= 500
+		smileButton.AnchorPoint = Vector2.new(1, 1)
+		smileButton.Position = if small then UDim2.new(1, -110, 1, -28) else UDim2.new(1, -190, 1, -110)
+		stats.AnchorPoint = Vector2.new(0, 0)
+		stats.Position = UDim2.new(0, 14, 0, if portrait then under + 6 else inset.Y + 4) -- fekve a sáv mellett is elfér
+		stats.TextSize = 16
+		build.AnchorPoint = Vector2.new(0.5, 1)
+		build.Position = UDim2.new(0.5, 0, 1, -2)
+		build.TextXAlignment = Enum.TextXAlignment.Center
+		build.TextSize = 11
+	end
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+layout()
+
+-------------------------------------------------------------------------------
 -- Állapot
 -------------------------------------------------------------------------------
 
@@ -2271,8 +2657,10 @@ local function update()
 	local title = workspace:GetAttribute("RuleTitle") or ""
 	ruleText.Text = if title ~= "" then title else "A new rule is coming"
 	local goal = player:GetAttribute("Goal") or ""
-	if phase == "Round" and not alive then
+	if phase == "Round" and not alive and goal == "" then
 		goal = "You were taken. Watch from the clock tower."
+	elseif phase == "Result" then
+		goal = "Get ready for tomorrow"
 	elseif phase == "Break" then
 		goal = "Meet everyone on the square"
 	elseif goal == "" then
@@ -2293,7 +2681,7 @@ local function update()
 
 	local smiling = player:GetAttribute("Smile") == true
 	smileButton.Visible = alive and workspace:GetAttribute("CanSmile") == true
-	smileButton.Text = if smiling then ":D" elseif UserInputService.TouchEnabled then "SMILE" else "SMILE [F]"
+	smileButton.Text = if smiling then ":D" elseif onTouch then "SMILE" elseif UserInputService.KeyboardEnabled then "SMILE [F]" else "SMILE [Y]"
 	smileButton.BackgroundColor3 = if smiling then STYLES.good elseif player:GetAttribute("Watched") then STYLES.danger else STYLES.rule
 	smileStroke.Thickness = if smiling then 5 else 3
 	energy.Size = UDim2.new(player:GetAttribute("SmileEnergy") or 1, -48, 0, 6)
@@ -2317,7 +2705,7 @@ local function toggleSmile()
 end
 smileButton.Activated:Connect(toggleSmile)
 UserInputService.InputBegan:Connect(function(input, handled)
-	if not handled and input.KeyCode == Enum.KeyCode.F then
+	if not handled and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY) then
 		toggleSmile()
 	end
 end)
@@ -2331,13 +2719,14 @@ local cardId, toastId = 0, 0
 local function showCard(data)
 	cardId += 1
 	local id = cardId
+	toast.Visible = false
 	cardSmall.Text = data.small
 	cardTitle.Text = data.title
 	cardTitle.TextColor3 = STYLES[data.style] or WHITE
 	cardText.Text = data.text
 	cardFrame.Visible = true
-	cardFrame.Position = UDim2.new(0.5, 0, 0.36, 0)
-	TweenService:Create(cardFrame, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 0.42, 0) }):Play()
+	cardFrame.Position = UDim2.new(0.5, 0, 0, cardY - 40)
+	TweenService:Create(cardFrame, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 0, cardY) }):Play()
 	task.wait(data.time)
 	if id == cardId then
 		cardFrame.Visible = false
@@ -2349,6 +2738,7 @@ local function showToast(data)
 	local id = toastId
 	toast.Text = data.text
 	toast.TextColor3 = STYLES[data.style] or WHITE
+	toast.Position = UDim2.new(0.5, 0, 0, if cardFrame.Visible then cardBottom else toastY) -- ne takarják egymást
 	toast.Visible = true
 	task.wait(2.4)
 	if id == toastId then

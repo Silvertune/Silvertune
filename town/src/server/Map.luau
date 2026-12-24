@@ -85,7 +85,12 @@ local function buildHouse(parent: Instance, index: number, x: number, z: number,
 
 	hull(Vector3.new(16, 16, 12), 0, 8, 0)
 	deco("Base", Vector3.new(16.6, 1, 12.6), 0, 0.5, 0, STONE, M.Cobblestone)
-	deco("Walls", Vector3.new(16, 9.2, 12), 0, 5.6, 0, wall, M.WoodPlanks)
+	-- A kamera csak a látható ÉS tömör elemeknél áll meg, ezért a falak és a tető is tömör.
+	local function solid(part: BasePart)
+		part.CanCollide = true
+		part.CanQuery = true
+	end
+	solid(deco("Walls", Vector3.new(16, 9.2, 12), 0, 5.6, 0, wall, M.WoodPlanks))
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			deco("Corner", Vector3.new(0.7, 9.3, 0.7), sx * 7.85, 5.6, sz * 5.85, trim)
@@ -95,7 +100,7 @@ local function buildHouse(parent: Instance, index: number, x: number, z: number,
 	-- Nyeregtető: két ferde lap, alattuk ékek töltik ki az oromfalat.
 	local slope = math.atan(5 / 7)
 	for _, side in { -1, 1 } do
-		deco("Roof", Vector3.new(18, 0.6, 9), 0, 12.65, side * 3.6, roof, M.Slate, CFrame.Angles(side * slope, 0, 0))
+		solid(deco("Roof", Vector3.new(18, 0.6, 9), 0, 12.65, side * 3.6, roof, M.Slate, CFrame.Angles(side * slope, 0, 0)))
 		deco("Eave", Vector3.new(18.1, 0.5, 0.4), 0, 10.1, side * 7.3, trim)
 		Shapes.wedge(folder, "Gable", Vector3.new(15.9, 5, 6), origin * CFrame.new(0, 12.6, side * 3) * CFrame.Angles(0, if side == 1 then math.pi else 0, 0), wall, M.WoodPlanks)
 	end
@@ -202,7 +207,7 @@ local function buildTower(parent: Instance)
 	local brick = rgb(122, 104, 118)
 	Shapes.hull(folder, "Hull", Vector3.new(10, 25, 10), Vector3.new(0, 12.5, 0))
 	Shapes.deco(folder, "Foot", Vector3.new(12, 2, 12), Vector3.new(0, 1, 0), STONE, M.Cobblestone)
-	Shapes.deco(folder, "Shaft", Vector3.new(9, 24, 9), Vector3.new(0, 13, 0), brick, M.Brick)
+	Shapes.box(folder, "Shaft", Vector3.new(9, 24, 9), Vector3.new(0, 13, 0), brick, M.Brick)
 	for _, sx in { -1, 1 } do
 		for _, sz in { -1, 1 } do
 			Shapes.deco(folder, "Edge", Vector3.new(1.2, 24, 1.2), Vector3.new(sx * 4.4, 13, sz * 4.4), STONE)
@@ -229,7 +234,7 @@ local function buildTower(parent: Instance)
 	end
 
 	Shapes.hull(folder, "Hull", Vector3.new(9, 14, 9), Vector3.new(0, 33, 0))
-	Shapes.deco(folder, "Belfry", Vector3.new(9, 13, 9), Vector3.new(0, 32.5, 0), brick, M.Brick)
+	Shapes.box(folder, "Belfry", Vector3.new(9, 13, 9), Vector3.new(0, 32.5, 0), brick, M.Brick)
 	local faces = {}
 	for quarter = 0, 3 do
 		local side = CFrame.new(0, 34.5, 0) * CFrame.Angles(0, math.rad(quarter * 90), 0)
@@ -368,6 +373,7 @@ function Map.build(parent: Instance)
 	spawnPad.Transparency = 1
 	spawnPad.CanCollide = false
 	spawnPad.Neutral = true
+	spawnPad.Duration = 0 -- ne csillogjon körülötte védőpajzs
 	spawnPad.Parent = folder
 
 	-- Kezdőhely a téren a játékos sorszáma szerint, és hely a torony erkélyén.

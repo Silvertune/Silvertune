@@ -87,8 +87,11 @@ end
 
 function Save.write(player: Player)
 	local session = sessions[player]
-	if not store or not session or session.saving then
+	if not store or not session then
 		return
+	end
+	while session.saving do
+		task.wait(0.1) -- az előző írás óta is szerezhetett pénzt, ezért megvárjuk, és újra nézzük
 	end
 	if session.coins == session.saved and session.best == session.savedBest then
 		return

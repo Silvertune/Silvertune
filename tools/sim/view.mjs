@@ -2,7 +2,8 @@
 //   node tools/sim/run.mjs --dump MAPPA --start 1 --chapters 1
 //   THREE=.../node_modules/three node tools/sim/view.mjs MAPPA/01.json KIMENET név=x,y,z>x,y,z ...
 //   vagy név=@Lumi,távolság,magasság,szög
-// A "gui" név a képernyő feliratait rajzolja ki. A fények csak KÖZELÍTIK a Robloxét:
+// A "gui" név a képernyő feliratait rajzolja ki; W és H legyen ugyanaz, mint a run.mjs --screen WxH.
+// TOUCH=1: bejelöli, hol vannak telefonon a Roblox saját gombjai. A fények csak KÖZELÍTIK a Robloxét:
 // formák és színek ellenőrzésére jó, a pontos világosság megítélésére nem.
 import { readFileSync, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
@@ -53,16 +54,18 @@ function draw(S, W, H) {
   if (k) renderer.domElement.style.filter = `saturate(${1 + k.Saturation}) contrast(${1 + k.Contrast})`;
   window.shoot = (a, b) => { cam.position.set(...a); cam.lookAt(...b); const near = [...live].sort((x, y) => x.l.position.distanceTo(cam.position) - y.l.position.distanceTo(cam.position)); near.forEach((x, n) => { x.l.visible = n < 12; x.l.castShadow = x.s && n < 4; }); renderer.render(world, cam); };
 }
-function gui(S) {
+function gui(S, W, H, touch) {
   const rgb = (c, t = 0) => `rgba(${c.map(Math.round)},${1 - t})`, FONTS = { GothamMedium: "500 1em Montserrat,Arial", GothamBold: "700 1em Montserrat,Arial", IndieFlower: "1em cursive", FredokaOne: "800 1em 'Arial Rounded MT Bold',Nunito,Arial" };
-  document.body.style.cssText = "margin:0;width:1000px;height:600px;position:relative;overflow:hidden;background:#5b4a50";
+  document.body.style.cssText = `margin:0;width:${W}px;height:${H}px;position:relative;overflow:hidden;background:#5b4a50`;
+  if (touch) { const small = Math.min(W, H) <= 500, j = small ? 70 : 120; for (const [x, y, w, h, t] of [[12, 7, 44, 44, "≡"], [64, 7, 44, 44, "chat"], [W - (j * 1.5 - 10), H - (small ? j + 20 : j * 1.75), j, j, "ugrás"], [0, H * 0.55, W * 0.4, H * 0.45, "mozgás"]]) { const o = document.createElement("div"); o.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;box-sizing:border-box;border:2px dashed #0ff8;color:#0ffb;font:11px Arial;display:flex;align-items:center;justify-content:center;z-index:99`; o.textContent = t; document.body.append(o); } }
   (function add(i, parent) {
     let el = parent; if (/Frame|Text/.test(i.c)) {
       if (i.Visible === false) return; el = document.createElement("div"); const u = (v, n) => `calc(${v[n * 2] * 100}% + ${v[n * 2 + 1]}px)`; const P = i.Position?.a ?? [0, 0, 0, 0], Z = i.Size?.a ?? [0, 0, 0, 0], A = i.AnchorPoint ?? { x: 0, y: 0 };
       el.style.cssText = `position:absolute;box-sizing:border-box;left:${u(P, 0)};top:${u(P, 1)};width:${i.AutomaticSize ? "max-content" : u(Z, 0)};height:${u(Z, 1)};transform:translate(${-A.x * 100}%,${-A.y * 100}%);z-index:${i.ZIndex ?? 1};${i.Rotation ? `rotate:${i.Rotation}deg;` : ""}`;
+      const scale = i.kids.find((k) => k.c === "UIScale")?.Scale; if (scale) { el.style.transformOrigin = `${A.x * 100}% ${A.y * 100}%`; el.style.transform = `translate(${-A.x * 100}%,${-A.y * 100}%) scale(${scale})`; }
       const g = i.kids.find((k) => k.c === "UIGradient"), bg = i.BackgroundColor3 ?? [163, 162, 165], t = i.BackgroundTransparency ?? 0;
       if (g) { const a = (g.Transparency?.k ?? [[0, 0], [1, 0]]); const f = (n) => { const c = g.Color ? [g.Color.a, g.Color.b] : [[255, 255, 255], [255, 255, 255]]; return bg.map((v, j) => v * (c[0][j] + (c[1][j] - c[0][j]) * n) / 255); }; el.style.background = `linear-gradient(${(g.Rotation ?? 0) + 90}deg,${a.map(([n, v]) => rgb(f(n), 1 - (1 - t) * (1 - v)) + ` ${n * 100}%`)})`; } else el.style.background = rgb(bg, t);
-      for (const k of i.kids) { if (k.c === "UICorner") el.style.borderRadius = `${k.CornerRadius.a[0] * 100 || k.CornerRadius.a[1]}${k.CornerRadius.a[0] ? "%" : "px"}`; if (k.c === "UIStroke") el.style.boxShadow = `0 0 0 ${k.Thickness}px ${rgb(k.Color, k.Transparency ?? 0)}`; if (k.c === "UIPadding") el.style.padding = `0 ${k.PaddingRight?.a[1] ?? 0}px 0 ${k.PaddingLeft?.a[1] ?? 0}px`; }
+      for (const k of i.kids) { if (k.c === "UICorner") el.style.borderRadius = `${k.CornerRadius.a[0] * 100 || k.CornerRadius.a[1]}${k.CornerRadius.a[0] ? "%" : "px"}`; if (k.c === "UIStroke" && k.ApplyStrokeMode === "Contextual" && i.Text) { const w = k.Thickness, c = rgb(k.Color, k.Transparency ?? 0); el.style.textShadow = Array.from({ length: 12 }, (_, n) => `${Math.cos(n / 1.9) * w}px ${Math.sin(n / 1.9) * w}px 0 ${c}`).join(); } else if (k.c === "UIStroke") el.style.boxShadow = `0 0 0 ${k.Thickness}px ${rgb(k.Color, k.Transparency ?? 0)}`; if (k.c === "UIPadding") el.style.padding = `0 ${k.PaddingRight?.a[1] ?? 0}px 0 ${k.PaddingLeft?.a[1] ?? 0}px`; }
       if (i.Text) { const d = document.createElement("div"); d.textContent = i.Text; const x = { Left: "left", Right: "right" }[i.TextXAlignment] ?? "center"; el.style.display = "flex"; el.style.alignItems = i.TextYAlignment === "Top" ? "flex-start" : "center"; d.style.cssText = `width:100%;text-align:${x};white-space:${i.TextWrapped ? "pre-wrap" : "pre"};`; el.style.font = FONTS[i.Font] ?? "1em Arial"; el.style.fontSize = i.TextSize + "px"; el.style.color = rgb(i.TextColor3 ?? [0, 0, 0], i.TextTransparency ?? 0); el.append(d); }
       parent.append(el);
     } i.kids.forEach((k) => add(k, el));
@@ -78,5 +81,5 @@ if (shots.some((s) => s !== "gui")) {
   await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction(() => window.T); await page.evaluate(`(${draw})(${scene},${W},${H})`); console.log(await page.title());
   for (const s of shots) { const [n, v] = s.split("="); if (!v) continue; const [a, b] = v[0] === "@" ? portrait(v.slice(1).split(",")) : v.split(">").map((x) => x.split(",").map(Number)); await page.evaluate(([a, b]) => window.shoot(a, b), [a, b]); await page.screenshot({ path: `${out}/${n}.png` }); }
 }
-if (shots.includes("gui")) { await page.goto("about:blank"); await page.evaluate(`(${gui})(${scene})`); await page.screenshot({ path: `${out}/gui.png` }); }
+if (shots.includes("gui")) { await page.goto("about:blank"); await page.evaluate(`(${gui})(${scene},${W},${H},${process.env.TOUCH ? 1 : 0})`); await page.screenshot({ path: `${out}/gui.png` }); }
 await browser.close(); server.close();

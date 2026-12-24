@@ -22,6 +22,11 @@ function Walker.new(figure, animated: boolean)
 	self.index = 2
 	self.goal = nil
 	self.plannedAt = 0
+	self.planning = false
+	self.direct = false
+	self.checkedAt = 0
+	self.checkedFrom = figure.root.Position
+	self.sideUntil = 0
 	self.path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = false })
 	pcall(function()
 		self.root:SetNetworkOwner(nil) -- a szerver mozgassa, ne egy közeli játékos gépe
@@ -79,7 +84,58 @@ end
 function Walker:stop()
 	self.route = nil
 	self.goal = nil
+	self.direct = false
 	self.humanoid:MoveTo(self.root.Position)
+end
+
+-- Új utat keres a háttérben. Amíg számol, a szereplő a régi útján megy tovább.
+function Walker:_plan(goal: Vector3)
+	if self.planning then
+		return
+	end
+	self.planning = true
+	self.goal = goal
+	self.plannedAt = os.clock()
+	task.spawn(function()
+		local path = self.path
+		local ok = pcall(function()
+			path:ComputeAsync(self.root.Position, goal)
+		end)
+		self.planning = false
+		if self.goal ~= goal then
+			return -- közben megállították
+		end
+		if ok and path.Status == Enum.PathStatus.Success then
+			self.route = path:GetWaypoints()
+			self.index = 2
+			self.direct = false
+		else
+			self.route = nil
+			self.direct = true -- nincs út: egyenesen próbálja
+		end
+	end)
+end
+
+-- Ha másfél másodperce alig mozdult, oldalra lép egyet, és újratervez.
+function Walker:_unstick(now: number): boolean
+	if now < self.sideUntil then
+		return true
+	end
+	if now - self.checkedAt > 1.5 then
+		local moved = flatDistance(self.root.Position, self.checkedFrom)
+		local fresh = now - self.checkedAt < 3 -- közben végig menni akart
+		self.checkedAt = now
+		self.checkedFrom = self.root.Position
+		if fresh and moved < 1 and (self.route or self.direct) then
+			local angle = math.random() * math.pi * 2
+			self.humanoid:MoveTo(self.root.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 5)
+			self.sideUntil = now + 0.7
+			self.route = nil
+			self.plannedAt = 0
+			return true
+		end
+	end
+	return false
 end
 
 -- Ismételten kell hívni; igazat ad, ha odaért.
@@ -90,19 +146,12 @@ function Walker:goTo(goal: Vector3, speed: number): boolean
 		return true
 	end
 	local now = os.clock()
+	if self:_unstick(now) then
+		return false
+	end
 	local moved = self.goal == nil or flatDistance(self.goal, goal) > 4
-	if moved or self.route == nil or now - self.plannedAt > 2 then
-		self.goal = goal
-		self.plannedAt = now
-		local ok = pcall(function()
-			self.path:ComputeAsync(self.root.Position, goal)
-		end)
-		if ok and self.path.Status == Enum.PathStatus.Success then
-			self.route = self.path:GetWaypoints()
-			self.index = 2
-		elseif moved then
-			self.route = nil
-		end
+	if moved or (self.route == nil and not self.direct) or now - self.plannedAt > 2 then
+		self:_plan(goal)
 	end
 	local route = self.route
 	if route then
@@ -114,12 +163,15 @@ function Walker:goTo(goal: Vector3, speed: number): boolean
 			return false
 		end
 		self.route = nil
+		self.humanoid:MoveTo(goal)
+	elseif self.direct then
+		self.humanoid:MoveTo(goal)
 	end
-	self.humanoid:MoveTo(goal)
 	return false
 end
 
 function Walker:destroy()
+	self.goal = nil
 	self.figure.model:Destroy()
 end
 

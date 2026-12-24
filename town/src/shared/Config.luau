@@ -5,9 +5,18 @@ local Config = {}
 
 Config.TownName = "Wrongwick"
 
-Config.IntermissionTime = 12 -- ennyi másodperc szünet van két nap között
-Config.CardTime = 6 -- ennyi ideig látszik a szabály, mielőtt élesedik
-Config.ResultTime = 6
+Config.IntermissionTime = 8 -- ennyi másodperc szünet van két nap között
+Config.FirstBreak = 4 -- új szerveren az első nap előtt: aki most jött, ne várjon
+Config.CardTime = 5 -- ennyi ideig látszik a szabály, mielőtt élesedik
+Config.ResultTime = 5
+
+-- Új szerveren ez az első nap szabálya (1-5). Érdemes az éppen legnépszerűbb videó szabályára
+-- állítani, mert aki a névre keres rá, az valószínűleg azt látta. Aki a videó linkjéről jön
+-- (LaunchData = a szabály száma), annak a saját videója szabálya kerül sorra.
+Config.FirstRule = 1
+
+Config.JoinTime = 20 -- ennyi hátralévő időnél még be lehet szállni a folyó napba
+Config.JoinGrace = 5 -- a késve érkezőt ennyi másodpercig nem bántja semmi
 
 Config.SurviveCoins = 10
 Config.StreakCoins = 2 -- ennyivel több minden egymás után túlélt nap után
@@ -23,6 +32,6 @@ Config.Smile = { Duration = 65, Patience = 1.1, Radius = 15, Energy = 7, Recover
 -- 4. szabály: tilos kétszer kopogni
 Config.Knock = { Duration = 75, Needed = 8, TwistAt = 0.2, HoldTime = 0.8 }
 -- 5. szabály: az egyik szomszéd nem ember
-Config.Neighbour = { Duration = 80, Count = 9, WalkSpeed = 7, HuntSpeed = 13.5, CatchDistance = 4.5, TwistAt = 0.28 }
+Config.Neighbour = { Duration = 80, JoinTime = 30, Count = 9, WalkSpeed = 7, HuntSpeed = 13.5, CatchDistance = 4.5, TwistAt = 0.28 }
 
 return Config

@@ -1,6 +1,7 @@
 --!nonstrict
 -- A napok körforgása: szünet, szabályhirdetés, kör, eredmény.
 -- Akit elvisznek, a toronyból nézi tovább, és a következő napon újra játszik.
+-- Aki menet közben érkezik, azonnal beszáll a folyó napba, ha van még belőle elég.
 --
 -- Próbához és videózáshoz (Play előtt, a parancssorban):
 --   workspace:SetAttribute("Rule", 2)        mindig ez a szabály jön (1-5), nil: véletlen
@@ -27,9 +28,17 @@ local actors = Instance.new("Folder")
 actors.Name = "Actors"
 actors.Parent = map.folder
 
-local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat }
+local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat, graceUntil, watching }
 local seats = 0
-local roundRunning = false
+local phase = "Break" -- Break, Card, Round, Result
+local today = nil -- a mai nap: { rule, endsAt, twisted }; szünetben nil
+local out = {} -- akik ma már kiestek, UserId szerint: kilépéssel sem lehet újrakezdeni a napot
+local wishes = {} -- videós linkről érkezők: { player, rule }, érkezési sorrendben
+
+local function setPhase(name: string)
+	phase = name
+	workspace:SetAttribute("Phase", name)
+end
 
 -------------------------------------------------------------------------------
 -- Hangulat
@@ -98,22 +107,80 @@ local function setAlive(person, alive: boolean)
 	person.player:SetAttribute("Goal", "")
 end
 
+-- Mára kiesett: a toronyból nézi tovább.
+local function drop(person)
+	setAlive(person, false)
+	person.streak = 0
+	person.player:SetAttribute("Streak", 0)
+	out[person.player.UserId] = true
+end
+
+local function toPlaza(person)
+	person.watching = false
+	place(person, map.plazaSpot(person.seat))
+end
+
+local function toTower(person)
+	person.watching = true
+	place(person, map.gallerySpot(person.seat))
+end
+
+local function canJoin(person): boolean
+	if not today or out[person.player.UserId] then
+		return false
+	end
+	return phase == "Card" or phase == "Round" and today.endsAt - os.clock() >= (today.rule.JoinTime or Config.JoinTime)
+end
+
+local joinDay -- lentebb, mert a szabályoknak is szólnia kell
+
 local function onCharacter(person)
-	local character = person.player.Character
-	if character and character:WaitForChild("HumanoidRootPart", 10) then
-		task.wait(0.2)
-		if roundRunning then
-			-- Menet közben érkezett vagy újraéledt: a toronyból nézi a kört.
-			if person.alive then
-				setAlive(person, false)
-				person.streak = 0
-				person.player:SetAttribute("Streak", 0)
-			end
-			place(person, map.gallerySpot(person.seat))
-		else
-			place(person, map.plazaSpot(person.seat))
+	local player = person.player
+	local character = player.Character
+	if not (character and character:WaitForChild("HumanoidRootPart", 10)) then
+		return
+	end
+	task.wait(0.2)
+	if people[player] ~= person or player.Character ~= character then
+		return
+	end
+	if person.alive and phase == "Round" then
+		drop(person) -- menet közben újraéledt
+	end
+	if person.alive then
+		toPlaza(person) -- a szabály hirdetése közben ért ide a karaktere
+	elseif canJoin(person) then
+		joinDay(person)
+	elseif phase == "Round" then
+		toTower(person)
+		if not out[player.UserId] then
+			player:SetAttribute("Goal", "This day is almost over. You're in the next one!")
+		end
+	else
+		toPlaza(person)
+	end
+	-- Aki videóról jött, tudja meg, hogy az ő szabálya is sorra kerül.
+	for _, wish in wishes do
+		if wish.player == player and phase == "Round" then
+			task.wait(4.5)
+			event:FireClient(player, "Toast", { text = "Coming up: " .. Rules[wish.rule].Title, style = "talk" })
+			break
 		end
 	end
+end
+
+-- A videók linkje magában hordozza, melyik szabályról szólt a videó (például "3").
+local function wishOf(player: Player): number?
+	local ok, data = pcall(function()
+		return player:GetJoinData().LaunchData
+	end)
+	if ok and type(data) == "string" and #data <= 40 then
+		local rule = tonumber(string.match(data, "%d+"))
+		if rule and Rules[rule] then
+			return rule
+		end
+	end
+	return nil
 end
 
 local function addPlayer(player: Player)
@@ -121,11 +188,15 @@ local function addPlayer(player: Player)
 		return
 	end
 	seats += 1
-	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats }
+	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats, graceUntil = 0, watching = false }
 	people[player] = person
 	player:SetAttribute("Streak", 0)
 	setAlive(person, false)
 	task.spawn(Save.load, player)
+	local wish = wishOf(player)
+	if wish then
+		table.insert(wishes, { player = player, rule = wish })
+	end
 	player.CharacterAdded:Connect(function()
 		onCharacter(person)
 	end)
@@ -154,7 +225,7 @@ end)
 -- Amit a szabályok használhatnak
 -------------------------------------------------------------------------------
 
-local ctx = { map = map, folder = actors, state = nil, allDone = false }
+local ctx = { map = map, folder = actors, state = nil, allDone = false, timeLeft = 0 }
 
 function ctx.living()
 	local list = {}
@@ -163,13 +234,16 @@ function ctx.living()
 			if refresh(person) then
 				table.insert(list, person)
 			else
-				setAlive(person, false)
-				person.streak = 0
-				person.player:SetAttribute("Streak", 0)
+				drop(person)
 			end
 		end
 	end
 	return list
+end
+
+-- Aki menet közben szállt be, azt az első pár másodpercben semmi nem bánthatja.
+function ctx.protected(person): boolean
+	return os.clock() < person.graceUntil
 end
 
 function ctx.find(player: Player)
@@ -206,10 +280,8 @@ function ctx.catch(person, reason: string)
 	if not person.alive then
 		return
 	end
-	setAlive(person, false)
 	local streak = person.streak
-	person.streak = 0
-	person.player:SetAttribute("Streak", 0)
+	drop(person)
 	event:FireClient(person.player, "Caught", { reason = reason, days = streak })
 	event:FireAllClients("Toast", { text = person.player.DisplayName .. " was taken.", style = "danger" })
 	task.spawn(function()
@@ -224,16 +296,18 @@ function ctx.catch(person, reason: string)
 		if root.Parent then
 			root.Anchored = false
 		end
-		if people[person.player] == person and roundRunning then
-			place(person, map.gallerySpot(person.seat))
-		elseif people[person.player] == person then
-			place(person, map.plazaSpot(person.seat))
+		if people[person.player] ~= person then
+			return -- közben kilépett
+		elseif phase == "Round" or phase == "Result" then
+			toTower(person)
+		else
+			toPlaza(person)
 		end
 	end)
 end
 
 function ctx.fill(person, dt: number, seconds: number, reason: string)
-	if not person.alive then
+	if not person.alive or ctx.protected(person) then
 		return
 	end
 	person.danger = math.min(1, person.danger + dt / seconds)
@@ -317,20 +391,59 @@ end
 -------------------------------------------------------------------------------
 
 local order = {}
+local lastRule = nil
+
+-- A legrégebben várakozó kérés, ami nem a tegnapi szabály (hogy egy felkapott videó
+-- se ismételje végtelenül ugyanazt azoknak, akik már bent vannak).
+local function nextWish(): number?
+	for index, wish in wishes do
+		if wish.rule ~= lastRule and people[wish.player] then
+			return wish.rule
+		end
+	end
+	return nil
+end
+
+local function forgetWishes(rule: number?)
+	for index = #wishes, 1, -1 do
+		if wishes[index].rule == rule or not people[wishes[index].player] then
+			table.remove(wishes, index)
+		end
+	end
+end
 
 local function nextRule()
 	local forced = workspace:GetAttribute("Rule")
 	if type(forced) == "number" and Rules[forced] then
 		return Rules[forced]
 	end
-	-- Mind az öt sorra kerül, mielőtt bármelyik ismétlődne; az első nap mindig a legegyszerűbb.
+	-- Mind az öt sorra kerül, mielőtt bármelyik ismétlődne.
 	if #order == 0 then
-		for index = 2, #Rules do
-			table.insert(order, math.random(#order + 1), index)
+		local first = if lastRule then nil else Config.FirstRule
+		for index = 1, #Rules do
+			if index ~= first then
+				table.insert(order, math.random(#order + 1), index)
+			end
 		end
-		table.insert(order, 1)
+		if first then
+			table.insert(order, first)
+		elseif order[#order] == lastRule then
+			order[1], order[#order] = order[#order], order[1]
+		end
 	end
-	return Rules[table.remove(order)]
+	local chosen = nextWish()
+	if chosen then
+		for index = #order, 1, -1 do
+			if order[index] == chosen then
+				table.remove(order, index)
+			end
+		end
+	else
+		chosen = table.remove(order)
+	end
+	lastRule = chosen
+	forgetWishes(chosen)
+	return Rules[chosen]
 end
 
 local function countdown(seconds: number)
@@ -350,23 +463,67 @@ local function card(small: string, title: string, text: string, style: string, s
 	end
 end
 
+function joinDay(person)
+	local rule = today.rule
+	setAlive(person, true)
+	toPlaza(person)
+	for index = #wishes, 1, -1 do
+		if wishes[index].player == person.player and Rules[wishes[index].rule] == rule then
+			table.remove(wishes, index) -- épp az ő szabálya megy
+		end
+	end
+	if phase == "Card" then
+		card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", 4, person.player)
+		return
+	end
+	person.graceUntil = os.clock() + Config.JoinGrace
+	card("IN THIS TOWN, TODAY", rule.Title, if today.twisted then rule.Hint .. "\n" .. rule.Twist else rule.Hint, "rule", 4, person.player)
+	ctx.timeLeft = today.endsAt - os.clock()
+	if rule.join then
+		rule.join(ctx, person)
+	end
+end
+
+local function anyoneReady(): boolean
+	for _, person in people do
+		if refresh(person) then
+			return true
+		end
+	end
+	return false
+end
+
+local firstDay = true
+
 local function playDay()
-	workspace:SetAttribute("Phase", "Break")
+	setPhase("Break")
 	workspace:SetAttribute("RuleTitle", "")
 	map.setBoards("TOMORROW HAS A NEW RULE")
-	countdown(Config.IntermissionTime)
+	countdown(if firstDay then Config.FirstBreak else Config.IntermissionTime)
+	while not anyoneReady() do
+		task.wait(0.5) -- lassan töltő játékosnál ne múljon el üresen a nap
+		if next(people) == nil then
+			return
+		end
+	end
+	firstDay = false
 
 	local rule = nextRule()
+	today = { rule = rule, endsAt = math.huge, twisted = false }
+	out = {}
 	setClock(rule.Clock)
 	map.setBoards(rule.Title)
-	workspace:SetAttribute("Phase", "Card")
 	workspace:SetAttribute("RuleTitle", rule.Title)
+	setPhase("Card")
 	for _, person in people do
-		setAlive(person, true)
-		place(person, map.plazaSpot(person.seat))
+		-- Akinek most töltődik be a karaktere, az onCharacter-ben száll be.
+		if refresh(person) then
+			person.graceUntil = 0
+			setAlive(person, true)
+			toPlaza(person)
+			card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime, person.player)
+		end
 	end
-	roundRunning = true
-	card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime)
 	ctx.sound("Bell")
 	countdown(Config.CardTime)
 
@@ -375,20 +532,29 @@ local function playDay()
 	for _ = 1, Config.LetterCount do
 		dropLetter()
 	end
-	workspace:SetAttribute("Phase", "Round")
+	for _, person in people do
+		if person.alive and not refresh(person) then
+			setAlive(person, false) -- a hirdetés közben halt meg: újraéledve még beszállhat
+		end
+	end
+	ctx.timeLeft = rule.Duration
 	rule.start(ctx)
-
-	local started, last, twisted = os.clock(), os.clock(), false
+	local started = os.clock()
+	local last = started
+	today.endsAt = started + rule.Duration
+	workspace:SetAttribute("TimeLeft", rule.Duration)
+	setPhase("Round")
 	while true do
 		task.wait(TICK)
 		local now = os.clock()
 		local elapsed = now - started
+		ctx.timeLeft = rule.Duration - elapsed
 		rule.step(ctx, math.min(now - last, 0.5))
 		last = now
 		collectLetters()
 		workspace:SetAttribute("TimeLeft", math.max(0, math.ceil(rule.Duration - elapsed)))
-		if not twisted and elapsed > rule.Duration * (rule.TwistAt or 0.45) then
-			twisted = true
+		if not today.twisted and elapsed > rule.Duration * (rule.TwistAt or 0.45) then
+			today.twisted = true
 			card("THE RULE HAS CHANGED", rule.Twist, "", "danger", 3)
 			ctx.sound("Twist")
 			rule.twist(ctx)
@@ -398,6 +564,7 @@ local function playDay()
 		end
 	end
 
+	setPhase("Result")
 	rule.finish(ctx)
 	clearLetters()
 	local survivors = 0
@@ -416,21 +583,51 @@ local function playDay()
 		end
 		task.spawn(Save.write, person.player)
 	end
-	workspace:SetAttribute("Phase", "Result")
 	workspace:SetAttribute("RuleTitle", "")
 	task.wait(Config.ResultTime)
-	roundRunning = false
+	today = nil
 	setClock(17.7)
 	for _, person in people do
 		setAlive(person, false)
-		place(person, map.plazaSpot(person.seat))
+		if person.watching then
+			toPlaza(person)
+		end
 	end
 end
 
+-- Ha egy nap közben váratlan hiba történik, ne álljon meg a szerver: eltakarít, és jön a következő nap.
+local function cleanUp(problem)
+	warn("[Main] Hiba a nap közben, új nap kezdődik:", problem)
+	for _, person in people do
+		setAlive(person, false) -- előbb, hogy a finish() senkit ne büntessen
+	end
+	if today and ctx.state then
+		pcall(today.rule.finish, ctx)
+	end
+	today = nil
+	ctx.state = nil
+	letters = {}
+	actors:ClearAllChildren()
+	for _, name in { "Hunter", "CanSmile", "Freeze" } do
+		workspace:SetAttribute(name, nil)
+	end
+	setClock(17.7)
+	lampsOn()
+	setPhase("Break")
+	for _, person in people do
+		toPlaza(person)
+	end
+end
+
+Figures.prepare()
 while true do
 	if next(people) == nil then
 		task.wait(1)
 	else
-		playDay()
+		local ok, problem = pcall(playDay)
+		if not ok then
+			cleanUp(problem)
+			task.wait(1)
+		end
 	end
 end

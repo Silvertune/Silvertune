@@ -2,9 +2,11 @@
 -- Az öt szabály. Mindegyik ugyanazt a felületet adja a Main szkriptnek:
 --   Title, Hint, Twist (a csavar felirata), Duration, Clock (napszak),
 --   TwistAt (a kör hányad részénél jön a csavar; alapból 0.45)
---   start(ctx), step(ctx, dt), twist(ctx), finish(ctx)
+--   start(ctx), step(ctx, dt), twist(ctx), finish(ctx), join(ctx, p): p menet közben szállt be (elhagyható)
+--   JoinTime: legalább ennyi hátralévő időnél lehet még beszállni (alapból Config.JoinTime)
 -- ctx: map, living(), fill(p, dt, idő, ok), drain(p, dt), catch(p, ok), toast(...), sound(...),
---      setGoal(p, szöveg), folder (ide kerülnek a kör végén törlendő szereplők)
+--      setGoal(p, szöveg), protected(p): most érkezett, még nem bántható,
+--      timeLeft: a körből hátralévő idő, folder (ide kerülnek a kör végén törlendő szereplők)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -95,7 +97,9 @@ function Stop.step(ctx, dt)
 		local position = person.root.Position
 		local last = state.last[person.player] or position
 		state.last[person.player] = position
-		local speed = (state.speed[person.player] or 16) * 0.6 + flatDistance(position, last) / dt * 0.4
+		-- Akadozó internetnél a hely néha nagyot ugrik; a felső korlát miatt ez nem számít futásnak.
+		local now_speed = math.min(flatDistance(position, last) / dt, 20)
+		local speed = (state.speed[person.player] or 16) * 0.6 + now_speed * 0.4
 		state.speed[person.player] = speed
 		if freezing then
 			if now > state.freezeFrom and speed > 3 then
@@ -321,11 +325,27 @@ local Knock = {
 
 local ANSWERS = { "Not today, dear.", "...who is it?", "Leave it on the step.", "You again? No. Someone else.", "We're all smiling in here.", "Shhh. It's listening.", "Wrong house. Lucky you.", "Don't come back." }
 
+local function doorsNeeded(ctx, player: Player): number
+	return ctx.state.needed[player] or Config.Knock.Needed
+end
+
+local function showDoors(ctx, player: Player)
+	local count, needed = ctx.state.count[player] or 0, doorsNeeded(ctx, player)
+	ctx.setGoal(player, if count >= needed then "Done. Now don't touch anything." else "Doors: " .. count .. " / " .. needed)
+end
+
+-- Aki később jött, annak arányosan kevesebb ajtó jut.
+function Knock.join(ctx, person)
+	local share = ctx.timeLeft / Config.Knock.Duration
+	ctx.state.needed[person.player] = math.clamp(math.ceil(Config.Knock.Needed * share), 1, Config.Knock.Needed)
+	showDoors(ctx, person.player)
+end
+
 function Knock.start(ctx)
-	local state = { visited = {}, count = {}, connections = {} }
+	local state = { visited = {}, count = {}, needed = {}, connections = {} }
 	ctx.state = state
 	for _, person in ctx.living() do
-		ctx.setGoal(person.player, "Doors: 0 / " .. Config.Knock.Needed)
+		showDoors(ctx, person.player)
 	end
 	for index, house in ctx.map.houses do
 		house.prompt.HoldDuration = Config.Knock.HoldTime
@@ -345,7 +365,7 @@ function Knock.start(ctx)
 			visited[index] = true
 			local count = (state.count[player] or 0) + 1
 			state.count[player] = count
-			ctx.setGoal(player, if count >= Config.Knock.Needed then "Done. Now don't touch anything." else "Doors: " .. count .. " / " .. Config.Knock.Needed)
+			showDoors(ctx, player)
 			ctx.toast("\"" .. pick(ANSWERS) .. "\"", "talk", player)
 		end))
 	end
@@ -354,7 +374,7 @@ end
 function Knock.step(ctx, _dt)
 	local allDone = true
 	for _, person in ctx.living() do
-		allDone = allDone and (ctx.state.count[person.player] or 0) >= Config.Knock.Needed
+		allDone = allDone and (ctx.state.count[person.player] or 0) >= doorsNeeded(ctx, person.player)
 	end
 	ctx.allDone = allDone
 end
@@ -373,7 +393,7 @@ function Knock.finish(ctx)
 		house.prompt.Enabled = false
 	end
 	for _, person in ctx.living() do
-		if (ctx.state.count[person.player] or 0) < Config.Knock.Needed then
+		if (ctx.state.count[person.player] or 0) < doorsNeeded(ctx, person.player) then
 			ctx.catch(person, "You didn't finish your rounds.")
 		end
 	end
@@ -395,8 +415,13 @@ local Neighbour = {
 	Twist = "IT KNOWS YOU'RE LOOKING",
 	Duration = Config.Neighbour.Duration,
 	TwistAt = Config.Neighbour.TwistAt,
+	JoinTime = Config.Neighbour.JoinTime,
 	Clock = 17.6,
 }
+
+function Neighbour.join(ctx, person)
+	ctx.setGoal(person.player, "Find the one that isn't human")
+end
 
 function Neighbour.start(ctx)
 	local state = { people = {}, found = {}, connections = {}, hunting = false }
@@ -414,6 +439,13 @@ function Neighbour.start(ctx)
 			if index == wrong then
 				state.monster = neighbour
 			end
+			-- Amíg valaki rámutat, megáll, hogy ne sétáljon ki a gomb alól.
+			table.insert(state.connections, figure.prompt.PromptButtonHoldBegan:Connect(function()
+				if not state.hunting or neighbour ~= state.monster then
+					neighbour.walker:stop()
+					neighbour.restUntil = os.clock() + 1.5
+				end
+			end))
 			table.insert(state.connections, figure.prompt.Triggered:Connect(function(player)
 				local person = ctx.find(player)
 				if not person or state.found[player] or flatDistance(person.root.Position, figure.root.Position) > 16 then
@@ -431,7 +463,7 @@ function Neighbour.start(ctx)
 		end
 	end
 	for _, person in ctx.living() do
-		ctx.setGoal(person.player, "Find the one that isn't human")
+		Neighbour.join(ctx, person)
 	end
 end
 
@@ -448,7 +480,7 @@ function Neighbour.step(ctx, _dt)
 		local walker = neighbour.walker
 		if state.hunting and neighbour == state.monster then
 			local target, distance = nearest(ctx, walker.root.Position, function(person)
-				return not state.found[person.player]
+				return not state.found[person.player] and not ctx.protected(person)
 			end)
 			if target then
 				walker:goTo(target.root.Position, Config.Neighbour.HuntSpeed)

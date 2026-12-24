@@ -2,6 +2,9 @@
 
 Többjátékos Roblox-játék az „In this town...” videókhoz. Minden nap új szabály van, félúton csavarral.
 Aki megszegi, azt elviszi a Felügyelő, és a toronyból nézi tovább a napot.
+Aki menet közben érkezik, azonnal beszáll. Aki egy videó linkjéről jön, annak a videó szabálya kerül sorra.
+
+**Közzététel lépésről lépésre: [PUBLISH.md](PUBLISH.md)** (ikon és borítóképek: `art/`)
 
 | # | Szabály | Csavar |
 |---|---|---|
@@ -29,5 +32,7 @@ Több játékos próbája egy gépen: Studio **Test** menü, helyi szerver 2–3
 
 - Hangolás: `src/shared/Config.luau`. Új szabály: `src/server/Rules.luau`.
 - Csomagolás: `python3 tools/build_place.py`
-- Próba botokkal: `tools/sim/town.sh`
+- Próba botokkal: `tools/sim/town.sh` (benne: menet közben érkezők, kilépők, videós linkek, akadozó internet)
+- Összevetés a hivatalos Roblox-dokumentációval: `tools/check_api.py`
+- Ikon és borítóképek: `tools/video/draft.mjs ... icon --still 0` (vagy `cover1`, `cover2`, `cover3`)
 - Videók szövege: [VIDEOS.md](VIDEOS.md)

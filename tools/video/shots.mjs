@@ -9,6 +9,12 @@ const crowd = (t, who, stop) => who.map((n, i) => { const a = i / who.length * 6
 const ALL = ["N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9"], ROW = (f) => ALL.map((n, i) => [n, -12.25 + i * 3.5, -44 - (i % 2) * 2.4, 180, f?.(n, i) ?? {}]);
 
 export const SHOTS = {
+  // --- ikon és borítóképek (frame = méret képpontban)
+  icon: [{ d: 1, frame: [1024, 1024], mood: "dusk", cam: [[-1.4, 8, -34.2], [-1, 12.6, -26], 46], put: [["Smiler", 0.55, -26.6, 10]], at: () => ({ lights: [[-3.5, 12, -36]] }) }],
+  cover1: [{ d: 1, frame: [1920, 1080], mood: "dusk", cam: [[0, 6.4, -27], [0, 4.4, -44], 44], put: ["N2", "N3", "N4", "N5", "N6", "N7", "N8"].map((n, i) => [n, -9.6 + i * 3.2, -42 - (i % 2) * 1.6, 180, n === "N5" ? { face: "none" } : {}]), at: () => ({ lights: [[0, 9, -34]] }), words: [["ONE OF THEM ISN'T HUMAN", .89, 118, "#ffce6e"]] }],
+  cover2: [{ d: 1, frame: [1920, 1080], mood: "night", lamps: ["Lamp10"], cam: [[-3, 3.6, -31], [-13, 5.4, -46], 50], put: [["N1", -4.9, -39.9, -140, { walk: 1.2 }], ["Warden", -16.4, -44.4, -138]], at: () => ({ lights: [[-12.6, 4.4, -43], [-6, 5, -33]] }), words: [["NO SHADOWS AFTER 8 PM", .89, 118, "#ffce6e"]] }],
+  cover3: [{ d: 1, frame: [1920, 1080], mood: "dusk", cam: [[0, 4.6, -28], [0, 6.7, -46], 50], put: [["N1", -4.4, -38, 180], ["Smiler", 1.6, -41.5, 172]], at: () => ({ lights: [[-1, 7, -33]] }), words: [["EVERYONE MUST SMILE", .89, 118, "#ffce6e"]] }],
+  // --- videók
   1: [
     { d: 2.6, say: "In this town, you're not allowed to stop walking.", cam: (t) => [[-22 + t * 8, 5.4, -33], [-22 + t * 8, 4.2, -42], 58], put: (t) => [["N1", -22 + t * 8, -42, -90, { walk: t * step }], ["N4", -32 + t * 8, -46, -90, { walk: t * step + 1 }]], sfx: [[0, "hit"], ...steps(2.6)] },
     { d: 4.6, say: ["Not to talk.", "Not to tie your shoes.", "Not even to sleep."], cam: move([[26, 17, -26], [0, 3, 0], 60], [[31, 12, -14], [0, 3, 0], 56]), put: (t) => crowd(t, ALL), sfx: steps(4.6) },

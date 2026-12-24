@@ -8,14 +8,15 @@ import { spawn, execFileSync } from "node:child_process";
 import { SHOTS } from "./shots.mjs";
 const { chromium } = createRequire(process.env.PLAYWRIGHT ?? "/opt/node22/lib/node_modules/")("playwright");
 const [, , dumps, out, number] = process.argv; mkdirSync(out, { recursive: true });
-const FPS = 24, W = 720, H = 1280, stills = process.argv[5] === "--still" ? process.argv[6].split(",").map(Number) : null;
+// szám helyett "icon", "cover1".."cover3": az ikon és a borítóképek (--still 0)
+const FPS = 24, [W, H] = SHOTS[number][0].frame ?? [720, 1280], stills = process.argv[5] === "--still" ? process.argv[6].split(",").map(Number) : null;
 const load = (d, part) => JSON.parse(readFileSync(`${dumps}/${d}/${readdirSync(`${dumps}/${d}`).filter((f) => f.includes(part)).sort()[0]}`));
 const day = load("d1", "still10"), actors = (s) => s.map.kids.find((k) => k.n === "Actors").kids.filter((k) => k.c === "Model");
 const cast = {}; actors(load("d5", "human10")).forEach((m, i) => { cast["N" + (i + 1)] = m; });
 cast.Warden = actors(load("d2", "pm10")).find((m) => m.n === "Warden"); cast.Smiler = actors(load("d3", "smile10")).find((m) => m.n === "Smiler");
 day.map.kids = day.map.kids.filter((k) => k.n !== "Actors");
 const RULES = ["NEVER STAND STILL", "NO SHADOWS AFTER 8 PM", "EVERYONE MUST SMILE", "NEVER KNOCK TWICE", "ONE NEIGHBOUR ISN'T HUMAN"];
-for (const b of day.map.kids.filter((k) => k.n === "RuleBoard")) b.kids[0].kids[0].Text = RULES[number - 1];
+for (const b of day.map.kids.filter((k) => k.n === "RuleBoard")) b.kids[0].kids[0].Text = RULES[number - 1] ?? "WELCOME TO WRONGWICK";
 
 function setup({ map, cast, W, H }) {
   const T = window.T, col = (a) => new T.Color().setRGB(a[0] / 255, a[1] / 255, a[2] / 255, T.SRGBColorSpace);
@@ -66,6 +67,7 @@ function setup({ map, cast, W, H }) {
     const v = x.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .68); v.addColorStop(0, "rgba(10,4,16,0)"); v.addColorStop(1, `rgba(${look.red ? "120,0,14" : "10,4,16"},.62)`); x.fillStyle = v; x.fillRect(0, 0, W, H);
     if (look.fade) { x.fillStyle = `rgba(6,3,10,${look.fade})`; x.fillRect(0, 0, W, H); }
     if (look.title) { text("WRONGWICK", H * .12, 112, "#ffce6e"); text("play it on Roblox", H * .222, 50, "#ffffff"); }
+    for (const [s, y, size, color] of look.words ?? []) text(s, H * y, size, color);
     if (look.cap) text(look.cap, H * (look.title ? .955 : .77), 54 * (1 + .12 * Math.max(0, 1 - look.capAge / .12)), look.hot ? "#ff6468" : "#ffffff");
     return page.toDataURL("image/jpeg", .93);
   };

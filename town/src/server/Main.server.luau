@@ -16,6 +16,9 @@ local Map = require(script.Parent:WaitForChild("Map"))
 local Rules = require(script.Parent:WaitForChild("Rules"))
 local Figures = require(script.Parent:WaitForChild("Figures"))
 local Save = require(script.Parent:WaitForChild("Save"))
+local Stats = require(script.Parent:WaitForChild("Stats"))
+local Wardrobe = require(script.Parent:WaitForChild("Wardrobe"))
+local Items = require(ReplicatedStorage.Shared:WaitForChild("Items"))
 
 local TICK = 0.1
 
@@ -28,7 +31,8 @@ local actors = Instance.new("Folder")
 actors.Name = "Actors"
 actors.Parent = map.folder
 
-local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat, graceUntil, watching }
+local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat, graceUntil, watching,
+-- days (hányadik napját játssza), dayFrom (mikor szállt be a mai napba), earned (ma szerzett pénz) }
 local seats = 0
 local phase = "Break" -- Break, Card, Round, Result
 local today = nil -- a mai nap: { rule, endsAt, twisted }; szünetben nil
@@ -188,11 +192,13 @@ local function addPlayer(player: Player)
 		return
 	end
 	seats += 1
-	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats, graceUntil = 0, watching = false }
+	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats, graceUntil = 0, watching = false, days = 0, dayFrom = 0, earned = 0, shopAt = 0 }
 	people[player] = person
 	player:SetAttribute("Streak", 0)
 	setAlive(person, false)
 	task.spawn(Save.load, player)
+	Wardrobe.watch(player)
+	Stats.step(player, 1)
 	local wish = wishOf(player)
 	if wish then
 		table.insert(wishes, { player = player, rule = wish })
@@ -206,7 +212,34 @@ local function addPlayer(player: Player)
 end
 
 Players.PlayerAdded:Connect(addPlayer)
+-- Beszállt a mai napba (a kezdetén vagy menet közben).
+local function countDay(person)
+	person.days += 1
+	person.dayFrom = os.clock()
+	person.earned = 0
+	if person.days == 1 then
+		Stats.step(person.player, 2)
+	elseif person.days == 2 then
+		Stats.step(person.player, 4)
+	elseif person.days == 5 then
+		Stats.step(person.player, 6)
+	end
+end
+
+local function dayResult(person, result: string)
+	Stats.day(person.player, today.rule.Id, result, math.max(0, os.clock() - person.dayFrom), person.days)
+end
+
+local function earn(person, coins: number, streak: number?)
+	person.earned += coins
+	Save.add(person.player, coins, streak)
+end
+
 Players.PlayerRemoving:Connect(function(player)
+	local person = people[player]
+	if person and person.alive and phase == "Round" then
+		dayResult(person, "Quit")
+	end
 	people[player] = nil
 end)
 Save.start()
@@ -214,7 +247,35 @@ for _, player in Players:GetPlayers() do
 	addPlayer(player)
 end
 
+local ITEMS = {}
+for _, item in Items do
+	ITEMS[item.Id] = item
+end
+
+local function shop(player: Player, person, item)
+	local now = os.clock()
+	if now - person.shopAt < 0.2 then
+		return
+	end
+	person.shopAt = now
+	local result = Save.pick(player, item)
+	if result == "bought" then
+		event:FireClient(player, "Toast", { text = item.Name .. " is yours!", style = "good" })
+		event:FireClient(player, "Sound", "Good")
+		Stats.spent(player, item.Id, item.Price, Save.coins(player))
+	elseif result == "poor" then
+		event:FireClient(player, "Toast", { text = "You need " .. item.Price - Save.coins(player) .. " more coins.", style = "danger" })
+	elseif result == "loading" then
+		event:FireClient(player, "Toast", { text = "Your save is still loading. Try again later.", style = "danger" })
+	elseif result then
+		event:FireClient(player, "Sound", "Tick")
+	end
+end
+
 event.OnServerEvent:Connect(function(player, kind, value)
+	if kind == "Shop" and people[player] and type(value) == "string" and ITEMS[value] then
+		shop(player, people[player], ITEMS[value])
+	end
 	if kind == "Smile" and people[player] and people[player].alive and workspace:GetAttribute("CanSmile") then
 		local energy = player:GetAttribute("SmileEnergy") or 1
 		player:SetAttribute("Smile", value == true and energy > 0.15)
@@ -281,6 +342,7 @@ function ctx.catch(person, reason: string)
 		return
 	end
 	local streak = person.streak
+	dayResult(person, "Caught")
 	drop(person)
 	event:FireClient(person.player, "Caught", { reason = reason, days = streak })
 	event:FireAllClients("Toast", { text = person.player.DisplayName .. " was taken.", style = "danger" })
@@ -375,7 +437,7 @@ local function collectLetters()
 			if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
 				letters[index]:Destroy()
 				table.remove(letters, index)
-				Save.add(person.player, Config.LetterCoins)
+				earn(person, Config.LetterCoins)
 				ctx.sound("Letter", person.player)
 				break
 			end
@@ -467,6 +529,7 @@ function joinDay(person)
 	local rule = today.rule
 	setAlive(person, true)
 	toPlaza(person)
+	countDay(person)
 	for index = #wishes, 1, -1 do
 		if wishes[index].player == person.player and Rules[wishes[index].rule] == rule then
 			table.remove(wishes, index) -- épp az ő szabálya megy
@@ -521,6 +584,7 @@ local function playDay()
 			person.graceUntil = 0
 			setAlive(person, true)
 			toPlaza(person)
+			countDay(person)
 			card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime, person.player)
 		end
 	end
@@ -573,13 +637,23 @@ local function playDay()
 		person.streak += 1
 		person.player:SetAttribute("Streak", person.streak)
 		local coins = Config.SurviveCoins + Config.StreakCoins * math.min(person.streak - 1, 10)
-		Save.add(person.player, coins, person.streak)
+		earn(person, coins, person.streak)
+		dayResult(person, "Survived")
 		card("DAY " .. person.streak, "YOU SURVIVED", "+" .. coins .. " coins", "good", Config.ResultTime - 1, person.player)
 		ctx.sound("Good", person.player)
 	end
 	for _, person in people do
 		if not person.alive then
 			card("THE DAY IS OVER", if survivors == 1 then "1 SURVIVOR" else survivors .. " SURVIVORS", "You're back tomorrow.", "rule", Config.ResultTime - 1, person.player)
+		end
+		if person.dayFrom > 0 then
+			Stats.earned(person.player, person.earned, Save.coins(person.player))
+			if person.days == 1 then
+				Stats.step(person.player, 3)
+			elseif person.days == 3 then
+				Stats.step(person.player, 5)
+			end
+			person.dayFrom = 0
 		end
 		task.spawn(Save.write, person.player)
 	end

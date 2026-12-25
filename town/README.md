@@ -32,6 +32,9 @@ Több játékos próbája egy gépen: Studio **Test** menü, helyi szerver 2–3
 
 - Hangolás: `src/shared/Config.luau`. Új szabály: `src/server/Rules.luau`.
 - Csomagolás: `python3 tools/build_place.py`
+- Bolt: a pénzért csak kinézet vehető (`src/shared/Items.luau`: tárgyak és árak). Két nap között és a toronyból nyílik.
+- Mérés: közzététel után a Creator Dashboard > Analytics oldalon. A **Funnel** mutatja, meddig jutnak az új játékosok,
+  az **Explore** lapon a `Day` esemény azt, melyik szabály hogyan ér véget (`src/server/Stats.luau`). Az adat egy nap alatt jelenik meg.
 - Próba botokkal: `tools/sim/town.sh` (benne: menet közben érkezők, kilépők, videós linkek, akadozó internet)
 - Összevetés a hivatalos Roblox-dokumentációval: `tools/check_api.py`
 - Ikon és borítóképek: `tools/video/draft.mjs ... icon --still 0` (vagy `cover1`, `cover2`, `cover3`)

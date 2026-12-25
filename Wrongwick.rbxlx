@@ -50,17 +50,60 @@ return Config
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="RBX4">
+        <Properties>
+          <string name="Name">Items</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+-- A bolt tárgyai: mind csak kinézet, senkit nem tesz erősebbé.
+--   Slot: "Head" (fejre való) vagy "Trail" (csík a játékos mögött); helyenként egy lehet rajta
+--   Icon: a bolt kis képe, dobozokból: { x, y, szélesség, magasság (0-1), lekerekítés (0-0.5), szín }
+
+local rgb = Color3.fromRGB
+local INK = rgb(24, 20, 32)
+local CREAM = rgb(255, 236, 190)
+
+export type Item = { Id: string, Name: string, Slot: string, Price: number, Color: Color3, Icon: { { any } } }
+
+local function stripes(color: Color3): { { any } }
+	return { { 0.12, 0.2, 0.76, 0.14, 0.5, color }, { 0.24, 0.43, 0.64, 0.14, 0.5, color }, { 0.36, 0.66, 0.52, 0.14, 0.5, color } }
+end
+
+local Items: { Item } = {
+	{ Id = "thread", Name = "Red Thread", Slot = "Trail", Price = 30, Color = rgb(226, 48, 62), Icon = stripes(rgb(226, 48, 62)) },
+	{
+		Id = "hat", Name = "Warden's Hat", Slot = "Head", Price = 90, Color = INK,
+		Icon = { { 0.27, 0.14, 0.46, 0.56, 0.1, INK }, { 0.27, 0.54, 0.46, 0.1, 0, rgb(120, 34, 52) }, { 0.1, 0.66, 0.8, 0.12, 0.5, INK } },
+	},
+	{ Id = "lamplight", Name = "Lamplight", Slot = "Trail", Price = 150, Color = rgb(255, 206, 130), Icon = stripes(rgb(255, 206, 130)) },
+	{
+		Id = "mask", Name = "Smiler's Mask", Slot = "Head", Price = 250, Color = rgb(255, 214, 84),
+		Icon = {
+			{ 0.1, 0.1, 0.8, 0.8, 0.5, rgb(255, 214, 84) }, { 0.32, 0.28, 0.1, 0.2, 0.5, INK }, { 0.58, 0.28, 0.1, 0.2, 0.5, INK },
+			{ 0.22, 0.54, 0.09, 0.16, 0.5, INK }, { 0.25, 0.65, 0.5, 0.09, 0.5, INK }, { 0.69, 0.54, 0.09, 0.16, 0.5, INK },
+		},
+	},
+	{ Id = "shadow", Name = "Lost Shadow", Slot = "Trail", Price = 350, Color = rgb(16, 12, 26), Icon = stripes(rgb(16, 12, 26)) },
+	{
+		Id = "clock", Name = "Eight O'Clock", Slot = "Head", Price = 600, Color = CREAM,
+		Icon = { { 0.08, 0.08, 0.84, 0.84, 0.5, INK }, { 0.14, 0.14, 0.72, 0.72, 0.5, CREAM }, { 0.47, 0.22, 0.06, 0.3, 0.5, INK }, { 0.3, 0.47, 0.22, 0.06, 0.5, INK } },
+	},
+}
+
+return Items
+]]></ProtectedString>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="RBX4">
+  <Item class="ServerScriptService" referent="RBX5">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="RBX5">
+    <Item class="Folder" referent="RBX6">
       <Properties>
         <string name="Name">Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX6">
+      <Item class="ModuleScript" referent="RBX7">
         <Properties>
           <string name="Name">Figures</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -304,7 +347,7 @@ return Figures
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBX7">
+      <Item class="Script" referent="RBX8">
         <Properties>
           <string name="Name">Main</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -325,6 +368,9 @@ local Map = require(script.Parent:WaitForChild("Map"))
 local Rules = require(script.Parent:WaitForChild("Rules"))
 local Figures = require(script.Parent:WaitForChild("Figures"))
 local Save = require(script.Parent:WaitForChild("Save"))
+local Stats = require(script.Parent:WaitForChild("Stats"))
+local Wardrobe = require(script.Parent:WaitForChild("Wardrobe"))
+local Items = require(ReplicatedStorage.Shared:WaitForChild("Items"))
 
 local TICK = 0.1
 
@@ -337,7 +383,8 @@ local actors = Instance.new("Folder")
 actors.Name = "Actors"
 actors.Parent = map.folder
 
-local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat, graceUntil, watching }
+local people = {} -- játékosonként: { player, root, humanoid, alive, danger, streak, seat, graceUntil, watching,
+-- days (hányadik napját játssza), dayFrom (mikor szállt be a mai napba), earned (ma szerzett pénz) }
 local seats = 0
 local phase = "Break" -- Break, Card, Round, Result
 local today = nil -- a mai nap: { rule, endsAt, twisted }; szünetben nil
@@ -497,11 +544,13 @@ local function addPlayer(player: Player)
 		return
 	end
 	seats += 1
-	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats, graceUntil = 0, watching = false }
+	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats, graceUntil = 0, watching = false, days = 0, dayFrom = 0, earned = 0, shopAt = 0 }
 	people[player] = person
 	player:SetAttribute("Streak", 0)
 	setAlive(person, false)
 	task.spawn(Save.load, player)
+	Wardrobe.watch(player)
+	Stats.step(player, 1)
 	local wish = wishOf(player)
 	if wish then
 		table.insert(wishes, { player = player, rule = wish })
@@ -515,7 +564,34 @@ local function addPlayer(player: Player)
 end
 
 Players.PlayerAdded:Connect(addPlayer)
+-- Beszállt a mai napba (a kezdetén vagy menet közben).
+local function countDay(person)
+	person.days += 1
+	person.dayFrom = os.clock()
+	person.earned = 0
+	if person.days == 1 then
+		Stats.step(person.player, 2)
+	elseif person.days == 2 then
+		Stats.step(person.player, 4)
+	elseif person.days == 5 then
+		Stats.step(person.player, 6)
+	end
+end
+
+local function dayResult(person, result: string)
+	Stats.day(person.player, today.rule.Id, result, math.max(0, os.clock() - person.dayFrom), person.days)
+end
+
+local function earn(person, coins: number, streak: number?)
+	person.earned += coins
+	Save.add(person.player, coins, streak)
+end
+
 Players.PlayerRemoving:Connect(function(player)
+	local person = people[player]
+	if person and person.alive and phase == "Round" then
+		dayResult(person, "Quit")
+	end
 	people[player] = nil
 end)
 Save.start()
@@ -523,7 +599,35 @@ for _, player in Players:GetPlayers() do
 	addPlayer(player)
 end
 
+local ITEMS = {}
+for _, item in Items do
+	ITEMS[item.Id] = item
+end
+
+local function shop(player: Player, person, item)
+	local now = os.clock()
+	if now - person.shopAt < 0.2 then
+		return
+	end
+	person.shopAt = now
+	local result = Save.pick(player, item)
+	if result == "bought" then
+		event:FireClient(player, "Toast", { text = item.Name .. " is yours!", style = "good" })
+		event:FireClient(player, "Sound", "Good")
+		Stats.spent(player, item.Id, item.Price, Save.coins(player))
+	elseif result == "poor" then
+		event:FireClient(player, "Toast", { text = "You need " .. item.Price - Save.coins(player) .. " more coins.", style = "danger" })
+	elseif result == "loading" then
+		event:FireClient(player, "Toast", { text = "Your save is still loading. Try again later.", style = "danger" })
+	elseif result then
+		event:FireClient(player, "Sound", "Tick")
+	end
+end
+
 event.OnServerEvent:Connect(function(player, kind, value)
+	if kind == "Shop" and people[player] and type(value) == "string" and ITEMS[value] then
+		shop(player, people[player], ITEMS[value])
+	end
 	if kind == "Smile" and people[player] and people[player].alive and workspace:GetAttribute("CanSmile") then
 		local energy = player:GetAttribute("SmileEnergy") or 1
 		player:SetAttribute("Smile", value == true and energy > 0.15)
@@ -590,6 +694,7 @@ function ctx.catch(person, reason: string)
 		return
 	end
 	local streak = person.streak
+	dayResult(person, "Caught")
 	drop(person)
 	event:FireClient(person.player, "Caught", { reason = reason, days = streak })
 	event:FireAllClients("Toast", { text = person.player.DisplayName .. " was taken.", style = "danger" })
@@ -684,7 +789,7 @@ local function collectLetters()
 			if Vector3.new(offset.X, 0, offset.Z).Magnitude < 4 then
 				letters[index]:Destroy()
 				table.remove(letters, index)
-				Save.add(person.player, Config.LetterCoins)
+				earn(person, Config.LetterCoins)
 				ctx.sound("Letter", person.player)
 				break
 			end
@@ -776,6 +881,7 @@ function joinDay(person)
 	local rule = today.rule
 	setAlive(person, true)
 	toPlaza(person)
+	countDay(person)
 	for index = #wishes, 1, -1 do
 		if wishes[index].player == person.player and Rules[wishes[index].rule] == rule then
 			table.remove(wishes, index) -- épp az ő szabálya megy
@@ -830,6 +936,7 @@ local function playDay()
 			person.graceUntil = 0
 			setAlive(person, true)
 			toPlaza(person)
+			countDay(person)
 			card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime, person.player)
 		end
 	end
@@ -882,13 +989,23 @@ local function playDay()
 		person.streak += 1
 		person.player:SetAttribute("Streak", person.streak)
 		local coins = Config.SurviveCoins + Config.StreakCoins * math.min(person.streak - 1, 10)
-		Save.add(person.player, coins, person.streak)
+		earn(person, coins, person.streak)
+		dayResult(person, "Survived")
 		card("DAY " .. person.streak, "YOU SURVIVED", "+" .. coins .. " coins", "good", Config.ResultTime - 1, person.player)
 		ctx.sound("Good", person.player)
 	end
 	for _, person in people do
 		if not person.alive then
 			card("THE DAY IS OVER", if survivors == 1 then "1 SURVIVOR" else survivors .. " SURVIVORS", "You're back tomorrow.", "rule", Config.ResultTime - 1, person.player)
+		end
+		if person.dayFrom > 0 then
+			Stats.earned(person.player, person.earned, Save.coins(person.player))
+			if person.days == 1 then
+				Stats.step(person.player, 3)
+			elseif person.days == 3 then
+				Stats.step(person.player, 5)
+			end
+			person.dayFrom = 0
 		end
 		task.spawn(Save.write, person.player)
 	end
@@ -943,7 +1060,7 @@ end
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX8">
+      <Item class="ModuleScript" referent="RBX9">
         <Properties>
           <string name="Name">Map</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -1374,7 +1491,7 @@ return Map
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX9">
+      <Item class="ModuleScript" referent="RBX10">
         <Properties>
           <string name="Name">Rules</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -1908,16 +2025,19 @@ return { Stop, Shadow, Smile, Knock, Neighbour }
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX10">
+      <Item class="ModuleScript" referent="RBX11">
         <Properties>
           <string name="Name">Save</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
--- Mentés: pénz és a leghosszabb túlélési sorozat. Csak közzétett játékban működik;
--- addig minden csak a szerver leállásáig él. Az értékek csak nőhetnek, így egy hibás
--- betöltés sem tudja visszaállítani őket.
+-- Mentés: pénz, a leghosszabb túlélési sorozat, a megvett és a viselt tárgyak. Csak közzétett
+-- játékban működik; addig minden csak a szerver leállásáig él. Pénzből mindig a változást írjuk
+-- a tárolóba, a megvett tárgyakhoz pedig csak hozzáadunk, így egy hibás betöltés semmit nem töröl.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Items = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Items"))
 
 local Save = {}
 local sessions = {}
@@ -1950,6 +2070,16 @@ end
 local function show(player: Player, session)
 	player:SetAttribute("Coins", session.coins)
 	player:SetAttribute("Best", session.best)
+	local owned = {}
+	for _, item in Items do
+		if session.owned[item.Id] then
+			table.insert(owned, item.Id)
+		end
+	end
+	player:SetAttribute("Owned", table.concat(owned, ","))
+	for _, slot in { "Head", "Trail" } do
+		player:SetAttribute(slot, session.wear[slot] or "")
+	end
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		stats.Coins.Value = session.coins
@@ -1958,8 +2088,9 @@ local function show(player: Player, session)
 end
 
 function Save.load(player: Player)
-	-- "saved": amennyi pénz már biztosan a tárolóban van
-	local session = { coins = 0, best = 0, saved = 0, savedBest = 0, saving = false }
+	-- saved: amennyi pénz már biztosan a tárolóban van; ready: lehet vásárolni, mert ismerjük a mentést;
+	-- changed: van mentetlen vásárlás vagy átöltözés
+	local session = { coins = 0, best = 0, saved = 0, savedBest = 0, saving = false, owned = {}, wear = {}, ready = store == nil, changed = false }
 	sessions[player] = session
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -1976,7 +2107,12 @@ function Save.load(player: Player)
 		end)
 		if not ok then
 			warn("[Save] Nem sikerült betölteni:", data)
-		elseif type(data) == "table" and sessions[player] == session then
+			return
+		elseif sessions[player] ~= session then
+			return
+		end
+		session.ready = true
+		if type(data) == "table" then
 			-- Betöltés közben is szerezhetett pénzt: azt hozzáadjuk.
 			local coins = if type(data.coins) == "number" then data.coins else 0
 			local best = if type(data.best) == "number" then data.best else 0
@@ -1984,6 +2120,17 @@ function Save.load(player: Player)
 			session.saved = coins
 			session.best = math.max(session.best, best)
 			session.savedBest = best
+			if type(data.owned) == "table" then
+				for id in data.owned do
+					session.owned[id] = true
+				end
+			end
+			if type(data.wear) == "table" then
+				for _, slot in { "Head", "Trail" } do
+					local id = data.wear[slot]
+					session.wear[slot] = if type(id) == "string" and session.owned[id] then id else nil
+				end
+			end
 			show(player, session)
 		end
 	end
@@ -1998,6 +2145,37 @@ function Save.add(player: Player, coins: number, streak: number?)
 	end
 end
 
+-- Megveszi a tárgyat, vagy ha már megvan, felveszi, illetve leveszi.
+-- Az eredmény: "bought", "worn", "off", "poor" (kevés a pénz) vagy "loading" (a mentés nincs betöltve).
+function Save.pick(player: Player, item): string?
+	local session = sessions[player]
+	if not session then
+		return nil
+	end
+	local result = "worn"
+	if not session.owned[item.Id] then
+		if not session.ready then
+			return "loading"
+		elseif session.coins < item.Price then
+			return "poor"
+		end
+		session.coins -= item.Price
+		session.owned[item.Id] = true
+		result = "bought"
+	elseif session.wear[item.Slot] == item.Id then
+		result = "off"
+	end
+	session.wear[item.Slot] = if result == "off" then nil else item.Id
+	session.changed = true
+	show(player, session)
+	return result
+end
+
+function Save.coins(player: Player): number
+	local session = sessions[player]
+	return if session then session.coins else 0
+end
+
 function Save.write(player: Player)
 	local session = sessions[player]
 	if not store or not session then
@@ -2006,18 +2184,27 @@ function Save.write(player: Player)
 	while session.saving do
 		task.wait(0.1) -- az előző írás óta is szerezhetett pénzt, ezért megvárjuk, és újra nézzük
 	end
-	if session.coins == session.saved and session.best == session.savedBest then
+	if session.coins == session.saved and session.best == session.savedBest and not session.changed then
 		return
 	end
 	session.saving = true
+	session.changed = false
+	local owned, wear = table.clone(session.owned), table.clone(session.wear)
 	local coins, best = session.coins, session.best
 	local gained = coins - session.saved
 	local ok, problem = attempt(function()
 		store:UpdateAsync("player_" .. player.UserId, function(old)
 			local data = if type(old) == "table" then old else {}
 			-- A különbséget adjuk hozzá, így egy elmaradt betöltés sem törli a régi pénzt.
-			data.coins = (if type(data.coins) == "number" then data.coins else 0) + gained
+			data.coins = math.max(0, (if type(data.coins) == "number" then data.coins else 0) + gained)
 			data.best = math.max(if type(data.best) == "number" then data.best else 0, best)
+			data.owned = if type(data.owned) == "table" then data.owned else {}
+			for id in owned do
+				data.owned[id] = true
+			end
+			if session.ready then
+				data.wear = wear
+			end
 			return data
 		end)
 	end)
@@ -2025,6 +2212,7 @@ function Save.write(player: Player)
 		session.saved = coins
 		session.savedBest = best
 	else
+		session.changed = true
 		warn("[Save] Nem sikerült menteni:", problem)
 	end
 	session.saving = false
@@ -2055,7 +2243,7 @@ return Save
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX11">
+      <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Shapes</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2143,7 +2331,72 @@ return Shapes
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX12">
+      <Item class="ModuleScript" referent="RBX13">
+        <Properties>
+          <string name="Name">Stats</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Mérés a Roblox saját statisztikájába (Creator Dashboard > a játék > Analytics):
+--   Funnel  - meddig jutnak el az új játékosok
+--   Explore - "Day": melyik szabály hogyan ér véget (Survived, Caught, Quit), az érték a benne töltött idő
+--   Economy - mennyi pénz jön be, és mire költik
+-- Csak közzétett játékban küld adatot, Studióban nem csinál semmit. Személyes adatot nem küld.
+
+local AnalyticsService = game:GetService("AnalyticsService")
+local RunService = game:GetService("RunService")
+
+local Stats = {}
+
+local active = not RunService:IsStudio()
+local FIELD = Enum.AnalyticsCustomFieldKeys
+
+local function send(action)
+	if active then
+		local ok, problem = pcall(action)
+		if not ok then
+			warn("[Stats] Nem sikerült elküldeni:", problem)
+		end
+	end
+end
+
+-- Az első lépések; a sorrend számít, mert egy későbbi lépés a korábbiakat is teljesíti.
+Stats.Steps = { "Joined", "Playing", "First day over", "Second day", "Third day over", "Fifth day" }
+
+function Stats.step(player: Player, step: number)
+	send(function()
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, step, Stats.Steps[step])
+	end)
+end
+
+-- result: "Survived", "Caught" vagy "Quit"; nth: hányadik napja ez a játékosnak ezen a szerveren
+function Stats.day(player: Player, rule: string, result: string, seconds: number, nth: number)
+	send(function()
+		AnalyticsService:LogCustomEvent(player, "Day", math.floor(seconds), {
+			[FIELD.CustomField01.Name] = "Rule - " .. rule,
+			[FIELD.CustomField02.Name] = "Result - " .. result,
+			[FIELD.CustomField03.Name] = "Day - " .. (if nth <= 3 then tostring(nth) else "4+"),
+		})
+	end)
+end
+
+function Stats.earned(player: Player, amount: number, balance: number)
+	if amount > 0 then
+		send(function()
+			AnalyticsService:LogEconomyEvent(player, Enum.AnalyticsEconomyFlowType.Source, "Coins", amount, balance, Enum.AnalyticsEconomyTransactionType.Gameplay.Name)
+		end)
+	end
+end
+
+function Stats.spent(player: Player, item: string, amount: number, balance: number)
+	send(function()
+		AnalyticsService:LogEconomyEvent(player, Enum.AnalyticsEconomyFlowType.Sink, "Coins", amount, balance, Enum.AnalyticsEconomyTransactionType.Shop.Name, item)
+	end)
+end
+
+return Stats
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX14">
         <Properties>
           <string name="Name">Walker</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2327,21 +2580,167 @@ return Walker
 ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="RBX15">
+        <Properties>
+          <string name="Name">Wardrobe</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Felöltözteti a játékosokat a boltban vett tárgyakba. Hogy ki mit visel, azt a "Head" és a "Trail"
+-- attribútum mondja meg (a Save állítja), így változáskor és újraéledéskor is magától frissül.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Items = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Items"))
+
+local Wardrobe = {}
+
+local rgb = Color3.fromRGB
+local INK = rgb(24, 20, 32)
+local UP = CFrame.Angles(0, 0, math.rad(90))
+local FLAT = CFrame.Angles(0, math.rad(90), 0)
+
+local byId = {}
+for _, item in Items do
+	byId[item.Id] = item
+end
+
+-- Egy darab a fejhez rögzítve; a méretek a fej magasságához képest értendők.
+local function onHead(head: BasePart, name: string, size: Vector3, frame: CFrame, color: Color3, mesh: Enum.MeshType?, material: Enum.Material?)
+	local unit = head.Size.Y
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size * unit
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Massless = true
+	part:SetAttribute("Outfit", true)
+	if mesh then
+		local shape = Instance.new("SpecialMesh")
+		shape.MeshType = mesh
+		shape.Parent = part
+	end
+	local offset = CFrame.new(frame.Position * unit) * (frame - frame.Position)
+	part.CFrame = head.CFrame * offset
+	local weld = Instance.new("Weld")
+	weld.Part0 = head
+	weld.Part1 = part
+	weld.C0 = offset
+	weld.Parent = part
+	part.Parent = head.Parent
+end
+
+local BALL, TUBE = Enum.MeshType.Sphere, Enum.MeshType.Cylinder
+
+local HEADWEAR = {
+	hat = function(head)
+		onHead(head, "HatBrim", Vector3.new(0.12, 1.95, 1.95), CFrame.new(0, 0.5, 0) * UP, INK, TUBE)
+		onHead(head, "HatTop", Vector3.new(1, 1.2, 1.2), CFrame.new(0, 1.05, 0) * UP, INK, TUBE)
+		onHead(head, "HatBand", Vector3.new(0.2, 1.24, 1.24), CFrame.new(0, 0.68, 0) * UP, rgb(120, 34, 52), TUBE)
+	end,
+	mask = function(head)
+		onHead(head, "Mask", Vector3.new(0.14, 1.7, 1.7), CFrame.new(0, 0.05, -0.62) * FLAT, rgb(255, 214, 84), TUBE)
+		for _, side in { -1, 1 } do
+			onHead(head, "MaskEye", Vector3.new(0.2, 0.42, 0.1), CFrame.new(side * 0.28, 0.28, -0.71), INK, BALL)
+		end
+		for piece = -4, 4 do
+			local frame = CFrame.new(piece * 0.127, -0.34 + piece * piece * 0.021, -0.71) * CFrame.Angles(0, 0, math.rad(piece * 11))
+			onHead(head, "MaskSmile", Vector3.new(0.17, 0.1, 0.08), frame, INK, BALL)
+		end
+	end,
+	-- Az óralap a fej mögött lebeg, és hátrafelé néz: így a játékos maga is látja.
+	clock = function(head)
+		onHead(head, "ClockRing", Vector3.new(0.1, 2.5, 2.5), CFrame.new(0, 0.25, 0.72) * FLAT, INK, TUBE)
+		onHead(head, "ClockDial", Vector3.new(0.14, 2.2, 2.2), CFrame.new(0, 0.25, 0.72) * FLAT, rgb(255, 236, 190), TUBE, Enum.Material.Neon)
+		for hour = 0, 11 do
+			local turn = CFrame.Angles(0, 0, math.rad(hour * 30))
+			onHead(head, "ClockMark", Vector3.new(0.06, if hour % 3 == 0 then 0.26 else 0.14, 0.05), CFrame.new(0, 0.25, 0.8) * turn * CFrame.new(0, 0.93, 0), INK)
+		end
+		onHead(head, "ClockHand", Vector3.new(0.09, 0.85, 0.05), CFrame.new(0, 0.25, 0.81) * CFrame.new(0, 0.36, 0), INK)
+		onHead(head, "ClockHand", Vector3.new(0.12, 0.6, 0.05), CFrame.new(0, 0.25, 0.82) * CFrame.Angles(0, 0, math.rad(120)) * CFrame.new(0, 0.24, 0), INK)
+	end,
+}
+
+local function addTrail(root: BasePart, item)
+	local ends = {}
+	for index, height in { 0.9, -1.1 } do
+		local point = Instance.new("Attachment")
+		point.Name = "OutfitEnd"
+		point.Position = Vector3.new(0, height, 0.5)
+		point:SetAttribute("Outfit", true)
+		point.Parent = root
+		ends[index] = point
+	end
+	local trail = Instance.new("Trail")
+	trail.Name = "OutfitTrail"
+	trail.Attachment0 = ends[1]
+	trail.Attachment1 = ends[2]
+	trail.Color = ColorSequence.new(item.Color)
+	trail.Transparency = NumberSequence.new(0.15, 1)
+	trail.Lifetime = 0.7
+	trail.LightEmission = if item.Id == "shadow" then 0 else 0.6
+	trail:SetAttribute("Outfit", true)
+	trail.Parent = root
+end
+
+function Wardrobe.dress(player: Player)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not head or not root then
+		return
+	end
+	for _, object in character:GetDescendants() do
+		if object:GetAttribute("Outfit") then
+			object:Destroy()
+		end
+	end
+	local headwear = HEADWEAR[player:GetAttribute("Head")]
+	if headwear then
+		headwear(head)
+	end
+	local trail = byId[player:GetAttribute("Trail")]
+	if trail and trail.Slot == "Trail" then
+		addTrail(root, trail)
+	end
+end
+
+function Wardrobe.watch(player: Player)
+	local function dress()
+		Wardrobe.dress(player)
+	end
+	player:GetAttributeChangedSignal("Head"):Connect(dress)
+	player:GetAttributeChangedSignal("Trail"):Connect(dress)
+	player.CharacterAdded:Connect(function(character)
+		if character:WaitForChild("HumanoidRootPart", 10) and character:WaitForChild("Head", 10) then
+			dress()
+		end
+	end)
+	-- A saját kinézet betöltése lecserélheti a fejet, ezért utána újra felöltöztetjük.
+	player.CharacterAppearanceLoaded:Connect(dress)
+	dress()
+end
+
+return Wardrobe
+]]></ProtectedString>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX13">
+  <Item class="StarterPlayer" referent="RBX16">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX14">
+    <Item class="StarterPlayerScripts" referent="RBX17">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="RBX15">
+      <Item class="Folder" referent="RBX18">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX16">
+        <Item class="LocalScript" referent="RBX19">
           <Properties>
             <string name="Name">Audio</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2422,7 +2821,7 @@ end
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX17">
+        <Item class="LocalScript" referent="RBX20">
           <Properties>
             <string name="Name">Main</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2763,6 +3162,155 @@ event.OnClientEvent:Connect(function(kind, data)
 		showCaught(data)
 	end
 end)
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="RBX21">
+          <Properties>
+            <string name="Name">Shop</string>
+            <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A bolt: gomb és ablak. Csak két nap között és a toronyból nyitható, hogy játék közben ne zavarjon.
+-- A szerver dönt mindenről; itt csak az attribútumok (Coins, Owned, Head, Trail) látszanak.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Items = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Items"))
+local event = ReplicatedStorage:WaitForChild("TownEvent")
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local TITLE = Enum.Font.FredokaOne
+local WHITE = Color3.fromRGB(255, 255, 255)
+local INK = Color3.fromRGB(24, 20, 34)
+local ROW = Color3.fromRGB(52, 44, 70)
+local GOLD = Color3.fromRGB(255, 206, 110)
+local GREEN = Color3.fromRGB(130, 226, 150)
+local GREY = Color3.fromRGB(120, 112, 138)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ShopGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 2
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function make(class: string, name: string, position: UDim2, size: UDim2, color: Color3?, radius: number?, parent: Instance)
+	local object = Instance.new(class)
+	object.Name = name
+	object.Position = position
+	object.Size = size
+	object.BorderSizePixel = 0
+	object.BackgroundTransparency = if color then 0 else 1
+	if color then
+		object.BackgroundColor3 = color
+	end
+	if radius then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = if radius <= 1 then UDim.new(radius, 0) else UDim.new(0, radius)
+		corner.Parent = object
+	end
+	object.Parent = parent
+	return object
+end
+
+local function write(object, text: string, size: number, color: Color3)
+	object.Font = TITLE
+	object.Text = text
+	object.TextSize = size
+	object.TextColor3 = color
+end
+
+local open = make("TextButton", "Open", UDim2.new(0, 16, 1, -72), UDim2.new(0, 92, 0, 40), GOLD, 20, gui)
+open.AnchorPoint = Vector2.new(0, 1)
+write(open, "SHOP", 20, INK)
+
+local panel = make("Frame", "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0, 420, 0, 420), INK, 18, gui)
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Visible = false
+local title = make("TextLabel", "Title", UDim2.new(0, 18, 0, 0), UDim2.new(1, -80, 0, 52), nil, nil, panel)
+title.TextXAlignment = Enum.TextXAlignment.Left
+local close = make("TextButton", "Close", UDim2.new(1, -48, 0, 8), UDim2.new(0, 38, 0, 38), ROW, 12, panel)
+write(close, "X", 20, WHITE)
+
+local rows = make("ScrollingFrame", "Rows", UDim2.new(0, 12, 0, 54), UDim2.new(1, -24, 1, -64), nil, nil, panel)
+rows.CanvasSize = UDim2.new(0, 0, 0, #Items * 60)
+rows.ScrollBarThickness = 5
+
+local buttons = {}
+for index, item in Items do
+	local row = make("Frame", item.Id, UDim2.new(0, 0, 0, (index - 1) * 60), UDim2.new(1, -10, 0, 54), ROW, 12, rows)
+	local icon = make("Frame", "Icon", UDim2.new(0, 6, 0, 6), UDim2.new(0, 42, 0, 42), Color3.fromRGB(150, 138, 176), 10, row)
+	for _, shape in item.Icon do
+		make("Frame", "Shape", UDim2.new(shape[1], 0, shape[2], 0), UDim2.new(shape[3], 0, shape[4], 0), shape[6], if shape[5] > 0 then shape[5] else nil, icon)
+	end
+	local name = make("TextLabel", "ItemName", UDim2.new(0, 60, 0, 0), UDim2.new(1, -170, 1, 0), nil, nil, row)
+	write(name, item.Name, 19, WHITE)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	local button = make("TextButton", "Pick", UDim2.new(1, -104, 0, 8), UDim2.new(0, 96, 0, 38), GOLD, 12, row)
+	button.Activated:Connect(function()
+		event:FireServer("Shop", item.Id)
+	end)
+	buttons[item.Id] = button
+end
+
+local function update()
+	local coins = player:GetAttribute("Coins") or 0
+	local owned = "," .. (player:GetAttribute("Owned") or "") .. ","
+	write(title, "SHOP   " .. coins .. " coins", 24, GOLD)
+	for _, item in Items do
+		local button = buttons[item.Id]
+		if player:GetAttribute(item.Slot) == item.Id then
+			write(button, "TAKE OFF", 15, INK)
+			button.BackgroundColor3 = GREEN
+		elseif string.find(owned, "," .. item.Id .. ",", 1, true) then
+			write(button, "WEAR", 17, INK)
+			button.BackgroundColor3 = GREEN
+		else
+			write(button, tostring(item.Price), 19, INK)
+			button.BackgroundColor3 = if coins >= item.Price then GOLD else GREY
+		end
+	end
+	local phase = workspace:GetAttribute("Phase")
+	local free = phase == "Break" or phase == "Result" or player:GetAttribute("Alive") ~= true
+	open.Visible = free
+	if not free then
+		panel.Visible = false
+	end
+	gui.Enabled = workspace:GetAttribute("FilmMode") ~= true
+end
+
+local function layout()
+	local view = camera.ViewportSize
+	local top = GuiService:GetGuiInset().Y
+	local space = view.Y - top - 16
+	panel.Size = UDim2.new(0, math.min(420, view.X - 20), 0, math.min(430, space))
+	panel.Position = UDim2.new(0.5, 0, 0, top + 8 + space / 2)
+	if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		-- Telefonon jobbra fent, ahol sem a mozgás, sem az ugrás nem zavarja.
+		open.AnchorPoint = Vector2.new(1, 0)
+		open.Position = UDim2.new(1, -14, 0, if view.X < view.Y then top + 74 else top + 6)
+	end
+end
+
+open.Activated:Connect(function()
+	panel.Visible = not panel.Visible
+end)
+close.Activated:Connect(function()
+	panel.Visible = false
+end)
+for _, name in { "Phase", "FilmMode" } do
+	workspace:GetAttributeChangedSignal(name):Connect(update)
+end
+for _, name in { "Coins", "Owned", "Head", "Trail", "Alive" } do
+	player:GetAttributeChangedSignal(name):Connect(update)
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+layout()
+update()
 ]]></ProtectedString>
           </Properties>
         </Item>

@@ -3,6 +3,7 @@
 // A "clumsy" az ügyetlen botok aránya: ők szándékosan megszegik a szabályt.
 //   --chaos       menet közben érkeznek, kilépnek, visszajönnek és meghalnak, van, aki videós linkről jön
 //   --links       (a --chaos mellé) mindenki videós linkről jön, a 4. vagy az 5. szabályért
+//   --wear        mentett ruhákkal és nyitott bolttal indul (képernyőképekhez)
 //   --lag 0.15    ennyi másodperc késéssel látja a szerver a játékosokat, néha fél-egy másodpercre megakadva
 export default function town(S) {
   const { players, workspace, store, errors, V3, pos, rootOf, flat, route, walk, random, arg, log, time } = S;
@@ -21,6 +22,13 @@ export default function town(S) {
   const lagIn = (pl, root) => { if (!LAG) return; if (pl.shown && flat(pl.shown.Position, pos(root)) < 0.01 && Math.abs(pl.shown.Position.Y - pos(root).Y) < 0.01) S.pivot(pl.p.Character, pl.real); else pl.trail = []; };
   const lagOut = (pl, root) => { if (!LAG) return; const now = time(); pl.real = root.p.CFrame; pl.trail.push([now, pl.real]); if (now > (pl.stallAt ?? now + 1e9)) { pl.stallEnd = now + 0.4 + random() * 0.6; pl.stallAt = pl.stallEnd + 5 + random() * 8; } pl.stallAt ??= now + random() * 8;
     if (now >= (pl.stallEnd ?? 0) || !pl.shown || pl.trail.length === 1) { while (pl.trail.length > 1 && pl.trail[1][0] <= now - LAG) pl.trail.shift(); pl.shown = pl.trail[0][1]; } S.pivot(pl.p.Character, pl.shown); };
+  // --- bolt: véletlen vásárlás és átöltözés, hibás kérésekkel; a végén mindenki kilép, és a mentésnek egyeznie kell
+  const ITEMS = ["thread", "hat", "lamplight", "mask", "shadow", "clock"], last = {}; let nextShop = 3, closing = 0, final = [];
+  // --wear: az első három játékosnak mentett ruhája van, és az elsőnél nyitva a bolt (képekhez)
+  const WEAR = process.argv.includes("--wear"); if (WEAR) ["hat", "mask", "clock"].forEach((id, i) => { const trail = ["thread", "lamplight", "shadow"][i]; store["player_" + (i + 1)] = { coins: 260, best: 7, owned: { [id]: true, [trail]: true }, wear: { Head: id, Trail: trail } }; });
+  const shop = () => { if (WEAR) { const g = players[0]?.find("PlayerGui")?.find("ShopGui"); if (g && time() > 1 && !g.find("Panel").p.Visible && g.find("Open").p.Visible) g.find("Open").ev.Activated.fire(); return; } if (time() < nextShop || !players.length) return; nextShop = time() + 0.7; const pl = players[Math.floor(random() * players.length)], ask = [...ITEMS, ...ITEMS, "x", 5, undefined][Math.floor(random() * 15)]; S.service("ReplicatedStorage").find("TownEvent").ev.OnServerEvent.fire(pl, "Shop", ask);
+    for (const p of players) { const a = p.attrs, own = (a.Owned ?? "").split(",").filter(Boolean), id = p.p.UserId; if (a.Coins < 0) errors.push("Mínusz pénz"); if (last[id]?.p === p && last[id].own.some((x) => !own.includes(x))) errors.push("Eltűnt egy megvett tárgy"); last[id] = { p, own }; for (const s of ["Head", "Trail"]) if (a[s] && !own.includes(a[s])) errors.push("Olyat visel, ami nincs meg neki");
+      const c = p.p.Character; if (c && time() - (p.since ?? 0) > 1) { const worn = [...c.desc()].filter((k) => k.attrs.Outfit && !k.dead); if (worn.some((k) => /^(Hat|Mask|Clock)/.test(k.name)) !== !!a.Head || worn.filter((k) => k.cls === "Trail").length !== (a.Trail ? 1 : 0)) errors.push(`${p.name}: a ruha nem egyezik (${a.Head}/${a.Trail})`); } } };
   const lives = (pl) => pl.p.Character?.find("Humanoid").p.Health > 0;
   // --- jövés-menés
   const present = (id) => players.some((p) => p.p.UserId === id), LINKS = process.argv.includes("--links") ? ["4", "rule=5"] : [undefined, "3", "rule=2", "5", "99", "abc", "4".repeat(60)]; let nextChaos = 6, nextId = 100; const gone = [], outToday = new Set();
@@ -56,6 +64,7 @@ export default function town(S) {
       else if (kind === "Caught") { per[title].lost++; const r = p.m.get("reason"); reasons[r] = (reasons[r] ?? 0) + 1; outToday.add(pl.p.UserId); if (!pl.clumsy && !pl.lazy && pl.round === days) unfair[r] = (unfair[r] ?? 0) + 1; if (time() - (pl.since ?? -99) < 5) errors.push(`${pl.name}: érkezés után ${(time() - pl.since).toFixed(1)} mp-cel elvitték`); if (CHAOS && random() < 0.4 && pl !== players[0]) S.at(random() * 2, () => { if (!players.includes(pl)) return; leave(pl); const id = pl.p.UserId; S.at(2, () => { if (!present(id)) { gone.splice(gone.indexOf(id), 1); join(id); } }); }); log(`*** ${pl.name}: ${r}`); pl.takenAt = time(); }
     },
     tick(dt) {
+      if (closing) return; shop();
       const p = attr("Phase");
       if (p !== phase) {
         if (p === "Break" && phase) { days++; if (actors().kids.length) errors.push("Ottmaradt a pályán: " + actors().kids.map((k) => k.name)); if (attr("Hunter") || attr("CanSmile") || attr("Freeze")) errors.push("Bent maradt egy állapot a nap végén"); for (const pl of players) if (lives(pl) && pos(rootOf(pl.p.Character)).Y > 10 && time() - (pl.takenAt ?? 0) > 3) errors.push(`${time().toFixed(1)}: ${pl.name} a toronyban ragadt`); }
@@ -70,11 +79,12 @@ export default function town(S) {
       else for (const pl of players) if (rootOf(pl.p.Character)) halt(pl);
       for (const npc of actors()?.kids.filter((k) => k.cls === "Model") ?? []) { const h = npc.find("Humanoid"), root = rootOf(npc); if (h.goal && !root.p.Anchored) { const y = pos(root).Y; walk(root, h.goal, h.p.WalkSpeed, dt); } }
     },
-    done: () => days >= DAYS,
+    done() { if (days < DAYS) return false; if (!closing) { closing = time() + 3; for (const pl of [...players]) { final.push([pl.p.UserId, { ...pl.attrs }, pl.since]); if (pl !== players[0]) leave(pl); } S.services.Players.ev.PlayerRemoving.fire(players[0]); } return time() > closing; },
     finish() {
-      console.log(`${DAYS} nap, ${players.length} játékos, seed ${arg("seed", 1)}, leghosszabb kör ${longest.toFixed(0)} mp`);
+      console.log(`${DAYS} nap, ${final.length} játékos, seed ${arg("seed", 1)}, leghosszabb kör ${longest.toFixed(0)} mp`);
       for (const [t, r] of Object.entries(per)) console.log(`  ${t}: túlélte ${r.won}, elvitték ${r.lost}`); if (CHAOS) console.log(`  beszállt ${stats.late}, túl későn jött ${stats.watched}, kilépett ${stats.left}, meghalt ${stats.died}, videós link ${stats.wishes} (várakozás napokban: ${waits.join(" ")})`); if (Object.keys(unfair).length) console.log("  ügyes botot vitt el: " + JSON.stringify(unfair)); for (const [r, n] of Object.entries(reasons)) console.log(`     ${n}x ${r}`);
-      if (!S.NOSAVE) for (const pl of players) { const s = store["player_" + pl.p.UserId]; if (time() - (pl.since ?? 0) > 60 && pl.attrs.Coins > 0 && (!s || s.coins > pl.attrs.Coins || s.coins < pl.attrs.Coins * 0.5 || s.best !== pl.attrs.Best)) errors.push(`Hibás mentés: ${pl.name} ${JSON.stringify(s)} / ${pl.attrs.Coins}`); }
+if (!S.NOSAVE && !process.argv.includes("--flaky")) for (const [id, a, since] of final) { if (time() - (since ?? 0) < 6) continue; const s = store["player_" + id] ?? { coins: 0, best: 0, owned: {} }; if (s.coins !== a.Coins || s.best !== a.Best || Object.keys(s.owned ?? {}).sort().join() !== a.Owned.split(",").filter(Boolean).sort().join() || (s.wear?.Head ?? "") !== a.Head || (s.wear?.Trail ?? "") !== a.Trail) errors.push(`Hibás mentés: ${id} ${JSON.stringify(s)} / ${JSON.stringify(a)}`); }
+      const kinds = {}; for (const e of S.sent) { const k = e[0] === "event" ? e[5] : e[0] === "step" ? "lépés " + e[2] : e[2]; kinds[k] = (kinds[k] ?? 0) + 1; } console.log("  mérés: " + JSON.stringify(kinds)); const lost = Object.values(per).reduce((n, r) => n + r.lost, 0), won = Object.values(per).reduce((n, r) => n + r.won, 0); if ((kinds["Result - Caught"] ?? 0) !== lost || (kinds["Result - Survived"] ?? 0) !== won) errors.push(`A mérés nem egyezik: ${won}/${lost}`);
     },
   };
 }

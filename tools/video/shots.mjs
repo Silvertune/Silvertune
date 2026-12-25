@@ -1,5 +1,5 @@
 // A videóvázlatok képsorai. Egy kép: d = hossz (mp), say = felirat (több darab is lehet), cam = [honnan, hova, látószög],
-// put = [ki, x, z, merre néz (fok), { walk, size, face, point, y }]; 0 fok = -Z, 180 = +Z, 90 = -X, -90 = +X felé.
+// put = [ki, x, z, merre néz (fok), { walk, size, face, point, wave, nod (fej: - le, + fel), lean (dőlés, - előre), flip, y }]; flip a képen is: fejjel lefelé; 0 fok = -Z, 180 = +Z, 90 = -X, -90 = +X felé.
 const mix = (a, b, k) => a + (b - a) * k, ease = (k) => k * k * (3 - 2 * k), step = 7.5;
 const move = (a, b) => (t, k) => [a[0].map((v, i) => mix(v, b[0][i], ease(k))), a[1].map((v, i) => mix(v, b[1][i], ease(k))), mix(a[2] ?? 60, b[2] ?? 60, k)];
 const steps = (d) => [...Array(Math.floor(d / .42))].map((_, i) => [i * .42 + .1, "step"]);
@@ -7,6 +7,7 @@ const END = (say, mood = "dusk") => ({ d: 3.2, mood, say, title: true, cam: move
 // Körbe járó szomszédok a téren
 const crowd = (t, who, stop) => who.map((n, i) => { const a = i / who.length * 6.283 + (stop ?? t) * .32, r = 14.5 + i % 2 * 2; return [n, Math.cos(a) * r, Math.sin(a) * r, Math.atan2(Math.sin(a), -Math.cos(a)) * 57.3, { walk: stop === undefined ? t * step + i : 0 }]; });
 const ALL = ["N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9"], ROW = (f) => ALL.map((n, i) => [n, -12.25 + i * 3.5, -44 - (i % 2) * 2.4, 180, f?.(n, i) ?? {}]);
+const NINE = ["N2", "N3", "N4", "N5", "N1", "N6", "N7", "N8", "N9"].map((n, i) => [n, (i % 3 - 1) * 4.3, -40 - Math.floor(i / 3) * 3.6, 180]);
 
 export const SHOTS = {
   // --- ikon és borítóképek (frame = méret képpontban)
@@ -61,5 +62,56 @@ export const SHOTS = {
     { d: 4.4, say: ["Today I checked everyone.", "They were all normal."], cam: move([[-13, 5, -36.5], [-13, 4.4, -45], 46], [[13, 5, -36.5], [13, 4.4, -45], 46]), put: () => ROW(), sfx: steps(4.4) },
     { d: 4.4, mood: "dusk", say: ["Then I noticed", "they were all pointing at me."], hot: true, cam: move([[0, 5, -32], [0, 4.4, -45], 62], [[0, 5, -35.5], [0, 4.6, -45], 60]), at: (t) => ({ red: t > 1.4 }), put: (t) => ROW(() => ({ point: t > 1.4 })), sfx: [[0, "rise"], [1.5, "hit"], [2.5, "heart"], [3.3, "heart"]] },
     END("Can you find it?"),
+  ],
+  // --- csatornaépítő videók: önálló történetek, a játékot nem említik, a végük visszavezet az elejére
+  6: [
+    { d: 2.8, board: "DON'T LOOK UP", say: "In this town, nobody looks up.", cam: (t) => [[-14 + t * 5, 5, -33.5], [-14 + t * 5, 4, -43], 56], put: (t) => [["N1", -14 + t * 5, -42, -90, { walk: t * step, nod: -.45 }], ["N4", -18.5 + t * 5, -45, -90, { walk: t * step + 1, nod: -.45 }], ["N7", -10.5 + t * 5, -46, -90, { walk: t * step + 2, nod: -.45 }]], sfx: [[0, "hit"], ...steps(2.8)] },
+    { d: 4.4, say: ["Tourists do.", "That's how we know they're new."], cam: move([[4, 2.6, -34], [0, 5.6, -43], 58], [[3, 2.6, -36], [0, 5.8, -43], 50]), put: (t) => [["N6", 0, -43, 180, { nod: .55 }], ["N2", -12 + t * 4.6, -46.5, -90, { walk: t * step, nod: -.45 }], ["N8", 13 - t * 4.6, -48.5, 90, { walk: t * step, nod: -.45 }]], sfx: steps(4.4) },
+    { d: 4.2, say: ["My sister looked up once.", "Only for a second."], cam: move([[-17, 19, -37], [-17, 3, -43], 46], [[-17, 13, -38.6], [-17, 3.4, -43], 42]), put: (t) => [["N3", -17, -43, 180, { size: .75, nod: mix(-.45, .8, ease(Math.max(0, Math.min(1, (t - 1.4) / .6)))) }]], sfx: [[1.6, "rise"]] },
+    { d: 4.6, mood: "dusk", flip: true, say: ["She said there's another town up there.", "Upside down."], hot: true, cam: move([[30, 13, -31], [2, 5, -52], 62], [[16, 11, -32], [-6, 5, -53], 58]), sfx: [[0, "bell"], [2.6, "heart"], [3.6, "heart"]] },
+    { d: 3.4, mood: "dusk", flip: true, say: "And someone was waving at her.", cam: move([[0, 9, -20], [0, 4, -43], 50], [[0, 7, -27], [0, 4.2, -43], 44]), put: (t) => [["N1", 0, -43, 180, { wave: t, face: "none" }]], sfx: [[0, "hit"], [1.4, "heart"], [2.4, "heart"]] },
+    { d: 3, mood: "night", say: "Last night, I looked up too.", cam: move([[3, 4, -36], [0, 5, -43], 48], [[2, 3.6, -37.4], [0, 5.4, -43], 40]), put: (t) => [["N1", 0, -43, 180, { nod: mix(-.45, .7, ease(Math.min(1, t / 1.4))) }]], at: () => ({ lights: [[3, 7, -36]] }), sfx: [[0, "heart"], [1, "heart"], [1.8, "rise"]] },
+    { d: 2.6, mood: "night", flip: true, red: true, say: "It was me up there.", hot: true, cam: move([[0, 5, -34], [0, 4.8, -43], 46], [[0, 5, -37], [0, 5, -43], 40]), put: [["N1", 0, -43, 180]], at: () => ({ lights: [[2, 7, -36]] }), sfx: [[0, "hit"], [1.2, "heart"], [2, "heart"]] },
+    { d: 3, mood: "night", say: "And he let go.", hot: true, cam: move([[0, 2.4, -28], [0, 30, -38], 62], [[0, 2.4, -28], [0, 28, -38], 62]), put: (t) => [["N1", 0, -33, 180, { flip: true, y: 44 - 9.6 * Math.max(0, t - .7) ** 2, walk: t * 9 }]], at: (t) => ({ lights: [[0, 42 - 9.6 * Math.max(0, t - .7) ** 2, -27]], fade: t > 2.75 ? 1 : 0 }), sfx: [[.4, "rise"], [2.75, "hit"]] },
+  ],
+  7: [
+    { d: 3, board: "COUNT EVERY NIGHT", mood: "night", say: "In this town, we count the neighbours every night.", cam: move([[-9, 11, -23], [0, 3.6, -43], 58], [[3, 11, -23], [0, 3.6, -43], 58]), put: () => NINE, sfx: [[0, "bell"]] },
+    { d: 3, mood: "night", say: "There are always nine.", cam: move([[0, 14, -24], [0, 3, -43], 56], [[0, 13, -25], [0, 3, -43], 56]), put: () => NINE, sfx: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [i / 3, "step"]) },
+    { d: 3.2, mood: "night", say: ["Last night,", "I counted ten."], hot: true, cam: move([[0, 25, -31], [0, 3, -43], 52], [[0, 22, -32], [0, 3, -43], 50]), put: () => NINE, sfx: [[1.2, "hit"], [2.2, "heart"]] },
+    ...[["I checked every face.", "N4"], ["I knew them.", "N7"], ["All of them.", "N9"]].map(([say, n], i) => ({ d: 1.5, mood: "night", say, cam: move([[1.6, 5, -37], [0, 4.7, -43], 42], [[.8, 5, -38], [0, 4.8, -43], 36]), at: () => ({ lights: [[4, 9, -31]] }), put: [[n, 0, -43, 180], ["N2", -4.4 + i, -47, 180], ["N5", 4 + i, -47.5, 180]], sfx: [[0, "step"]] })),
+    { d: 3.2, mood: "night", say: "So I asked my neighbour to count.", cam: move([[-6, 9.5, -25], [0, 3.8, -42], 58], [[-5, 9, -26], [0, 3.8, -42], 56]), put: () => [["N3", -2.6, -34, -12, { point: true }], ...NINE.filter(([n]) => n !== "N3")], sfx: [[.4, "step"]] },
+    ...["Seven.", "Eight.", "Nine."].map((say, i) => ({ d: .9, mood: "night", say, cam: [[-1 + i, 5, -37.6], [0, 4.6, -43], 38], at: () => ({ lights: [[4, 9, -31]] }), put: [[["N8", "N6", "N2"][i], 0, -43, 180]], sfx: [[0, "knock"]] })),
+    { d: 3.4, mood: "night", say: ["Then she looked at me.", "And stepped back."], cam: move([[0, 5, -34], [0, 4.6, -41], 46], [[0, 5, -34], [0, 4.6, -43], 46]), at: () => ({ lights: [[4, 9, -29]] }), put: (t) => [["N3", 0, -40 - Math.max(0, t - 1.7) * 2.2, 180, { walk: t > 1.7 ? -t * 5 : 0 }]], sfx: [[0, "heart"], [1, "heart"], [1.8, "step"], [2.3, "step"], [2.8, "step"]] },
+    { d: 3.4, mood: "night", red: true, hot: true, say: "\"Who are you?\"", cam: move([[0, 10, -25], [0, 3.8, -42], 58], [[0, 8, -28], [0, 4, -42], 56]), put: (t) => NINE.map(([n, x, z, d]) => [n, x, z, d, { point: t > .5 }]), sfx: [[0, "rise"], [.5, "hit"], [1.6, "heart"], [2.4, "heart"]] },
+  ],
+  8: [
+    { d: 2.8, board: "WAVE BACK", say: "In this town, you always wave back.", cam: move([[3, 5, -34], [0, 4.6, -43], 48], [[2, 5, -36], [0, 4.8, -43], 42]), put: (t) => [["N1", 0, -43, 180, { wave: t }]], sfx: [[0, "hit"]] },
+    { d: 4.6, say: ["Every morning, a man waves", "from the end of the street."], cam: move([[31, 6.4, -40], [-40, 3, -43], 44], [[29, 6, -40.4], [-40, 3.4, -43], 30]), put: (t) => [["N1", 21, -43.6, 90, { wave: t }], ["N5", -36, -42.4, -90, { wave: t + 1, face: "none" }]], sfx: [[1.6, "heart"], [2.8, "heart"]] },
+    { d: 3.4, say: ["I forgot once.", "Just once."], cam: (t) => [[13 - t * 3, 5, -36.5], [8 - t * 3, 4.6, -44], 54], put: (t) => [["N1", 9 - t * 3, -43, 180, { walk: t * step, nod: -.4 }]], sfx: steps(3.4) },
+    { d: 3.6, say: ["The next day,", "he was one house closer."], cam: move([[27, 5.6, -40.6], [-20, 3.6, -43], 32], [[26, 5.6, -40.8], [-20, 3.6, -43], 28]), put: (t) => [["N5", -20, -42.6, -90, { wave: t, face: "none" }]], sfx: [[1.6, "hit"], [2.6, "heart"]] },
+    { d: 1.7, mood: "dusk", say: "Then one more.", cam: [[26, 5.6, -40.8], [-6, 4, -43], 30], put: (t) => [["N5", -2, -42.6, -90, { wave: t, face: "none" }]], sfx: [[0, "hit"]] },
+    { d: 1.7, mood: "night", say: "And one more.", hot: true, cam: [[26, 5.4, -40.8], [10, 4.6, -42.8], 32], put: (t) => [["N5", 15, -42.4, -90, { wave: t, face: "none" }]], at: () => ({ lights: [[20, 7, -38]] }), sfx: [[0, "hit"], [.9, "heart"]] },
+    { d: 3.6, say: ["This morning,", "he was gone."], cam: move([[27, 5.6, -40.6], [-20, 3.6, -43], 40], [[25, 5.6, -40.8], [-20, 3.6, -43], 34]), sfx: [[.5, "step"]] },
+    { d: 4.2, mood: "dusk", red: true, hot: true, say: ["But my arm", "is still waving."], cam: move([[-.8, 5.2, -29], [-.6, 4.8, -43], 46], [[-.4, 5.4, -31.5], [-.1, 5.4, -43], 46]), at: (t) => ({ lights: [[-3, 7, -36]] }), put: (t) => [["N1", 0, -42, 180, { wave: t }], ...(t > 1.9 ? [["N5", 1.7, -45, 180, { face: "none", size: 1.4, wave: t }]] : [])], sfx: [[0, "heart"], [1, "heart"], [1.9, "hit"], [2.9, "heart"], [3.6, "heart"]] },
+  ],
+  9: [
+    { d: 3, board: "DO NOT LIE", say: "In this town, every lie makes you smaller.", cam: [[.6, 5, -29.5], [.1, 3.6, -43], 50], put: (t) => [["N2", -2.2, -43, 180, { size: [1, .8, .62][Math.min(2, Math.floor(t))] }], ["N4", 2.4, -43.2, 180]], sfx: [[0, "hit"], [1, "knock"], [2, "knock"]] },
+    { d: 4.2, say: ["My neighbour says he's fine.", "He says it every day."], cam: move([[-3, 4, -35], [-1, 2.6, -43], 48], [[-1.4, 2.4, -37.4], [-1, 1.6, -43], 42]), put: () => [["N1", 1.9, -43, 100, { nod: -.5 }], ["N6", -1.6, -42.6, 180, { size: .34 }]], sfx: [[2.2, "step"]] },
+    { d: 3.6, say: ["The mayor", "fits in my pocket."], cam: move([[-17.2, 1.1, -38.8], [-17.1, .8, -43], 42], [[-17.2, .8, -40], [-17.1, .6, -43], 38]), put: () => [["N7", -17.4, -42.6, 180, { size: .13 }], ["N1", -16, -43, 180]], sfx: [[1.4, "knock"]] },
+    { d: 4.4, say: ["I have never lied.", "Not once."], cam: [[0, 5, -34], [0, 3.8, -43], 46], put: (t) => [["N1", 0, -43, 180, { size: t < 1.9 ? 1 : mix(1, .6, ease(Math.min(1, (t - 1.9) / .8))) }]], sfx: [[1.9, "rise"], [2.8, "knock"]] },
+    { d: 4.4, mood: "dusk", hot: true, say: ["But there is one man", "who only keeps growing."], cam: move([[20, 4, -38], [-22, 9, -46], 58], [[17, 3.4, -38.6], [-22, 11, -46], 54]), put: (t) => [["Warden", -30 + t * 3, -42, -90, { size: 2.1, walk: t * 2.6 }], ["N4", 4 + t * 4, -44, -90, { walk: t * step }]], sfx: [[.3, "hit"], [1.5, "heart"], [2.6, "hit"], [3.7, "heart"]] },
+    { d: 4, mood: "dusk", say: ["He always tells the truth.", "So nobody asks him anything."], cam: move([[0, 5, -27], [0, 7, -46], 58], [[0, 5, -29], [0, 8, -46], 58]), put: () => [["Warden", 0, -47, 180, { size: 1.9 }], ["N8", -2.7, -36.6, 180, { nod: -.5 }], ["N3", 2.7, -37, 180, { nod: -.5 }]], sfx: [[.4, "heart"], [1.6, "heart"], [2.8, "heart"]] },
+    { d: 3, mood: "night", say: "Last night, he bent down to me.", cam: move([[1.6, 4, -30], [0, 14, -46], 54], [[.6, 4, -30], [0, 15, -44], 46]), put: (t) => [["Warden", 0, -46, 180, { size: 1.9, lean: -.38 * ease(Math.min(1, t / 2.4)) }]], at: () => ({ lights: [[3, 12, -36]] }), sfx: [[0, "rise"], [1, "heart"], [2, "heart"]] },
+    { d: 2.2, mood: "night", red: true, hot: true, say: "\"Run.\"", cam: move([[0, 15.4, -34], [0, 16.8, -46], 40], [[0, 15.6, -36.6], [0, 16.8, -46], 36]), put: () => [["Warden", 0, -46, 180, { size: 1.9 }]], at: (t) => ({ lights: [[4, 19, -33]], fade: t > 2 ? 1 : 0 }), sfx: [[0, "hit"], [.9, "heart"], [1.5, "heart"]] },
+  ],
+  10: [
+    { d: 3.2, board: "WELCOME HOME", say: "In this town, you wake up in a different house every day.", cam: move([[-34, 7, -36], [-42, 5, -56], 58], [[-38, 6, -41], [-42, 4.8, -56], 52]), put: (t) => [["N1", -42, -53.4 + Math.min(t, 1.6) * 1.6, 180, { walk: t < 1.6 ? t * step : 0 }]], sfx: [[0, "bell"], [.5, "step"], [.9, "step"]] },
+    ...[["New door.", 0, 0x3a68be, []], ["New family.", 42, 0xf0ba3c, ["N4", "N3"]], ["Same smile.", 0, 0xe878a4, ["N7", "N9"]]].map(([say, x, c, l], i) => ({ d: 1.4, say, cam: move([[x + 1.4, 5.4, -40], [x, 4.4, -53], 52], [[x + .7, 5.4, -41.4], [x, 4.4, -53], 50]), at: () => ({ doors: { ["House" + (x ? 3 : 2)]: c } }), put: () => [["N1", x, -52, 180], ...l.map((n, j) => [n, x + (j ? 2.9 : -2.9), -53, 180, { size: n === "N3" ? .62 : 1 }])], sfx: [[0, "knock"]] })),
+    { d: 2.2, say: "On Monday, I was a father.", cam: move([[4, 5, -34], [0, 3.8, -43], 46], [[3.4, 5, -35], [0, 3.8, -43], 44]), put: () => [["N1", -1.4, -43, 180], ["N3", 1.8, -42.6, 180, { size: .6 }]], sfx: [[0, "step"]] },
+    { d: 2.6, say: "On Tuesday, I was somebody's son.", cam: move([[4, 5, -34], [0, 3.8, -43], 46], [[3.4, 5, -35], [0, 3.8, -43], 44]), put: () => [["N8", -1.4, -43, 180], ["N1", 1.8, -42.6, 180, { size: .6 }]], sfx: [[0, "step"], [.5, "knock"]] },
+    { d: 3.6, mood: "dusk", say: ["But nobody talks about", "the black door."], hot: true, cam: move([[-34, 5.4, -19], [-56, 4.8, -21], 54], [[-41, 5, -20.4], [-56, 4.6, -21], 44]), sfx: [[0, "heart"], [1.2, "heart"], [1.9, "hit"], [2.9, "heart"]] },
+    { d: 4, mood: "dusk", say: ["Whoever wakes up there", "isn't in any house the next day."], cam: move([[-30, 6.4, -20], [-56, 5.4, -21], 56], [[-34, 6, -20], [-56, 5.6, -21], 52]), put: (t) => t > 2.2 ? [["Warden", -51.6, -21, -90]] : [], sfx: [[.4, "step"], [2.2, "hit"], [3.2, "heart"]] },
+    { d: 4.2, mood: "night", say: ["Today I woke up,", "and my door was black."], cam: move([[3, 5.4, -40], [0, 4.4, -56], 52], [[1.4, 5, -45], [0, 4.6, -56], 46]), at: () => ({ doors: { House2: 0x17151f }, lights: [[5, 9, -43]] }), put: () => [["N1", -.6, -51.6, 0, { nod: -.1 }]], sfx: [[0, "rise"], [2, "hit"], [3, "heart"]] },
+    { d: 3.8, mood: "night", red: true, hot: true, say: ["And someone was locking it", "from the outside."], cam: move([[6.4, 5.4, -36], [0, 6, -54], 54], [[4.6, 5.4, -39], [0, 6, -54], 52]), at: (t) => ({ doors: { House2: 0x17151f }, lights: [[5, 9, -43]], fade: t > 3.6 ? 1 : 0 }), put: () => [["Warden", 0, -52, 0]], sfx: [[.4, "knock"], [.9, "knock"], [1.7, "hit"], [2.6, "heart"], [3.3, "heart"]] },
   ],
 };

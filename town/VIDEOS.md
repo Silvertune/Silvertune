@@ -3,6 +3,8 @@
 Mindegyik álló kép (9:16), 20–35 másodperc. **Say** = amit a mesélő mond, **Show** = ami látszik.
 A magyar sor csak neked segít, a videóba nem kell.
 
+Csatornaépítő videók játékreklám nélkül: [CHANNEL.md](CHANNEL.md).
+
 **Felvétel a játékban:** Play előtt futtasd a parancssorban, így mindig a kívánt szabály jön, felirat nélkül:
 
 ```lua

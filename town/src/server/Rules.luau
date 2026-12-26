@@ -1,11 +1,12 @@
 --!nonstrict
--- Az öt szabály. Mindegyik ugyanazt a felületet adja a Main szkriptnek:
+-- Az első öt szabály; a többi a MoreRules-ban van. Mindegyik ugyanazt a felületet adja a Main szkriptnek:
 --   Title, Hint, Twist (a csavar felirata), Duration, Clock (napszak),
 --   TwistAt (a kör hányad részénél jön a csavar; alapból 0.45)
 --   start(ctx), step(ctx, dt), twist(ctx), finish(ctx), join(ctx, p): p menet közben szállt be (elhagyható)
+--   act(ctx, p): p megnyomta a szabály gombját (elhagyható)
 --   JoinTime: legalább ennyi hátralévő időnél lehet még beszállni (alapból Config.JoinTime)
 -- ctx: map, living(), fill(p, dt, idő, ok), drain(p, dt), catch(p, ok), toast(...), sound(...),
---      setGoal(p, szöveg), protected(p): most érkezett, még nem bántható,
+--      setGoal(p, szöveg), setDanger(p, 0-1), protected(p): most érkezett, még nem bántható,
 --      timeLeft: a körből hátralévő idő, folder (ide kerülnek a kör végén törlendő szereplők)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,50 +15,8 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local Figures = require(script.Parent:WaitForChild("Figures"))
 local Walker = require(script.Parent:WaitForChild("Walker"))
 
-local function flatDistance(a: Vector3, b: Vector3): number
-	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
-end
-
-local function pick(list)
-	return list[math.random(#list)]
-end
-
-local function shuffled(count: number): { number }
-	local order = {}
-	for index = 1, count do
-		order[index] = index
-	end
-	for index = count, 2, -1 do
-		local other = math.random(index)
-		order[index], order[other] = order[other], order[index]
-	end
-	return order
-end
-
--- A legközelebbi élő játékos, akire a feltétel igaz.
-local function nearest(ctx, position: Vector3, accept)
-	local best, distance = nil, math.huge
-	for _, person in ctx.living() do
-		local far = flatDistance(person.root.Position, position)
-		if far < distance and (not accept or accept(person)) then
-			best, distance = person, far
-		end
-	end
-	return best, distance
-end
-
--- Messze kezd mindenkitől, hogy ne a játékosok nyakába érkezzen.
-local function farPoint(ctx): Vector3
-	local best, bestDistance = ctx.map.walkPoints[1], -1
-	for _ = 1, 8 do
-		local point = pick(ctx.map.walkPoints)
-		local _, distance = nearest(ctx, point)
-		if distance > bestDistance and distance < math.huge then
-			best, bestDistance = point, distance
-		end
-	end
-	return best
-end
+local Common = require(script.Parent:WaitForChild("Common"))
+local flatDistance, pick, shuffled, nearest, farPoint = Common.flatDistance, Common.pick, Common.shuffled, Common.nearest, Common.farPoint
 
 -------------------------------------------------------------------------------
 -- 1. Tilos megállni
@@ -525,4 +484,8 @@ function Neighbour.finish(ctx)
 	workspace:SetAttribute("Hunter", nil)
 end
 
-return { Stop, Shadow, Smile, Knock, Neighbour }
+local rules = { Stop, Shadow, Smile, Knock, Neighbour }
+for _, rule in require(script.Parent:WaitForChild("MoreRules")) do
+	table.insert(rules, rule)
+end
+return rules

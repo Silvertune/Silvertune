@@ -75,6 +75,11 @@ te pedig látod, melyik videó hozta a játékosokat.
 | Everyone must smile | `3` |
 | Never knock twice | `4` |
 | One neighbour isn't human | `5` |
+| Nobody looks up | `6` |
+| We count the neighbours | `7` |
+| Always wave back | `8` |
+| Every lie makes you smaller | `9` |
+| A different house every day (fekete ajtó) | `10` |
 
 3. **Generate link**, és ez a link megy a videó leírásába és a profilodba.
 

@@ -4,7 +4,7 @@
 -- Aki menet közben érkezik, azonnal beszáll a folyó napba, ha van még belőle elég.
 --
 -- Próbához és videózáshoz (Play előtt, a parancssorban):
---   workspace:SetAttribute("Rule", 2)        mindig ez a szabály jön (1-5), nil: véletlen
+--   workspace:SetAttribute("Rule", 2)        mindig ez a szabály jön (1-10), nil: véletlen
 --   workspace:SetAttribute("FilmMode", true) eltünteti a feliratokat
 
 local Lighting = game:GetService("Lighting")
@@ -52,17 +52,17 @@ local function setClock(hour: number)
 	local night = hour > 19
 	Lighting.ClockTime = hour
 	Lighting.Brightness = if night then 0.6 else 1.6
-	Lighting.Ambient = if night then Color3.fromRGB(34, 34, 58) else Color3.fromRGB(74, 58, 78)
-	Lighting.OutdoorAmbient = if night then Color3.fromRGB(44, 48, 84) else Color3.fromRGB(116, 92, 112)
+	Lighting.Ambient = if night then Color3.fromRGB(34, 34, 58) else Color3.fromRGB(78, 56, 84)
+	Lighting.OutdoorAmbient = if night then Color3.fromRGB(44, 48, 84) else Color3.fromRGB(122, 90, 118)
 	Lighting.ExposureCompensation = if night then -0.1 else -0.25
-	Lighting.FogColor = if night then Color3.fromRGB(16, 16, 34) else Color3.fromRGB(150, 104, 122)
+	Lighting.FogColor = if night then Color3.fromRGB(26, 18, 48) else Color3.fromRGB(172, 108, 136)
 	Lighting.FogStart = if night then 40 else 70
 	Lighting.FogEnd = if night then 190 else 330
 end
 
 local grade = Instance.new("ColorCorrectionEffect")
-grade.Saturation = 0.08
-grade.Contrast = 0.08
+grade.Saturation = 0.14
+grade.Contrast = 0.1
 grade.TintColor = Color3.fromRGB(255, 244, 240)
 grade.Parent = Lighting
 local bloom = Instance.new("BloomEffect")
@@ -108,6 +108,7 @@ local function setAlive(person, alive: boolean)
 	person.player:SetAttribute("Danger", 0)
 	person.player:SetAttribute("Smile", false)
 	person.player:SetAttribute("Watched", false)
+	person.player:SetAttribute("Waving", false)
 	person.player:SetAttribute("Goal", "")
 end
 
@@ -247,6 +248,8 @@ for _, player in Players:GetPlayers() do
 	addPlayer(player)
 end
 
+local ctx = { map = map, folder = actors, state = nil, allDone = false, timeLeft = 0 } -- lentebb telik meg
+
 local ITEMS = {}
 for _, item in Items do
 	ITEMS[item.Id] = item
@@ -273,6 +276,14 @@ local function shop(player: Player, person, item)
 end
 
 event.OnServerEvent:Connect(function(player, kind, value)
+	if kind == "Look" and (value == "down" or value == "up" or value == "level") then
+		player:SetAttribute("Look", value) -- merre néz a kamerája
+	elseif kind == "Act" and phase == "Round" and today and today.rule.act then
+		local person = ctx.find(player)
+		if person then
+			today.rule.act(ctx, person)
+		end
+	end
 	if kind == "Shop" and people[player] and type(value) == "string" and ITEMS[value] then
 		shop(player, people[player], ITEMS[value])
 	end
@@ -285,8 +296,6 @@ end)
 -------------------------------------------------------------------------------
 -- Amit a szabályok használhatnak
 -------------------------------------------------------------------------------
-
-local ctx = { map = map, folder = actors, state = nil, allDone = false, timeLeft = 0 }
 
 function ctx.living()
 	local list = {}
@@ -335,6 +344,11 @@ end
 
 local function showDanger(person)
 	person.player:SetAttribute("Danger", math.floor(person.danger * 20 + 0.5) / 20)
+end
+
+function ctx.setDanger(person, danger: number)
+	person.danger = math.clamp(danger, 0, 1)
+	showDanger(person)
 end
 
 function ctx.catch(person, reason: string)
@@ -479,7 +493,7 @@ local function nextRule()
 	if type(forced) == "number" and Rules[forced] then
 		return Rules[forced]
 	end
-	-- Mind az öt sorra kerül, mielőtt bármelyik ismétlődne.
+	-- Mindegyik sorra kerül, mielőtt bármelyik ismétlődne.
 	if #order == 0 then
 		local first = if lastRule then nil else Config.FirstRule
 		for index = 1, #Rules do
@@ -682,7 +696,7 @@ local function cleanUp(problem)
 	ctx.state = nil
 	letters = {}
 	actors:ClearAllChildren()
-	for _, name in { "Hunter", "CanSmile", "Freeze" } do
+	for _, name in { "Hunter", "CanSmile", "CanWave", "Freeze", "Sky" } do
 		workspace:SetAttribute(name, nil)
 	end
 	setClock(17.7)

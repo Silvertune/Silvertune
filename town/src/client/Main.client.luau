@@ -192,7 +192,7 @@ local function layout()
 	under += 6 + 12 * scale
 
 	toast.TextSize = 32 * scale * (if portrait then 0.8 else 1)
-	toastY = math.max(view.Y * 0.2, under + 8)
+	toastY = math.max(view.Y * 0.2, under + (if onTouch and portrait then 48 else 8)) -- álló telefonon a pénz alá
 	toast.Position = UDim2.new(0.5, 0, 0, toastY)
 
 	cardScale.Scale = scale
@@ -253,9 +253,13 @@ local function update()
 	barStroke.Color = if danger > 0 or freeze then STYLES.danger else STYLES.rule
 
 	local smiling = player:GetAttribute("Smile") == true
-	smileButton.Visible = alive and workspace:GetAttribute("CanSmile") == true
-	smileButton.Text = if smiling then ":D" elseif onTouch then "SMILE" elseif UserInputService.KeyboardEnabled then "SMILE [F]" else "SMILE [Y]"
-	smileButton.BackgroundColor3 = if smiling then STYLES.good elseif player:GetAttribute("Watched") then STYLES.danger else STYLES.rule
+	-- Ugyanaz a gomb mosolyog és integet; egyszerre csak az egyikre van szükség.
+	local waves = workspace:GetAttribute("CanWave") == true
+	local verb = if waves then "WAVE" else "SMILE"
+	smileButton.Visible = alive and phase == "Round" and (waves or workspace:GetAttribute("CanSmile") == true)
+	smileButton.Text = if smiling then ":D" elseif onTouch then verb elseif UserInputService.KeyboardEnabled then verb .. " [F]" else verb .. " [Y]"
+	smileButton.BackgroundColor3 = if smiling then STYLES.good elseif player:GetAttribute("Watched") or player:GetAttribute("Waving") then STYLES.danger else STYLES.rule
+	energy.Visible = not waves
 	smileStroke.Thickness = if smiling then 5 else 3
 	energy.Size = UDim2.new(player:GetAttribute("SmileEnergy") or 1, -48, 0, 6)
 
@@ -263,16 +267,18 @@ local function update()
 	gui.Enabled = workspace:GetAttribute("FilmMode") ~= true
 end
 
-for _, name in { "Phase", "RuleTitle", "TimeLeft", "Freeze", "CanSmile", "FilmMode" } do
+for _, name in { "Phase", "RuleTitle", "TimeLeft", "Freeze", "CanSmile", "CanWave", "FilmMode" } do
 	workspace:GetAttributeChangedSignal(name):Connect(update)
 end
-for _, name in { "Alive", "Danger", "Goal", "Smile", "SmileEnergy", "Watched", "Streak", "Best", "Coins" } do
+for _, name in { "Alive", "Danger", "Goal", "Smile", "SmileEnergy", "Watched", "Waving", "Streak", "Best", "Coins" } do
 	player:GetAttributeChangedSignal(name):Connect(update)
 end
 update()
 
 local function toggleSmile()
-	if smileButton.Visible then
+	if smileButton.Visible and workspace:GetAttribute("CanWave") then
+		event:FireServer("Act")
+	elseif smileButton.Visible then
 		event:FireServer("Smile", player:GetAttribute("Smile") ~= true)
 	end
 end
@@ -280,6 +286,29 @@ smileButton.Activated:Connect(toggleSmile)
 UserInputService.InputBegan:Connect(function(input, handled)
 	if not handled and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY) then
 		toggleSmile()
+	end
+end)
+
+-- "Senki sem néz fel": a szerver csak innen tudhatja, merre néz a kamera.
+task.spawn(function()
+	local sent = nil
+	while true do
+		task.wait(0.1)
+		if workspace:GetAttribute("Sky") then
+			local tilt = workspace.CurrentCamera.CFrame.LookVector.Y
+			local look = "level"
+			if tilt < (if sent == "down" then -0.42 else -0.5) then -- kis ráhagyás, hogy ne villogjon
+				look = "down"
+			elseif tilt > (if sent == "up" then 0.08 else 0.15) then
+				look = "up"
+			end
+			if look ~= sent then
+				sent = look
+				event:FireServer("Look", look)
+			end
+		else
+			sent = nil
+		end
 	end
 end)
 

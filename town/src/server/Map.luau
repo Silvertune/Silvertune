@@ -185,19 +185,29 @@ local function buildLamp(parent: Instance, index: number, x: number, z: number)
 	local bulb = Shapes.rod(folder, "Bulb", "y", 1.8, 1.4, Vector3.new(x, 11.9, z), GLOW, M.Neon)
 	Shapes.rod(folder, "Cap", "y", 0.4, 2.2, Vector3.new(x, 13, z), DARK, M.Metal)
 	Shapes.egg(folder, "Tip", Vector3.new(0.7, 1, 0.7), Vector3.new(x, 13.5, z), DARK, M.Metal)
+	local halo = Shapes.egg(folder, "Halo", Vector3.new(4.6, 4.6, 4.6), Vector3.new(x, 11.9, z), GLOW, M.Neon)
+	halo.Transparency = 0.86
+	halo.CastShadow = false
 	local glow = light(bulb, GLOW, 24, 1.6)
 	-- Fényfolt a földön: pontosan mutatja, meddig veszélyes a fény.
 	local pool = Shapes.rod(folder, "Pool", "y", 0.1, 22, Vector3.new(x, 0.34, z), GLOW, M.Neon)
 	pool.Transparency = 1
 	pool.CastShadow = false
-	return { position = Vector3.new(x, 3, z), bulb = bulb, light = glow, pool = pool }
+	return { position = Vector3.new(x, 3, z), bulb = bulb, halo = halo, light = glow, pool = pool }
 end
 
 local function buildTree(parent: Instance, x: number, z: number, size: number, dark: number)
 	local leaf = rgb(92, 128, 84):Lerp(rgb(26, 30, 48), dark)
-	Shapes.rod(parent, "Trunk", "y", 6 * size, 1.4 * size, Vector3.new(x, 3 * size, z), WOOD:Lerp(DARK, dark), M.Wood)
-	Shapes.egg(parent, "Leaves", Vector3.new(9, 7, 9) * size, Vector3.new(x, 8 * size, z), leaf)
-	Shapes.egg(parent, "Leaves", Vector3.new(6.5, 6, 6.5) * size, Vector3.new(x + 1 * size, 11 * size, z - 0.8 * size), leaf:Lerp(WHITE, 0.07))
+	local lift = if dark < 0.5 then 2.5 else 0 -- a városban ne lógjon a lomb a játékosok kamerája elé
+	Shapes.rod(parent, "Trunk", "y", 6 * size + lift, 1.4 * size, Vector3.new(x, 3 * size + lift / 2, z), WOOD:Lerp(DARK, dark), M.Wood)
+	Shapes.egg(parent, "Leaves", Vector3.new(9, 7, 9) * size, Vector3.new(x, 8 * size + lift, z), leaf)
+	Shapes.egg(parent, "Leaves", Vector3.new(6.5, 6, 6.5) * size, Vector3.new(x + 1 * size, 11 * size + lift, z - 0.8 * size), leaf:Lerp(WHITE, 0.07))
+	if dark < 0.5 then -- csak a városban álló fák kapnak több lombot, az erdő messze van
+		for clump = 1, 5 do
+			local angle = clump * 1.26 + x
+			Shapes.egg(parent, "Leaves", Vector3.new(4.6, 4, 4.6) * size, Vector3.new(x + math.cos(angle) * 3.4 * size, (7.4 + clump % 3 * 1.5) * size + lift, z + math.sin(angle) * 3.4 * size), leaf:Lerp(if clump % 2 == 0 then rgb(150, 160, 90) else DARK, 0.16))
+		end
+	end
 end
 
 local function buildTower(parent: Instance)
@@ -327,6 +337,22 @@ function Map.build(parent: Instance)
 		end
 	end
 
+	-- Fűcsomók és lehullott levelek, az utakon és a házakon kívül
+	for index = 1, 70 do
+		local angle = index * 2.4
+		local far = 23 + index * 37 % 11
+		local x, z = math.cos(angle) * far, math.sin(angle) * far
+		if math.abs(x) > 7 and math.abs(z) > 7 and math.abs(x) < 35 and math.abs(z) < 35 then
+			if index % 3 == 0 then
+				for blade = -1, 1 do
+					Shapes.tilted(folder, "Grass", Vector3.new(0.22, 1.1 - math.abs(blade) * 0.25, 0.22), CFrame.new(x + blade * 0.3, 0.4, z) * CFrame.Angles(0, angle, math.rad(-blade * 18)), rgb(104, 134, 84))
+				end
+			else
+				Shapes.tilted(folder, "Leaf", Vector3.new(0.6, 0.06, 0.4), CFrame.new(x, 0.06, z) * CFrame.Angles(0, angle * 3, 0), if index % 2 == 0 then rgb(206, 132, 72) else rgb(180, 84, 70))
+			end
+		end
+	end
+
 	-- Kerítés, láthatatlan fal és a sötét erdő
 	for _, side in { -1, 1 } do
 		Shapes.hull(folder, "Border", Vector3.new(156, 40, 2), Vector3.new(0, 20, side * 77))
@@ -393,6 +419,8 @@ function Map.build(parent: Instance)
 		lamp.state = state
 		lamp.light.Enabled = state ~= "off"
 		lamp.light.Brightness = if state == "warn" then 0.35 else 1.6
+		lamp.halo.Transparency = if state == "off" then 1 elseif state == "warn" then 0.94 else 0.86
+		lamp.halo.Color = if state == "warn" then rgb(255, 90, 70) else GLOW
 		lamp.bulb.Color = if state == "off" then rgb(70, 66, 80) elseif state == "warn" then rgb(190, 90, 70) else GLOW
 		lamp.pool.Transparency = if not showPool or state == "off" then 1 elseif state == "warn" then 0.93 else 0.78
 		lamp.pool.Color = if state == "warn" then rgb(255, 90, 70) else GLOW

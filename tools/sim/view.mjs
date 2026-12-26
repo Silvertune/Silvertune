@@ -25,15 +25,18 @@ function draw(S, W, H) {
     for (let i = 0; i < 500; i++) { x.fillStyle = `rgba(0,0,0,${rnd() * 0.09})`; if (/Wood/.test(m)) x.fillRect(rnd() * 128, rnd() * 128, 30 + rnd() * 60, 1); else x.fillRect(rnd() * 128, rnd() * 128, 2, 2); }
     if (m === "WoodPlanks") { x.fillStyle = "rgba(0,0,0,.3)"; for (let i = 0; i < 4; i++) x.fillRect(0, i * 32, 128, 1.5); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t; })();
   const wedge = () => { const s = new T.Shape([[-.5, -.5], [.5, -.5], [.5, .5]].map((p) => new T.Vector2(...p))); const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -.5); g.rotateY(-Math.PI / 2); return g; };
-  const G = { box: new T.BoxGeometry(), ball: new T.SphereGeometry(.5, 24, 16), cyl: new T.CylinderGeometry(.5, .5, 1, 28).rotateZ(Math.PI / 2), wedge: wedge() };
+  const G = { box: new T.BoxGeometry(), ball: new T.SphereGeometry(.5, 24, 16), cyl: new T.CylinderGeometry(.5, .5, 1, 28).rotateZ(Math.PI / 2), wedge: wedge(), headcyl: new T.CylinderGeometry(.5, .5, 1, 28) };
   let parts = 0;
   const add = (function add(i, up) {
+    if (i.c === "BillboardGui") { const t = i.kids.find((k) => k.Text); if (!t) return; const c = document.createElement("canvas"); c.width = 560; c.height = 280; const x = c.getContext("2d"); x.font = `800 ${Math.min(220, 860 / t.Text.length)}px Arial`; x.textAlign = "center"; x.textBaseline = "middle"; x.lineWidth = 16; x.strokeText(t.Text, 280, 140); x.fillStyle = "#fff"; x.fillText(t.Text, 280, 140);
+      const o = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false, fog: false })); o.scale.set(14, 7, 1); o.position.set(up.CFrame[0], up.CFrame[1] + 8, up.CFrame[2]); world.add(o); return; }
     if (i.c === "SurfaceGui") { const t = i.kids.find((k) => k.Text); if (!t) return; const [w, h] = up.Size, c = document.createElement("canvas"); c.width = w * 40; c.height = h * 40; const x = c.getContext("2d"); x.font = `800 ${t.TextSize}px Arial`; x.fillStyle = "#f0eae2"; x.textAlign = "center"; x.textBaseline = "middle";
       const rows = [""]; for (const word of t.Text.split(" ")) { const n = (rows.at(-1) + " " + word).trim(); if (x.measureText(n).width > c.width * .94) rows.push(word); else rows[rows.length - 1] = n; } rows.forEach((r, n) => x.fillText(r, c.width / 2, c.height / 2 + (n - (rows.length - 1) / 2) * t.TextSize));
       const o = new T.Mesh(new T.PlaneGeometry(w, h).rotateY(Math.PI), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true })), [a, b, d, ...r] = up.CFrame; o.matrix = new T.Matrix4().set(r[0], r[1], r[2], a, r[3], r[4], r[5], b, r[6], r[7], r[8], d, 0, 0, 0, 1).multiply(new T.Matrix4().makeTranslation(0, 0, -up.Size[2] / 2 - .03)); o.matrixAutoUpdate = false; world.add(o); return; }
     if (i.CFrame) {
       up = i; const mesh = i.kids.find((k) => k.c === "SpecialMesh"); let s = i.Size, g = i.c === "WedgePart" ? "wedge" : i.Shape === "Ball" ? "ball" : i.Shape === "Cylinder" ? "cyl" : "box";
       if (g === "ball") s = Array(3).fill(Math.min(...s)); if (g === "cyl") { const d = Math.min(s[1], s[2]); s = [s[0], d, d]; } if (mesh) g = { Sphere: "ball", Cylinder: "cyl" }[mesh.MeshType] ?? g;
+      if (i.n === "Head" && !mesh && !i.Shape && s[0] === s[2]) g = "headcyl"; // a Roblox alapfeje kerek
       parts++;
       if (i.Transparency < 1) {
         const c = i.Color ? C(i.Color) : new T.Color(.6, .6, .6), m = i.Material, neon = m === "Neon";

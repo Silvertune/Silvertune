@@ -33,6 +33,8 @@ local EFFECTS = {
 	Knock = { { THUD, 0.8, 1, 0.2 }, { THUD, 0.8, 1, 0.2 }, { THUD, 0.75, 1, 0 } },
 	Letter = { { PING, 1.6, 0.35, 0 } },
 	Twist = { { BASS, 0.4, 1, 0.25 }, { BASS, 0.33, 1, 0 } },
+	Call = { { BASS, 0.22, 1, 0.5 }, { PING, 0.18, 0.7, 0 } },
+	Below = { { BASS, 0.16, 1, 0 }, { BASS, 0.13, 1, 0.45 } },
 	Good = { { PING, 1, 0.4, 0.14 }, { PING, 1.26, 0.4, 0.14 }, { PING, 1.5, 0.45, 0 } },
 	Caught = { { BASS, 0.3, 1, 0.3 }, { PING, 0.25, 0.9, 0 } },
 }

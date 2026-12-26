@@ -1,13 +1,13 @@
 <roblox version="4">
-  <Item class="ReplicatedStorage" referent="RBX1">
+  <Item class="ReplicatedStorage" referent="RBX24">
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
-    <Item class="Folder" referent="RBX2">
+    <Item class="Folder" referent="RBX25">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX3">
+      <Item class="ModuleScript" referent="RBX26">
         <Properties>
           <string name="Name">Config</string>
           <ProtectedString name="Source"><![CDATA[--!strict
@@ -22,7 +22,7 @@ Config.FirstBreak = 4 -- új szerveren az első nap előtt: aki most jött, ne v
 Config.CardTime = 5 -- ennyi ideig látszik a szabály, mielőtt élesedik
 Config.ResultTime = 5
 
--- Új szerveren ez az első nap szabálya (1-5). Érdemes az éppen legnépszerűbb videó szabályára
+-- Új szerveren ez az első nap szabálya (1-10). Érdemes az éppen legnépszerűbb videó szabályára
 -- állítani, mert aki a névre keres rá, az valószínűleg azt látta. Aki a videó linkjéről jön
 -- (LaunchData = a szabály száma), annak a saját videója szabálya kerül sorra.
 Config.FirstRule = 1
@@ -45,12 +45,22 @@ Config.Smile = { Duration = 65, Patience = 1.1, Radius = 15, Energy = 7, Recover
 Config.Knock = { Duration = 75, Needed = 8, TwistAt = 0.2, HoldTime = 0.8 }
 -- 5. szabály: az egyik szomszéd nem ember
 Config.Neighbour = { Duration = 80, JoinTime = 30, Count = 9, WalkSpeed = 7, HuntSpeed = 13.5, CatchDistance = 4.5, TwistAt = 0.28 }
+-- 6. szabály: senki sem néz fel (Grace: ennyi idő van lenézni)
+Config.Sky = { Duration = 60, Patience = 1.2, Grace = 2, GraceTwist = 1.3, Call = 3.5, CallTwist = 5, Every = 6 }
+-- 7. szabály: számold meg a szomszédokat
+Config.Count = { Duration = 78, Time = 15, Rest = 3, Pool = 9, Fewest = 4 }
+-- 8. szabály: mindig ints vissza
+Config.Wave = { Duration = 65, Window = 3.6, WindowTwist = 3.2, Rest = 3, Misses = 3, Far = 28, WardenChance = 0.45 }
+-- 9. szabály: minden hazugságtól kisebb leszel
+Config.Lies = { Duration = 80, Time = 16, Rest = 3, Sizes = { 0.75, 0.5 }, Speeds = { 15, 14 }, WardenSpeed = 10, CatchDistance = 5 }
+-- 10. szabály: soha a fekete ajtónál (Change: ennyivel a harang előtt cserélnek színt a csavar után)
+Config.Doors = { Duration = 74, Time = 13, Rest = 3, Radius = 8, Change = 6.5, Black = 3, BlackMost = 6 }
 
 return Config
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX4">
+      <Item class="ModuleScript" referent="RBX27">
         <Properties>
           <string name="Name">Items</string>
           <ProtectedString name="Source"><![CDATA[--!strict
@@ -95,15 +105,70 @@ return Items
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="RBX5">
+  <Item class="ServerScriptService" referent="RBX28">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Folder" referent="RBX6">
+    <Item class="Folder" referent="RBX29">
       <Properties>
         <string name="Name">Server</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX7">
+      <Item class="ModuleScript" referent="RBX30">
+        <Properties>
+          <string name="Name">Common</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Közös segédfüggvények a szabályokhoz (Rules, MoreRules).
+
+local function flatDistance(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function pick(list)
+	return list[math.random(#list)]
+end
+
+local function shuffled(count: number): { number }
+	local order = {}
+	for index = 1, count do
+		order[index] = index
+	end
+	for index = count, 2, -1 do
+		local other = math.random(index)
+		order[index], order[other] = order[other], order[index]
+	end
+	return order
+end
+
+-- A legközelebbi élő játékos, akire a feltétel igaz.
+local function nearest(ctx, position: Vector3, accept)
+	local best, distance = nil, math.huge
+	for _, person in ctx.living() do
+		local far = flatDistance(person.root.Position, position)
+		if far < distance and (not accept or accept(person)) then
+			best, distance = person, far
+		end
+	end
+	return best, distance
+end
+
+-- Messze kezd mindenkitől, hogy ne a játékosok nyakába érkezzen.
+local function farPoint(ctx): Vector3
+	local best, bestDistance = ctx.map.walkPoints[1], -1
+	for _ = 1, 8 do
+		local point = pick(ctx.map.walkPoints)
+		local _, distance = nearest(ctx, point)
+		if distance > bestDistance and distance < math.huge then
+			best, bestDistance = point, distance
+		end
+	end
+	return best
+end
+
+return { flatDistance = flatDistance, pick = pick, shuffled = shuffled, nearest = nearest, farPoint = farPoint }
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX31">
         <Properties>
           <string name="Name">Figures</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -158,21 +223,18 @@ function Figures.tall(kind: string, frame: CFrame, parent: Instance)
 	root.Parent = model
 	model.PrimaryPart = root
 
-	local coat = if kind == "smile" then rgb(120, 34, 52) else rgb(38, 34, 52)
+	local coat = if kind == "smile" then rgb(120, 34, 52) else rgb(34, 28, 48)
 	local function egg(name, size, x, y, z, color, turn: CFrame?, material)
 		return attach(model, root, name, size, CFrame.new(x, y, z) * (turn or CFrame.new(0, 0, 0)), color, "egg", material)
 	end
-	local function tube(name, width, height, y, color)
-		return attach(model, root, name, Vector3.new(height, width, width * 0.85), CFrame.new(0, y, 0) * UP, color, "tube")
-	end
 
 	-- A gyökér közepe 4 magasan van a talaj fölött.
-	for step = 0, 9 do
-		tube("Coat", 3.7 - step * 0.16 + (step / 9) ^ 4 * 0.3, 0.9, -3.5 + step * 0.78, coat:Lerp(INK, 0.4 - step * 0.045))
-	end
+	-- A kabát két nagy, nyújtott gömb: az alsó felük a föld alatt van, így lefelé simán szélesedik.
+	egg("Coat", Vector3.new(4.1, 16.4, 3.6), 0, -3.9, 0, coat:Lerp(INK, 0.35))
+	egg("Coat", Vector3.new(2.9, 6.4, 2.4), 0, 1.6, 0, coat:Lerp(INK, 0.2))
 	egg("Shoulders", Vector3.new(3.4, 1.8, 2), 0, 3.7, 0, coat)
 	for button = 0, 3 do
-		egg("Button", Vector3.new(0.3, 0.3, 0.2), 0, 3 - button * 1.1, -1.03 - button * 0.09, rgb(214, 176, 92))
+		egg("Button", Vector3.new(0.3, 0.3, 0.2), 0, 3 - button * 1.1, -1.12 - button * 0.17, rgb(214, 176, 92))
 	end
 	for _, side in { -1, 1 } do
 		egg("Arm", Vector3.new(0.85, 5.6, 0.9), side * 1.85, 1.2, -0.2, coat:Lerp(INK, 0.2), CFrame.Angles(math.rad(8), 0, math.rad(side * 7)))
@@ -183,7 +245,7 @@ function Figures.tall(kind: string, frame: CFrame, parent: Instance)
 	end
 	egg("Neck", Vector3.new(0.7, 1.4, 0.7), 0, 4.7, 0, rgb(226, 220, 214))
 
-	local head = attach(model, root, "Head", Vector3.new(1.9, 2.3, 1.8), CFrame.new(0, 6, 0), rgb(232, 226, 220), "egg")
+	local head = attach(model, root, "Head", Vector3.new(1.9, 2.3, 1.8), CFrame.new(0, 6, 0), rgb(238, 232, 226), "egg")
 	if kind == "smile" then
 		attach(model, root, "Mask", Vector3.new(0.3, 3.6, 3.6), CFrame.new(0, 6.1, -0.95) * CFrame.Angles(0, math.rad(90), 0), rgb(255, 214, 84), "tube")
 		for _, side in { -1, 1 } do
@@ -194,9 +256,11 @@ function Figures.tall(kind: string, frame: CFrame, parent: Instance)
 			egg("Smile", Vector3.new(0.36, 0.2, 0.16), x, 5.28 + piece * piece * 0.045, -1.14, INK, CFrame.Angles(0, 0, math.rad(piece * 11)))
 		end
 	else
-		-- Arc helyett csak két mélyedés
+		-- Száj nincs, csak két nagy fekete szem, bennük apró fénnyel. A gallér felállva.
 		for _, side in { -1, 1 } do
-			egg("Socket", Vector3.new(0.5, 0.6, 0.2), side * 0.42, 6.15, -0.82, rgb(150, 142, 150))
+			egg("Socket", Vector3.new(0.58, 0.8, 0.24), side * 0.42, 6.15, -0.78, INK, CFrame.Angles(0, math.rad(-side * 18), math.rad(side * 6)))
+			egg("Pupil", Vector3.new(0.16, 0.18, 0.12), side * 0.42, 6.18, -0.92, rgb(255, 220, 140), nil, NEON)
+			egg("Collar", Vector3.new(1.7, 0.8, 0.3), side * 0.62, 4.15, -0.85, coat:Lerp(rgb(90, 74, 120), 0.35), CFrame.Angles(math.rad(-24), math.rad(-side * 20), math.rad(side * 38)))
 		end
 		local lantern = attach(model, root, "Lantern", Vector3.new(1.1, 1.5, 1.1), CFrame.new(2.2, -3.2, -1.1), rgb(255, 214, 130), nil, NEON)
 		attach(model, root, "LanternTop", Vector3.new(1.4, 0.3, 1.4), CFrame.new(2.2, -2.35, -1.1), INK)
@@ -273,6 +337,86 @@ function Figures.prepare()
 	end)
 end
 
+-- Haj, arc és ruha, a videók figuráihoz hasonlóan. Minden dísz arra a testrészre kerül,
+-- amelyikkel együtt mozog.
+local function dress(model: Model, head: BasePart, index: number, skin: Color3, hair: Color3, tell: string?)
+	local size = head.Size
+	local function onHead(partName, partSize, x, y, z, color, turn: CFrame?, material, mesh: string?)
+		return attach(model, head, partName, partSize * size, CFrame.new(x * size.X, y * size.Y, z * size.Z) * (turn or CFrame.new(0, 0, 0)), color, mesh or "egg", material)
+	end
+	-- Kerek sapkaszerű haj, elöl frufru; a stílus a sorszámtól függ.
+	local style = index % 4
+	onHead("Hair", Vector3.new(0.36, 1.2, 1.2), 0, 0.42, 0.04, hair, UP, nil, "tube")
+	onHead("Hair", Vector3.new(1.1, 0.42, 1.1), 0, 0.6, 0.04, hair)
+	onHead("Hair", Vector3.new(1.12, if style == 1 then 1.5 else 0.95, 0.5), 0, if style == 1 then -0.12 else 0.14, 0.36, hair)
+	for lock = -2, 2 do
+		onHead("Hair", Vector3.new(0.3, 0.32 + (lock + index) % 3 * 0.05, 0.22), lock * 0.19, 0.36, -0.46 + math.abs(lock) * 0.07, hair, CFrame.Angles(0, math.rad(-lock * 16), math.rad(lock * 5)))
+	end
+	for _, side in { -1, 1 } do
+		onHead("Hair", Vector3.new(0.2, if style == 1 then 1.3 else 0.6, 0.55), side * 0.52, if style == 1 then -0.1 else 0.22, 0.14, hair)
+	end
+	if style == 2 then
+		onHead("Bun", Vector3.new(0.55, 0.5, 0.55), 0, 0.92, 0.12, hair)
+	elseif style == 3 then
+		onHead("CapBrim", Vector3.new(0.08, 1.3, 1.3), 0, 0.5, -0.12, hair:Lerp(INK, 0.45), UP, nil, "tube")
+		onHead("Cap", Vector3.new(1.1, 0.6, 1.1), 0, 0.62, 0.02, hair:Lerp(INK, 0.45))
+	end
+	if tell ~= "faceless" then
+		local eye = if tell == "eyes" then rgb(255, 40, 50) else INK
+		for _, side in { -1, 1 } do
+			onHead("Eye", Vector3.new(0.15, 0.25, 0.1), side * 0.2, 0.04, -0.5, eye, nil, if tell == "eyes" then NEON else nil)
+			if tell ~= "eyes" then
+				onHead("Sparkle", Vector3.new(0.05, 0.07, 0.04), side * 0.2 + 0.03, 0.1, -0.545, WHITE)
+			end
+			onHead("Cheek", Vector3.new(0.18, 0.11, 0.07), side * 0.31, -0.14, -0.46, skin:Lerp(rgb(240, 100, 100), 0.45))
+		end
+		onHead("Nose", Vector3.new(0.12, 0.1, 0.12), 0, -0.07, -0.52, skin:Lerp(rgb(200, 90, 70), 0.25))
+		for piece = -2, 2 do
+			onHead("Mouth", Vector3.new(0.1, 0.05, 0.07), piece * 0.065, -0.25 + piece * piece * 0.014, -0.5 + math.abs(piece) * 0.008, rgb(110, 36, 46), CFrame.Angles(0, 0, math.rad(piece * 16)))
+		end
+	end
+
+	-- A BodyColors visszafestené a kezeket, ezért eltűnik; a színek a testrészeken maradnak.
+	local colors = model:FindFirstChildOfClass("BodyColors")
+	if colors then
+		colors:Destroy()
+	end
+	local function on(name: string, dressing)
+		local part = model:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			dressing(part, part.Size)
+		end
+	end
+	for _, side in { "Left", "Right" } do
+		on(side .. "Hand", function(hand)
+			hand.Color = skin
+		end)
+		on(side .. "LowerArm", function(arm, box)
+			attach(model, arm, "Cuff", Vector3.new(box.X * 1.12, 0.22, box.Z * 1.12), CFrame.new(0, -box.Y * 0.42, 0), rgb(240, 234, 226))
+		end)
+		on(side .. "Foot", function(foot, box)
+			foot.Color = INK
+			attach(model, foot, "Shoe", Vector3.new(box.X * 1.08, box.Y * 1.3, box.Z * 1.25), CFrame.new(0, 0, -box.Z * 0.1), INK)
+		end)
+	end
+	on("UpperTorso", function(torso, box)
+		local front = -box.Z / 2
+		for _, side in { -1, 1 } do
+			attach(model, torso, "Collar", Vector3.new(box.X * 0.3, 0.2, 0.2), CFrame.new(side * box.X * 0.17, box.Y * 0.44, front - 0.04) * CFrame.Angles(0, 0, math.rad(side * 24)), WHITE)
+		end
+		if index % 3 == 0 then -- kötény
+			attach(model, torso, "Apron", Vector3.new(box.X * 0.56, box.Y * 0.72, 0.1), CFrame.new(0, -box.Y * 0.14, front - 0.05), rgb(240, 230, 214))
+		elseif index % 3 == 1 then -- gombok
+			for button = 0, 2 do
+				attach(model, torso, "Button", Vector3.new(0.16, 0.16, 0.12), CFrame.new(0, box.Y * (0.18 - button * 0.26), front - 0.04), rgb(214, 176, 92), "egg")
+			end
+		else -- sál
+			attach(model, torso, "Scarf", Vector3.new(0.3, box.X * 0.66, box.Z * 1.25), CFrame.new(0, box.Y * 0.5, 0) * UP, HAIRS[index % #HAIRS + 1]:Lerp(rgb(200, 50, 60), 0.6), "tube")
+			attach(model, torso, "Scarf", Vector3.new(0.34, box.Y * 0.6, 0.14), CFrame.new(box.X * 0.2, box.Y * 0.12, front - 0.07), rgb(196, 58, 66))
+		end
+	end)
+end
+
 -- tell: nil (rendes ember) vagy a Tells egyike
 function Figures.neighbour(index: number, tell: string?, frame: CFrame, parent: Instance)
 	local skin = SKINS[(index - 1) % #SKINS + 1]
@@ -298,22 +442,7 @@ function Figures.neighbour(index: number, tell: string?, frame: CFrame, parent: 
 			child:Destroy()
 		end
 	end
-	local size = head.Size
-	local function onHead(partName, partSize, x, y, z, color, turn: CFrame?, material)
-		return attach(model, head, partName, partSize, CFrame.new(x * size.X, y * size.Y, z * size.Z) * (turn or CFrame.new(0, 0, 0)), color, "egg", material)
-	end
-	onHead("Hair", Vector3.new(size.X * 1.3, size.Y * 0.95, size.Z * 1.3), 0, 0.36, 0.1, hair)
-	onHead("Hair", Vector3.new(size.X * 1.1, size.Y * (if index % 2 == 0 then 1.5 else 0.9), size.Z * 0.6), 0, if index % 2 == 0 then -0.2 else 0.05, 0.36, hair)
-	if tell ~= "faceless" then
-		local eye = if tell == "eyes" then rgb(255, 40, 50) else INK
-		for _, side in { -1, 1 } do
-			onHead("Eye", Vector3.new(0.17, 0.27, 0.12), side * 0.2, 0.04, -0.5, eye, nil, if tell == "eyes" then NEON else nil)
-			onHead("Cheek", Vector3.new(0.2, 0.12, 0.08), side * 0.3, -0.16, -0.47, skin:Lerp(rgb(240, 110, 110), 0.4))
-		end
-		for piece = -1, 1 do
-			onHead("Mouth", Vector3.new(0.17, 0.07, 0.1), piece * 0.1, -0.24 + math.abs(piece) * 0.035, -0.49, rgb(120, 50, 56), CFrame.Angles(0, 0, math.rad(piece * 22)))
-		end
-	end
+	dress(model, head, index, skin, hair, tell)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Not human!"
@@ -347,7 +476,7 @@ return Figures
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBX8">
+      <Item class="Script" referent="RBX32">
         <Properties>
           <string name="Name">Main</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -356,7 +485,7 @@ return Figures
 -- Aki menet közben érkezik, azonnal beszáll a folyó napba, ha van még belőle elég.
 --
 -- Próbához és videózáshoz (Play előtt, a parancssorban):
---   workspace:SetAttribute("Rule", 2)        mindig ez a szabály jön (1-5), nil: véletlen
+--   workspace:SetAttribute("Rule", 2)        mindig ez a szabály jön (1-10), nil: véletlen
 --   workspace:SetAttribute("FilmMode", true) eltünteti a feliratokat
 
 local Lighting = game:GetService("Lighting")
@@ -404,17 +533,17 @@ local function setClock(hour: number)
 	local night = hour > 19
 	Lighting.ClockTime = hour
 	Lighting.Brightness = if night then 0.6 else 1.6
-	Lighting.Ambient = if night then Color3.fromRGB(34, 34, 58) else Color3.fromRGB(74, 58, 78)
-	Lighting.OutdoorAmbient = if night then Color3.fromRGB(44, 48, 84) else Color3.fromRGB(116, 92, 112)
+	Lighting.Ambient = if night then Color3.fromRGB(34, 34, 58) else Color3.fromRGB(78, 56, 84)
+	Lighting.OutdoorAmbient = if night then Color3.fromRGB(44, 48, 84) else Color3.fromRGB(122, 90, 118)
 	Lighting.ExposureCompensation = if night then -0.1 else -0.25
-	Lighting.FogColor = if night then Color3.fromRGB(16, 16, 34) else Color3.fromRGB(150, 104, 122)
+	Lighting.FogColor = if night then Color3.fromRGB(26, 18, 48) else Color3.fromRGB(172, 108, 136)
 	Lighting.FogStart = if night then 40 else 70
 	Lighting.FogEnd = if night then 190 else 330
 end
 
 local grade = Instance.new("ColorCorrectionEffect")
-grade.Saturation = 0.08
-grade.Contrast = 0.08
+grade.Saturation = 0.14
+grade.Contrast = 0.1
 grade.TintColor = Color3.fromRGB(255, 244, 240)
 grade.Parent = Lighting
 local bloom = Instance.new("BloomEffect")
@@ -460,6 +589,7 @@ local function setAlive(person, alive: boolean)
 	person.player:SetAttribute("Danger", 0)
 	person.player:SetAttribute("Smile", false)
 	person.player:SetAttribute("Watched", false)
+	person.player:SetAttribute("Waving", false)
 	person.player:SetAttribute("Goal", "")
 end
 
@@ -599,6 +729,8 @@ for _, player in Players:GetPlayers() do
 	addPlayer(player)
 end
 
+local ctx = { map = map, folder = actors, state = nil, allDone = false, timeLeft = 0 } -- lentebb telik meg
+
 local ITEMS = {}
 for _, item in Items do
 	ITEMS[item.Id] = item
@@ -625,6 +757,14 @@ local function shop(player: Player, person, item)
 end
 
 event.OnServerEvent:Connect(function(player, kind, value)
+	if kind == "Look" and (value == "down" or value == "up" or value == "level") then
+		player:SetAttribute("Look", value) -- merre néz a kamerája
+	elseif kind == "Act" and phase == "Round" and today and today.rule.act then
+		local person = ctx.find(player)
+		if person then
+			today.rule.act(ctx, person)
+		end
+	end
 	if kind == "Shop" and people[player] and type(value) == "string" and ITEMS[value] then
 		shop(player, people[player], ITEMS[value])
 	end
@@ -637,8 +777,6 @@ end)
 -------------------------------------------------------------------------------
 -- Amit a szabályok használhatnak
 -------------------------------------------------------------------------------
-
-local ctx = { map = map, folder = actors, state = nil, allDone = false, timeLeft = 0 }
 
 function ctx.living()
 	local list = {}
@@ -687,6 +825,11 @@ end
 
 local function showDanger(person)
 	person.player:SetAttribute("Danger", math.floor(person.danger * 20 + 0.5) / 20)
+end
+
+function ctx.setDanger(person, danger: number)
+	person.danger = math.clamp(danger, 0, 1)
+	showDanger(person)
 end
 
 function ctx.catch(person, reason: string)
@@ -831,7 +974,7 @@ local function nextRule()
 	if type(forced) == "number" and Rules[forced] then
 		return Rules[forced]
 	end
-	-- Mind az öt sorra kerül, mielőtt bármelyik ismétlődne.
+	-- Mindegyik sorra kerül, mielőtt bármelyik ismétlődne.
 	if #order == 0 then
 		local first = if lastRule then nil else Config.FirstRule
 		for index = 1, #Rules do
@@ -1034,7 +1177,7 @@ local function cleanUp(problem)
 	ctx.state = nil
 	letters = {}
 	actors:ClearAllChildren()
-	for _, name in { "Hunter", "CanSmile", "Freeze" } do
+	for _, name in { "Hunter", "CanSmile", "CanWave", "Freeze", "Sky" } do
 		workspace:SetAttribute(name, nil)
 	end
 	setClock(17.7)
@@ -1060,7 +1203,7 @@ end
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX9">
+      <Item class="ModuleScript" referent="RBX33">
         <Properties>
           <string name="Name">Map</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -1250,19 +1393,29 @@ local function buildLamp(parent: Instance, index: number, x: number, z: number)
 	local bulb = Shapes.rod(folder, "Bulb", "y", 1.8, 1.4, Vector3.new(x, 11.9, z), GLOW, M.Neon)
 	Shapes.rod(folder, "Cap", "y", 0.4, 2.2, Vector3.new(x, 13, z), DARK, M.Metal)
 	Shapes.egg(folder, "Tip", Vector3.new(0.7, 1, 0.7), Vector3.new(x, 13.5, z), DARK, M.Metal)
+	local halo = Shapes.egg(folder, "Halo", Vector3.new(4.6, 4.6, 4.6), Vector3.new(x, 11.9, z), GLOW, M.Neon)
+	halo.Transparency = 0.86
+	halo.CastShadow = false
 	local glow = light(bulb, GLOW, 24, 1.6)
 	-- Fényfolt a földön: pontosan mutatja, meddig veszélyes a fény.
 	local pool = Shapes.rod(folder, "Pool", "y", 0.1, 22, Vector3.new(x, 0.34, z), GLOW, M.Neon)
 	pool.Transparency = 1
 	pool.CastShadow = false
-	return { position = Vector3.new(x, 3, z), bulb = bulb, light = glow, pool = pool }
+	return { position = Vector3.new(x, 3, z), bulb = bulb, halo = halo, light = glow, pool = pool }
 end
 
 local function buildTree(parent: Instance, x: number, z: number, size: number, dark: number)
 	local leaf = rgb(92, 128, 84):Lerp(rgb(26, 30, 48), dark)
-	Shapes.rod(parent, "Trunk", "y", 6 * size, 1.4 * size, Vector3.new(x, 3 * size, z), WOOD:Lerp(DARK, dark), M.Wood)
-	Shapes.egg(parent, "Leaves", Vector3.new(9, 7, 9) * size, Vector3.new(x, 8 * size, z), leaf)
-	Shapes.egg(parent, "Leaves", Vector3.new(6.5, 6, 6.5) * size, Vector3.new(x + 1 * size, 11 * size, z - 0.8 * size), leaf:Lerp(WHITE, 0.07))
+	local lift = if dark < 0.5 then 2.5 else 0 -- a városban ne lógjon a lomb a játékosok kamerája elé
+	Shapes.rod(parent, "Trunk", "y", 6 * size + lift, 1.4 * size, Vector3.new(x, 3 * size + lift / 2, z), WOOD:Lerp(DARK, dark), M.Wood)
+	Shapes.egg(parent, "Leaves", Vector3.new(9, 7, 9) * size, Vector3.new(x, 8 * size + lift, z), leaf)
+	Shapes.egg(parent, "Leaves", Vector3.new(6.5, 6, 6.5) * size, Vector3.new(x + 1 * size, 11 * size + lift, z - 0.8 * size), leaf:Lerp(WHITE, 0.07))
+	if dark < 0.5 then -- csak a városban álló fák kapnak több lombot, az erdő messze van
+		for clump = 1, 5 do
+			local angle = clump * 1.26 + x
+			Shapes.egg(parent, "Leaves", Vector3.new(4.6, 4, 4.6) * size, Vector3.new(x + math.cos(angle) * 3.4 * size, (7.4 + clump % 3 * 1.5) * size + lift, z + math.sin(angle) * 3.4 * size), leaf:Lerp(if clump % 2 == 0 then rgb(150, 160, 90) else DARK, 0.16))
+		end
+	end
 end
 
 local function buildTower(parent: Instance)
@@ -1392,6 +1545,22 @@ function Map.build(parent: Instance)
 		end
 	end
 
+	-- Fűcsomók és lehullott levelek, az utakon és a házakon kívül
+	for index = 1, 70 do
+		local angle = index * 2.4
+		local far = 23 + index * 37 % 11
+		local x, z = math.cos(angle) * far, math.sin(angle) * far
+		if math.abs(x) > 7 and math.abs(z) > 7 and math.abs(x) < 35 and math.abs(z) < 35 then
+			if index % 3 == 0 then
+				for blade = -1, 1 do
+					Shapes.tilted(folder, "Grass", Vector3.new(0.22, 1.1 - math.abs(blade) * 0.25, 0.22), CFrame.new(x + blade * 0.3, 0.4, z) * CFrame.Angles(0, angle, math.rad(-blade * 18)), rgb(104, 134, 84))
+				end
+			else
+				Shapes.tilted(folder, "Leaf", Vector3.new(0.6, 0.06, 0.4), CFrame.new(x, 0.06, z) * CFrame.Angles(0, angle * 3, 0), if index % 2 == 0 then rgb(206, 132, 72) else rgb(180, 84, 70))
+			end
+		end
+	end
+
 	-- Kerítés, láthatatlan fal és a sötét erdő
 	for _, side in { -1, 1 } do
 		Shapes.hull(folder, "Border", Vector3.new(156, 40, 2), Vector3.new(0, 20, side * 77))
@@ -1458,6 +1627,8 @@ function Map.build(parent: Instance)
 		lamp.state = state
 		lamp.light.Enabled = state ~= "off"
 		lamp.light.Brightness = if state == "warn" then 0.35 else 1.6
+		lamp.halo.Transparency = if state == "off" then 1 elseif state == "warn" then 0.94 else 0.86
+		lamp.halo.Color = if state == "warn" then rgb(255, 90, 70) else GLOW
 		lamp.bulb.Color = if state == "off" then rgb(70, 66, 80) elseif state == "warn" then rgb(190, 90, 70) else GLOW
 		lamp.pool.Transparency = if not showPool or state == "off" then 1 elseif state == "warn" then 0.93 else 0.78
 		lamp.pool.Color = if state == "warn" then rgb(255, 90, 70) else GLOW
@@ -1491,17 +1662,766 @@ return Map
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX10">
+      <Item class="ModuleScript" referent="RBX34">
+        <Properties>
+          <string name="Name">MoreRules</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A 6-10. szabály, a csatornaépítő videók történeteiből. A felület leírása a Rules elején van.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Common = require(script.Parent:WaitForChild("Common"))
+local Figures = require(script.Parent:WaitForChild("Figures"))
+local Walker = require(script.Parent:WaitForChild("Walker"))
+local flatDistance, pick, shuffled, nearest, farPoint = Common.flatDistance, Common.pick, Common.shuffled, Common.nearest, Common.farPoint
+
+local rgb = Color3.fromRGB
+
+local function seconds(left: number): string
+	return tostring(math.max(0, math.ceil(left)))
+end
+
+-- Aki egy kérdés közben szállt be, azt az a kérdés még nem bünteti.
+local function excused(ctx, person, needed: number): boolean
+	local joined = ctx.state.joined[person.player]
+	return ctx.protected(person) or (joined ~= nil and os.clock() - joined < needed)
+end
+
+local function noteJoin(ctx, person)
+	ctx.state.joined[person.player] = os.clock()
+end
+
+-------------------------------------------------------------------------------
+-- Válaszmezők: nagy, világító körök felirattal. Oda kell állni.
+-------------------------------------------------------------------------------
+
+local PAD_RADIUS = 8
+
+local function newPad(ctx, position: Vector3, color: Color3)
+	local disc = Instance.new("Part")
+	disc.Name = "Pad"
+	disc.Shape = Enum.PartType.Cylinder
+	disc.Anchored = true
+	disc.CanCollide = false
+	disc.CanTouch = false
+	disc.CanQuery = false
+	disc.CastShadow = false
+	disc.Size = Vector3.new(0.2, PAD_RADIUS * 2, PAD_RADIUS * 2)
+	disc.CFrame = CFrame.new(position.X, 0.3, position.Z) * CFrame.Angles(0, 0, math.rad(90))
+	disc.Color = color
+	disc.Material = Enum.Material.Neon
+	disc.Transparency = 0.45
+	disc.Parent = ctx.folder
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "Sign"
+	sign.Size = UDim2.new(14, 0, 7, 0) -- studban, így távolról kisebb
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 8, 0)
+	sign.AlwaysOnTop = true
+	sign.Parent = disc
+	local text = Instance.new("TextLabel")
+	text.Name = "Text"
+	text.Size = UDim2.new(1, 0, 1, 0)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.TextColor3 = rgb(255, 255, 255)
+	text.TextStrokeTransparency = 0.2
+	text.Text = ""
+	text.Parent = sign
+	return { position = position, text = text, disc = disc }
+end
+
+local function clearPads(pads)
+	for _, pad in pads do
+		pad.disc:Destroy()
+	end
+end
+
+local function padAt(pads, position: Vector3): number?
+	for index, pad in pads do
+		if flatDistance(pad.position, position) < PAD_RADIUS then
+			return index
+		end
+	end
+	return nil
+end
+
+-------------------------------------------------------------------------------
+-- 6. Senki sem néz fel. A csavar után alulról is jöhet: olyankor felfelé kell nézni.
+-------------------------------------------------------------------------------
+
+local Sky = {
+	Id = "sky",
+	Title = "NOBODY LOOKS UP",
+	Hint = "When it calls from above, turn your camera to the ground.",
+	Twist = "NOW IT ALSO COMES FROM BELOW",
+	Duration = Config.Sky.Duration,
+	Clock = 19.6,
+}
+
+local HIDDEN, LOW, LOWER = 320, 84, 72
+
+local function moveGiant(state, height: number, time: number)
+	local frame = CFrame.new(30, height, 30) * CFrame.Angles(0, 0, math.pi)
+	TweenService:Create(state.giant.root, TweenInfo.new(time), { CFrame = frame }):Play()
+end
+
+function Sky.start(ctx)
+	local giant = Figures.tall("warden", CFrame.new(30, 4, 30), ctx.folder)
+	giant.root.Anchored = true
+	giant.model:ScaleTo(6)
+	local glow = Instance.new("PointLight") -- különben az éjszakai égen nem látszana az arca
+	glow.Color = rgb(190, 170, 255)
+	glow.Range = 45
+	glow.Brightness = 2.5
+	glow.Parent = giant.head
+	giant.model:PivotTo(CFrame.new(30, HIDDEN, 30) * CFrame.Angles(0, 0, math.pi))
+	ctx.state = { giant = giant, nextCall = os.clock() + 4, from = 0, till = 0, calling = false, grace = Config.Sky.Grace, call = Config.Sky.Call, low = LOW }
+	workspace:SetAttribute("Sky", true)
+end
+
+function Sky.step(ctx, dt)
+	local state, now = ctx.state, os.clock()
+	if not state.calling and now >= state.nextCall then
+		state.calling = true
+		state.from = now + state.grace
+		state.till = state.from + state.call
+		state.below = state.twisted and (state.first or math.random() < 0.5)
+		state.first = false
+		if not state.below then
+			moveGiant(state, state.low, state.grace)
+		end
+		ctx.sound(if state.below then "Below" else "Call")
+		ctx.toast(if state.below then "IT'S UNDER US! LOOK UP!" else "LOOK AT THE GROUND!", "danger")
+	elseif state.calling and now >= state.till then
+		state.calling = false
+		state.nextCall = now + Config.Sky.Every + math.random() * 3
+		moveGiant(state, HIDDEN, 1.5)
+		ctx.sound("Tick")
+		ctx.toast("It's gone. For now.", "good")
+	end
+	for _, person in ctx.living() do
+		local safe = person.player:GetAttribute("Look") == (if state.below then "up" else "down")
+		if state.calling then
+			ctx.setGoal(person.player, if safe then "Good. Keep looking there." elseif state.below then "LOOK UP AT THE SKY!" else "LOOK AT THE GROUND!")
+		else
+			ctx.setGoal(person.player, "Collect letters. Listen for it.")
+		end
+		if state.calling and now >= state.from and not safe then
+			ctx.fill(person, dt, Config.Sky.Patience, if state.below then "You looked down." else "You looked up.")
+		else
+			ctx.drain(person, dt)
+		end
+	end
+end
+
+function Sky.twist(ctx)
+	ctx.state.twisted = true
+	ctx.state.first = true
+	ctx.state.grace = Config.Sky.GraceTwist
+	ctx.state.call = Config.Sky.CallTwist
+	ctx.state.low = LOWER
+end
+
+function Sky.finish(ctx)
+	ctx.state.giant.model:Destroy()
+	workspace:SetAttribute("Sky", nil)
+end
+
+-------------------------------------------------------------------------------
+-- 7. Számold meg a szomszédokat
+-------------------------------------------------------------------------------
+
+local Count = {
+	Id = "count",
+	Title = "COUNT YOUR NEIGHBOURS",
+	Hint = "Count everyone around the tower. Stand on the right number.",
+	Twist = "DON'T COUNT THE ONE WITHOUT A FACE",
+	Duration = Config.Count.Duration,
+	Clock = 18.3,
+}
+
+Count.join = noteJoin
+
+local function park(figure)
+	figure.model:PivotTo(CFrame.new(0, -60, 0))
+end
+
+local function askCount(ctx)
+	local state = ctx.state
+	local count = math.random(math.min(Config.Count.Fewest, #state.pool), #state.pool)
+	-- Előbb oda álljanak, ahol épp nincs játékos.
+	local places, taken = {}, {}
+	for _, place in shuffled(12) do
+		local angle = place / 12 * math.pi * 2
+		local spot = Vector3.new(math.cos(angle) * 13, 0, math.sin(angle) * 13)
+		local _, distance = nearest(ctx, spot)
+		table.insert(if distance > 4 then places else taken, spot)
+	end
+	for _, spot in taken do
+		table.insert(places, spot)
+	end
+	local shown = {}
+	for index, figure in state.pool do
+		if index <= count then
+			table.insert(shown, figure)
+		else
+			park(figure)
+		end
+	end
+	if state.twisted and state.faceless then
+		table.insert(shown, state.faceless)
+	end
+	for index, figure in shown do
+		local spot = places[index] + Vector3.new(0, 0.32 + figure.humanoid.HipHeight + figure.root.Size.Y / 2, 0)
+		figure.model:PivotTo(CFrame.lookAt(spot, spot + Vector3.new(spot.X, 0, spot.Z)))
+	end
+	state.answer = count
+	-- A csavar után mindig ott a csapda is: eggyel több, mint a jó szám.
+	local lowest = count - math.random(0, if state.twisted then 1 else 2)
+	for index, offset in shuffled(3) do
+		state.numbers[index] = lowest + offset - 1
+		state.pads[index].text.Text = tostring(state.numbers[index])
+	end
+	state.open = true
+	state.till = os.clock() + Config.Count.Time
+	ctx.sound("Knock")
+	ctx.toast("How many neighbours are here?", "talk")
+end
+
+function Count.start(ctx)
+	local state = { joined = {}, pool = {}, pads = {}, numbers = {}, open = false, till = os.clock() + 0.5, answer = 0, twisted = false }
+	ctx.state = state
+	for index, spot in { Vector3.new(29, 0, 0), Vector3.new(-29, 0, 0), Vector3.new(0, 0, 30) } do
+		state.pads[index] = newPad(ctx, spot, rgb(255, 206, 110))
+	end
+	local names = shuffled(12)
+	for index = 1, Config.Count.Pool + 1 do
+		local tell = if index > Config.Count.Pool then "faceless" else nil
+		local figure = Figures.neighbour(names[index], tell, CFrame.new(0, 0, 13), ctx.folder)
+		if figure then
+			figure.root.Anchored = true
+			figure.prompt.Enabled = false
+			Walker.new(figure, true) -- csak az álló mozdulat miatt
+			park(figure)
+			if tell then
+				state.faceless = figure
+			else
+				table.insert(state.pool, figure)
+			end
+		end
+	end
+end
+
+function Count.step(ctx, _dt)
+	local state, now = ctx.state, os.clock()
+	if #state.pool < 3 then
+		ctx.allDone = true -- a karakterek nem töltődtek be: ne legyen megoldhatatlan
+		return
+	end
+	if state.open then
+		for _, person in ctx.living() do
+			local pad = padAt(state.pads, person.root.Position)
+			ctx.setGoal(person.player, seconds(state.till - now) .. " - " .. (if pad then "Your answer: " .. state.numbers[pad] else "Count, then stand on the number"))
+		end
+	end
+	if now < state.till then
+		return
+	end
+	if state.open then
+		state.open = false
+		state.till = now + Config.Count.Rest
+		local words = "There were " .. state.answer .. "."
+		for _, person in ctx.living() do
+			local pad = padAt(state.pads, person.root.Position)
+			if pad and state.numbers[pad] == state.answer then
+				ctx.sound("Good", person.player)
+				ctx.toast(words .. " You're one of us.", "good", person.player)
+			elseif not excused(ctx, person, Config.Count.Time * 0.7) then
+				ctx.catch(person, words .. (if pad then " You said " .. state.numbers[pad] .. "." else " You didn't answer."))
+			end
+			ctx.setGoal(person.player, words)
+		end
+	elseif ctx.timeLeft < Config.Count.Time then
+		ctx.allDone = true
+	else
+		askCount(ctx)
+	end
+end
+
+function Count.twist(ctx)
+	ctx.state.twisted = true -- a következő kérdéstől
+end
+
+function Count.finish(ctx)
+	clearPads(ctx.state.pads)
+	for _, figure in ctx.state.pool do
+		figure.model:Destroy()
+	end
+	if ctx.state.faceless then
+		ctx.state.faceless.model:Destroy()
+	end
+end
+
+-------------------------------------------------------------------------------
+-- 8. Mindig ints vissza
+-------------------------------------------------------------------------------
+
+local Wave = {
+	Id = "wave",
+	Title = "ALWAYS WAVE BACK",
+	Hint = "If the man waves, wave back. Every time you don't, he gets closer.",
+	Twist = "NEVER WAVE AT THE WARDEN",
+	Duration = Config.Wave.Duration,
+	Clock = 17.9,
+}
+
+local WAVE_ANIMATION = "rbxassetid://507770239" -- a Roblox saját integetése
+
+local function animateWave(humanoid: Humanoid)
+	local ok, problem = pcall(function()
+		local animator = humanoid:FindFirstChildOfClass("Animator")
+		if not animator then
+			animator = Instance.new("Animator")
+			animator.Parent = humanoid
+		end
+		local animation = Instance.new("Animation")
+		animation.AnimationId = WAVE_ANIMATION
+		local track = animator:LoadAnimation(animation)
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = false
+		track:Play()
+	end)
+	if not ok then
+		warn("[Wave] Az integetés nem játszható le:", problem)
+	end
+end
+
+-- A játékos elé, a megadott távolságra; a házakon és a tornyon kívül.
+local function inFront(person, far: number): Vector3
+	local position, look = person.root.Position, person.root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = if flat.Magnitude > 0.1 then flat.Unit else Vector3.new(0, 0, -1)
+	local best, bestGap = position, math.huge
+	for turn = 0, 7 do
+		-- Előbb egyenesen, aztán egyre oldalabbra próbálja.
+		local angle = math.ceil(turn / 2) * math.rad(45) * (if turn % 2 == 0 then 1 else -1)
+		local x = flat.X * math.cos(angle) - flat.Z * math.sin(angle)
+		local z = flat.X * math.sin(angle) + flat.Z * math.cos(angle)
+		local wanted = position + Vector3.new(x, 0, z) * far
+		local spot = Vector3.new(math.clamp(wanted.X, -49, 49), 0, math.clamp(wanted.Z, -49, 49))
+		local middle = (spot + position) * 0.5
+		local free = Vector3.new(spot.X, 0, spot.Z).Magnitude > 10 and Vector3.new(middle.X, 0, middle.Z).Magnitude > 8
+		local gap = flatDistance(spot, wanted) + (if free then 0 else 100)
+		if gap < bestGap then
+			best, bestGap = spot, gap
+		end
+		if gap < 1 then
+			break
+		end
+	end
+	return best
+end
+
+function Wave.start(ctx)
+	ctx.state = { misses = {}, asked = {}, answered = {}, figures = {}, open = false, till = os.clock() + 3, warden = false, twisted = false, window = Config.Wave.Window }
+	workspace:SetAttribute("CanWave", true)
+end
+
+local function clearWavers(state)
+	for _, figure in state.figures do
+		figure.model:Destroy()
+	end
+	state.figures = {}
+end
+
+local function startWave(ctx)
+	local state = ctx.state
+	-- Egyszerre mindenkinek ugyanaz integet, így nem zavaró, ha többen állnak egymás mellett.
+	state.warden = state.twisted and (state.first or math.random() < Config.Wave.WardenChance)
+	state.first = false
+	state.asked, state.answered = {}, {}
+	state.open = true
+	state.till = os.clock() + state.window
+	for _, person in ctx.living() do
+		if not ctx.protected(person) then
+			local misses = state.misses[person.player] or 0
+			local spot = inFront(person, Config.Wave.Far - misses * 9)
+			local here = person.root.Position
+			local face = CFrame.lookAt(Vector3.new(spot.X, 3, spot.Z), Vector3.new(here.X, 3, here.Z))
+			local figure = if state.warden then Figures.tall("warden", face, ctx.folder) else Figures.neighbour(2, "faceless", face, ctx.folder)
+			if figure then
+				figure.root.Anchored = true
+				local height = if state.warden then 4.1 else 0.1 + figure.humanoid.HipHeight + figure.root.Size.Y / 2
+				figure.model:PivotTo(face + Vector3.new(0, height - 3, 0))
+				if figure.prompt then
+					figure.prompt.Enabled = false
+					figure.humanoid.DisplayName = "???"
+					animateWave(figure.humanoid)
+				end
+				table.insert(state.figures, figure)
+				state.asked[person.player] = true
+				person.player:SetAttribute("Waving", true)
+				ctx.setGoal(person.player, "Someone is waving at you")
+				ctx.toast("SOMEONE IS WAVING", "danger", person.player)
+				ctx.sound("Call", person.player)
+			end
+		end
+	end
+end
+
+function Wave.act(ctx, person)
+	local state, player = ctx.state, person.player
+	if not state.open or not state.asked[player] or state.answered[player] then
+		return
+	end
+	state.answered[player] = true
+	player:SetAttribute("Waving", false)
+	animateWave(person.humanoid)
+	if state.warden then
+		ctx.catch(person, "You waved at the Warden.")
+	else
+		ctx.sound("Good", player)
+		ctx.setGoal(player, "Good. He's happy.")
+	end
+end
+
+function Wave.step(ctx, _dt)
+	local state, now = ctx.state, os.clock()
+	if now < state.till then
+		return
+	end
+	if not state.open then
+		if ctx.timeLeft > state.window + 1 then
+			startWave(ctx)
+		end
+		return
+	end
+	state.open = false
+	state.till = now + Config.Wave.Rest + math.random() * 3
+	clearWavers(state)
+	for _, person in ctx.living() do
+		local player = person.player
+		player:SetAttribute("Waving", false)
+		if state.asked[player] and not state.answered[player] and not state.warden then
+			local misses = (state.misses[player] or 0) + 1
+			state.misses[player] = misses
+			ctx.setDanger(person, misses / Config.Wave.Misses)
+			if misses >= Config.Wave.Misses then
+				ctx.catch(person, "You didn't wave back.")
+			else
+				ctx.toast("He's one house closer.", "danger", player)
+				ctx.setGoal(player, "He's one house closer")
+			end
+		else
+			ctx.setGoal(player, "Keep an eye on the street")
+		end
+	end
+end
+
+function Wave.twist(ctx)
+	ctx.state.twisted = true
+	ctx.state.first = true
+	ctx.state.window = Config.Wave.WindowTwist
+end
+
+function Wave.finish(ctx)
+	clearWavers(ctx.state)
+	workspace:SetAttribute("CanWave", nil)
+	for player in ctx.state.asked do
+		player:SetAttribute("Waving", false)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- 9. Minden hazugságtól kisebb leszel
+-------------------------------------------------------------------------------
+
+local Lies = {
+	Id = "lies",
+	Title = "LIES MAKE YOU SMALLER",
+	Hint = "Is it true? Go and look, then stand on TRUE or LIE.",
+	Twist = "HE EATS THE SMALL ONES",
+	Duration = Config.Lies.Duration,
+	Clock = 17.8,
+}
+
+Lies.join = noteJoin
+
+-- A házszám sorrendjében: ugyanaz, mint a Map.DoorColors
+local COLORS = { "red", "blue", "yellow", "green", "purple", "orange", "teal", "pink", "white", "black" }
+local FACTS = {
+	{ "The tower clock is stuck at eight.", true },
+	{ "The tower clock is stuck at nine.", false },
+	{ "There are ten houses in this town.", true },
+	{ "There are twelve houses in this town.", false },
+	{ "Every house has a mailbox.", true },
+	{ "No house has a chimney.", false },
+}
+
+local function newStatement(state): (string, boolean)
+	for _ = 1, 20 do
+		local text, truth
+		if math.random() < 0.7 then
+			local house = math.random(#COLORS)
+			local color = house
+			truth = math.random() < 0.5
+			if not truth then
+				color = (house + math.random(#COLORS - 1) - 1) % #COLORS + 1
+			end
+			text = "House " .. house .. " has a " .. COLORS[color] .. " door."
+		else
+			local fact = pick(FACTS)
+			text, truth = fact[1], fact[2]
+		end
+		if not state.used[text] then
+			state.used[text] = true
+			return text, truth
+		end
+	end
+	return "There are ten houses in this town.", true
+end
+
+function Lies.start(ctx)
+	local state = { joined = {}, lies = {}, sized = {}, used = {}, pads = {}, open = false, till = os.clock() + 0.5, truth = true, text = "", goal = nil }
+	ctx.state = state
+	state.pads[1] = newPad(ctx, Vector3.new(29, 0, 0), rgb(130, 226, 150))
+	state.pads[2] = newPad(ctx, Vector3.new(-29, 0, 0), rgb(255, 110, 116))
+	state.pads[1].text.Text = "TRUE"
+	state.pads[2].text.Text = "LIE"
+end
+
+local function shrink(ctx, person)
+	local state, player = ctx.state, person.player
+	local lies = (state.lies[player] or 0) + 1
+	state.lies[player] = lies
+	if lies > #Config.Lies.Sizes then
+		ctx.catch(person, "One lie too many.")
+		return
+	end
+	local character = player.Character
+	if not state.sized[player] or state.sized[player].character ~= character then
+		state.sized[player] = { character = character, humanoid = person.humanoid, scale = character:GetScale(), speed = person.humanoid.WalkSpeed }
+	end
+	character:ScaleTo(state.sized[player].scale * Config.Lies.Sizes[lies])
+	person.humanoid.WalkSpeed = Config.Lies.Speeds[lies]
+	ctx.sound("Knock", player)
+	ctx.toast("Wrong. You're getting smaller.", "danger", player)
+end
+
+local function hunt(ctx)
+	local state, warden = ctx.state, ctx.state.warden
+	local target, distance = nearest(ctx, warden.root.Position, function(person)
+		return (state.lies[person.player] or 0) > 0 and not ctx.protected(person)
+	end)
+	if target then
+		state.goal = nil
+		warden:goTo(target.root.Position, Config.Lies.WardenSpeed)
+		if distance < Config.Lies.CatchDistance then
+			ctx.catch(target, "He eats the small ones.")
+		end
+	else
+		state.goal = state.goal or pick(ctx.map.walkPoints)
+		if warden:goTo(state.goal, Config.Lies.WardenSpeed) then
+			state.goal = nil
+		end
+	end
+end
+
+function Lies.step(ctx, _dt)
+	local state, now = ctx.state, os.clock()
+	if state.warden then
+		hunt(ctx)
+	end
+	if state.open then
+		for _, person in ctx.living() do
+			ctx.setGoal(person.player, seconds(state.till - now) .. " - " .. state.text)
+		end
+	end
+	if now < state.till then
+		return
+	end
+	if state.open then
+		state.open = false
+		state.till = now + Config.Lies.Rest
+		local words = if state.truth then "It was true." else "It was a lie."
+		local right = if state.truth then 1 else 2
+		for _, person in ctx.living() do
+			ctx.setGoal(person.player, words)
+			if padAt(state.pads, person.root.Position) == right then
+				ctx.sound("Good", person.player)
+				ctx.toast(words .. " You were right.", "good", person.player)
+			elseif not excused(ctx, person, Config.Lies.Time * 0.7) then
+				shrink(ctx, person)
+			end
+		end
+	elseif ctx.timeLeft < Config.Lies.Time then
+		ctx.allDone = true
+	else
+		state.text, state.truth = newStatement(state)
+		state.open = true
+		state.till = now + Config.Lies.Time
+		ctx.map.setBoards(state.text)
+		ctx.sound("Bell")
+		ctx.toast(state.text, "talk")
+	end
+end
+
+function Lies.twist(ctx)
+	ctx.state.warden = Walker.new(Figures.tall("warden", CFrame.new(farPoint(ctx)), ctx.folder), false)
+	workspace:SetAttribute("Hunter", "Warden")
+end
+
+function Lies.finish(ctx)
+	if ctx.state.warden then
+		ctx.state.warden:destroy()
+	end
+	workspace:SetAttribute("Hunter", nil)
+	for _, sized in ctx.state.sized do
+		if sized.character.Parent then
+			sized.character:ScaleTo(sized.scale)
+			sized.humanoid.WalkSpeed = sized.speed
+		end
+	end
+	clearPads(ctx.state.pads)
+end
+
+-------------------------------------------------------------------------------
+-- 10. Soha a fekete ajtónál
+-------------------------------------------------------------------------------
+
+local Doors = {
+	Id = "doors",
+	Title = "NEVER THE BLACK DOOR",
+	Hint = "When the bell rings, stand at a door. Never a black one.",
+	Twist = "THE DOORS CHANGE BEFORE THE BELL",
+	Duration = Config.Doors.Duration,
+	Clock = 20.2,
+}
+
+Doors.join = noteJoin
+
+-- Három fekete ajtó sosem kerül egymás mellé, így a szomszédos házak egyike mindig menedék.
+local function paintBlack(ctx, count: number)
+	local total = #ctx.map.houses
+	local black = {}
+	for _, index in shuffled(total) do
+		if count == 0 then
+			break
+		end
+		black[index] = true
+		local crowded = false
+		for start = index - 2, index do
+			local run = 0
+			for step = 0, 2 do
+				if black[(start + step - 1) % total + 1] then
+					run += 1
+				end
+			end
+			crowded = crowded or run == 3
+		end
+		if crowded then
+			black[index] = nil
+		else
+			count -= 1
+		end
+	end
+	local others = shuffled(total - 1)
+	local order = {}
+	for index = 1, total do
+		order[index] = if black[index] then total else others[(index - 1) % #others + 1]
+	end
+	ctx.map.paintDoors(order)
+	ctx.state.black = black
+end
+
+local function doorAt(ctx, position: Vector3): number?
+	for index, house in ctx.map.houses do
+		if flatDistance(house.front, position) < Config.Doors.Radius then
+			return index
+		end
+	end
+	return nil
+end
+
+function Doors.start(ctx)
+	ctx.state = { joined = {}, black = {}, night = 0, open = false, till = os.clock() + 0.5, twisted = false, changed = false }
+end
+
+function Doors.step(ctx, _dt)
+	local state, now = ctx.state, os.clock()
+	if state.open then
+		if state.twisted and not state.changed and now >= state.till - Config.Doors.Change then
+			state.changed = true
+			paintBlack(ctx, state.count)
+			ctx.sound("Lamp")
+			ctx.toast("THE DOORS CHANGED!", "danger")
+		end
+		for _, person in ctx.living() do
+			local door = doorAt(ctx, person.root.Position)
+			local words = if not door then "Find a door" elseif state.black[door] then "NOT THIS DOOR!" else "This door is safe... for now"
+			ctx.setGoal(person.player, seconds(state.till - now) .. " - " .. words)
+		end
+	end
+	if now < state.till then
+		return
+	end
+	if state.open then
+		state.open = false
+		state.till = now + Config.Doors.Rest
+		ctx.sound("Bell")
+		for _, person in ctx.living() do
+			local door = doorAt(ctx, person.root.Position)
+			if door and not state.black[door] then
+				ctx.setGoal(person.player, "You made it through the night")
+				ctx.toast("Good night.", "good", person.player)
+			elseif not excused(ctx, person, Config.Doors.Time * 0.7) then
+				ctx.catch(person, if door then "You slept behind the black door." else "The bell rang, and you were outside.")
+			end
+		end
+	elseif ctx.timeLeft < Config.Doors.Time then
+		ctx.allDone = true
+	else
+		state.night += 1
+		state.count = math.min(Config.Doors.Black + state.night - 1, Config.Doors.BlackMost)
+		state.open, state.changed = true, false
+		state.till = now + Config.Doors.Time
+		paintBlack(ctx, state.count)
+		ctx.toast("Night is coming. Find a door!", "talk")
+	end
+end
+
+function Doors.twist(ctx)
+	ctx.state.twisted = true
+	ctx.state.changed = true -- az éppen futó éjszakában még nem
+end
+
+function Doors.finish(ctx)
+	local order = {}
+	for index in ctx.map.houses do
+		order[index] = index
+	end
+	ctx.map.paintDoors(order)
+end
+
+return { Sky, Count, Wave, Lies, Doors }
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX35">
         <Properties>
           <string name="Name">Rules</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
--- Az öt szabály. Mindegyik ugyanazt a felületet adja a Main szkriptnek:
+-- Az első öt szabály; a többi a MoreRules-ban van. Mindegyik ugyanazt a felületet adja a Main szkriptnek:
 --   Title, Hint, Twist (a csavar felirata), Duration, Clock (napszak),
 --   TwistAt (a kör hányad részénél jön a csavar; alapból 0.45)
 --   start(ctx), step(ctx, dt), twist(ctx), finish(ctx), join(ctx, p): p menet közben szállt be (elhagyható)
+--   act(ctx, p): p megnyomta a szabály gombját (elhagyható)
 --   JoinTime: legalább ennyi hátralévő időnél lehet még beszállni (alapból Config.JoinTime)
 -- ctx: map, living(), fill(p, dt, idő, ok), drain(p, dt), catch(p, ok), toast(...), sound(...),
---      setGoal(p, szöveg), protected(p): most érkezett, még nem bántható,
+--      setGoal(p, szöveg), setDanger(p, 0-1), protected(p): most érkezett, még nem bántható,
 --      timeLeft: a körből hátralévő idő, folder (ide kerülnek a kör végén törlendő szereplők)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1510,50 +2430,8 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local Figures = require(script.Parent:WaitForChild("Figures"))
 local Walker = require(script.Parent:WaitForChild("Walker"))
 
-local function flatDistance(a: Vector3, b: Vector3): number
-	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
-end
-
-local function pick(list)
-	return list[math.random(#list)]
-end
-
-local function shuffled(count: number): { number }
-	local order = {}
-	for index = 1, count do
-		order[index] = index
-	end
-	for index = count, 2, -1 do
-		local other = math.random(index)
-		order[index], order[other] = order[other], order[index]
-	end
-	return order
-end
-
--- A legközelebbi élő játékos, akire a feltétel igaz.
-local function nearest(ctx, position: Vector3, accept)
-	local best, distance = nil, math.huge
-	for _, person in ctx.living() do
-		local far = flatDistance(person.root.Position, position)
-		if far < distance and (not accept or accept(person)) then
-			best, distance = person, far
-		end
-	end
-	return best, distance
-end
-
--- Messze kezd mindenkitől, hogy ne a játékosok nyakába érkezzen.
-local function farPoint(ctx): Vector3
-	local best, bestDistance = ctx.map.walkPoints[1], -1
-	for _ = 1, 8 do
-		local point = pick(ctx.map.walkPoints)
-		local _, distance = nearest(ctx, point)
-		if distance > bestDistance and distance < math.huge then
-			best, bestDistance = point, distance
-		end
-	end
-	return best
-end
+local Common = require(script.Parent:WaitForChild("Common"))
+local flatDistance, pick, shuffled, nearest, farPoint = Common.flatDistance, Common.pick, Common.shuffled, Common.nearest, Common.farPoint
 
 -------------------------------------------------------------------------------
 -- 1. Tilos megállni
@@ -2021,11 +2899,15 @@ function Neighbour.finish(ctx)
 	workspace:SetAttribute("Hunter", nil)
 end
 
-return { Stop, Shadow, Smile, Knock, Neighbour }
+local rules = { Stop, Shadow, Smile, Knock, Neighbour }
+for _, rule in require(script.Parent:WaitForChild("MoreRules")) do
+	table.insert(rules, rule)
+end
+return rules
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX11">
+      <Item class="ModuleScript" referent="RBX36">
         <Properties>
           <string name="Name">Save</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2243,7 +3125,7 @@ return Save
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX12">
+      <Item class="ModuleScript" referent="RBX37">
         <Properties>
           <string name="Name">Shapes</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2331,7 +3213,7 @@ return Shapes
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX13">
+      <Item class="ModuleScript" referent="RBX38">
         <Properties>
           <string name="Name">Stats</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2396,7 +3278,7 @@ return Stats
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX14">
+      <Item class="ModuleScript" referent="RBX39">
         <Properties>
           <string name="Name">Walker</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2580,7 +3462,7 @@ return Walker
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX15">
+      <Item class="ModuleScript" referent="RBX40">
         <Properties>
           <string name="Name">Wardrobe</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2728,19 +3610,19 @@ return Wardrobe
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX16">
+  <Item class="StarterPlayer" referent="RBX41">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX17">
+    <Item class="StarterPlayerScripts" referent="RBX42">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="RBX18">
+      <Item class="Folder" referent="RBX43">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX19">
+        <Item class="LocalScript" referent="RBX44">
           <Properties>
             <string name="Name">Audio</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2778,6 +3660,8 @@ local EFFECTS = {
 	Knock = { { THUD, 0.8, 1, 0.2 }, { THUD, 0.8, 1, 0.2 }, { THUD, 0.75, 1, 0 } },
 	Letter = { { PING, 1.6, 0.35, 0 } },
 	Twist = { { BASS, 0.4, 1, 0.25 }, { BASS, 0.33, 1, 0 } },
+	Call = { { BASS, 0.22, 1, 0.5 }, { PING, 0.18, 0.7, 0 } },
+	Below = { { BASS, 0.16, 1, 0 }, { BASS, 0.13, 1, 0.45 } },
 	Good = { { PING, 1, 0.4, 0.14 }, { PING, 1.26, 0.4, 0.14 }, { PING, 1.5, 0.45, 0 } },
 	Caught = { { BASS, 0.3, 1, 0.3 }, { PING, 0.25, 0.9, 0 } },
 }
@@ -2821,7 +3705,7 @@ end
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX20">
+        <Item class="LocalScript" referent="RBX45">
           <Properties>
             <string name="Name">Main</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -3018,7 +3902,7 @@ local function layout()
 	under += 6 + 12 * scale
 
 	toast.TextSize = 32 * scale * (if portrait then 0.8 else 1)
-	toastY = math.max(view.Y * 0.2, under + 8)
+	toastY = math.max(view.Y * 0.2, under + (if onTouch and portrait then 48 else 8)) -- álló telefonon a pénz alá
 	toast.Position = UDim2.new(0.5, 0, 0, toastY)
 
 	cardScale.Scale = scale
@@ -3079,9 +3963,13 @@ local function update()
 	barStroke.Color = if danger > 0 or freeze then STYLES.danger else STYLES.rule
 
 	local smiling = player:GetAttribute("Smile") == true
-	smileButton.Visible = alive and workspace:GetAttribute("CanSmile") == true
-	smileButton.Text = if smiling then ":D" elseif onTouch then "SMILE" elseif UserInputService.KeyboardEnabled then "SMILE [F]" else "SMILE [Y]"
-	smileButton.BackgroundColor3 = if smiling then STYLES.good elseif player:GetAttribute("Watched") then STYLES.danger else STYLES.rule
+	-- Ugyanaz a gomb mosolyog és integet; egyszerre csak az egyikre van szükség.
+	local waves = workspace:GetAttribute("CanWave") == true
+	local verb = if waves then "WAVE" else "SMILE"
+	smileButton.Visible = alive and phase == "Round" and (waves or workspace:GetAttribute("CanSmile") == true)
+	smileButton.Text = if smiling then ":D" elseif onTouch then verb elseif UserInputService.KeyboardEnabled then verb .. " [F]" else verb .. " [Y]"
+	smileButton.BackgroundColor3 = if smiling then STYLES.good elseif player:GetAttribute("Watched") or player:GetAttribute("Waving") then STYLES.danger else STYLES.rule
+	energy.Visible = not waves
 	smileStroke.Thickness = if smiling then 5 else 3
 	energy.Size = UDim2.new(player:GetAttribute("SmileEnergy") or 1, -48, 0, 6)
 
@@ -3089,16 +3977,18 @@ local function update()
 	gui.Enabled = workspace:GetAttribute("FilmMode") ~= true
 end
 
-for _, name in { "Phase", "RuleTitle", "TimeLeft", "Freeze", "CanSmile", "FilmMode" } do
+for _, name in { "Phase", "RuleTitle", "TimeLeft", "Freeze", "CanSmile", "CanWave", "FilmMode" } do
 	workspace:GetAttributeChangedSignal(name):Connect(update)
 end
-for _, name in { "Alive", "Danger", "Goal", "Smile", "SmileEnergy", "Watched", "Streak", "Best", "Coins" } do
+for _, name in { "Alive", "Danger", "Goal", "Smile", "SmileEnergy", "Watched", "Waving", "Streak", "Best", "Coins" } do
 	player:GetAttributeChangedSignal(name):Connect(update)
 end
 update()
 
 local function toggleSmile()
-	if smileButton.Visible then
+	if smileButton.Visible and workspace:GetAttribute("CanWave") then
+		event:FireServer("Act")
+	elseif smileButton.Visible then
 		event:FireServer("Smile", player:GetAttribute("Smile") ~= true)
 	end
 end
@@ -3106,6 +3996,29 @@ smileButton.Activated:Connect(toggleSmile)
 UserInputService.InputBegan:Connect(function(input, handled)
 	if not handled and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY) then
 		toggleSmile()
+	end
+end)
+
+-- "Senki sem néz fel": a szerver csak innen tudhatja, merre néz a kamera.
+task.spawn(function()
+	local sent = nil
+	while true do
+		task.wait(0.1)
+		if workspace:GetAttribute("Sky") then
+			local tilt = workspace.CurrentCamera.CFrame.LookVector.Y
+			local look = "level"
+			if tilt < (if sent == "down" then -0.42 else -0.5) then -- kis ráhagyás, hogy ne villogjon
+				look = "down"
+			elseif tilt > (if sent == "up" then 0.08 else 0.15) then
+				look = "up"
+			end
+			if look ~= sent then
+				sent = look
+				event:FireServer("Look", look)
+			end
+		else
+			sent = nil
+		end
 	end
 end)
 
@@ -3165,7 +4078,7 @@ end)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX21">
+        <Item class="LocalScript" referent="RBX46">
           <Properties>
             <string name="Name">Shop</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict

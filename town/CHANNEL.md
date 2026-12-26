@@ -13,6 +13,7 @@ Készítés: `tools/video/draft.mjs DUMPOK KIMENET 6` (a beállítás a [VIDEOS.
 - **Sorrend:** 7, 8, 9, 6, 10. Naponta egy, így látszik, melyik működik.
 - **Mit nézz:** az átlagos nézési időt. Amelyik történet a legjobb, abból jöjjön folytatás.
 - **Amikor a játék nyilvános:** jöhetnek az 1–5. videók a játék nevével, és a link a profilodba.
+  Ennek az öt történetnek is van saját szabálya a játékban (6–10), így ezek alá is mehet külön link: [PUBLISH.md](PUBLISH.md), 5. pont.
 
 ## 6. Nobody looks up
 

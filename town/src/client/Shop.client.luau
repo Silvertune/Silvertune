@@ -105,7 +105,7 @@ local function update()
 		end
 	end
 	local phase = workspace:GetAttribute("Phase")
-	local free = phase == "Break" or phase == "Result" or player:GetAttribute("Alive") ~= true
+	local free = phase == "Break" or phase == "Result" or player:GetAttribute("Alive") ~= true and player:GetAttribute("Role") ~= "Warden"
 	open.Visible = free
 	if not free then
 		panel.Visible = false
@@ -135,7 +135,7 @@ end)
 for _, name in { "Phase", "FilmMode" } do
 	workspace:GetAttributeChangedSignal(name):Connect(update)
 end
-for _, name in { "Coins", "Owned", "Head", "Trail", "Alive" } do
+for _, name in { "Coins", "Owned", "Head", "Trail", "Alive", "Role" } do
 	player:GetAttributeChangedSignal(name):Connect(update)
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)

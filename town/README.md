@@ -19,6 +19,11 @@ Aki menet közben érkezik, azonnal beszáll. Aki egy videó linkjéről jön, a
 | 9 | Lies make you smaller | a Felügyelő a kicsikre vadászik |
 | 10 | Never the black door | az ajtók a harang előtt színt váltanak |
 
+**A játékosok hatalma**
+- *Felügyelő:* legalább 3 játékosnál az 1., 2., 3., 6., 8. és 9. szabálynál valaki a Felügyelő bőrébe bújik. Csak azt viheti el,
+  aki épp megszegi a szabályt (piros körvonal, gomb vagy F). Ha ártatlanra csap le, pár másodpercre lelassul.
+- *Szabályválasztás:* a szünetben a leghosszabb sorozattal rendelkező játékos három szabályból választja ki a holnapit.
+
 ## Kipróbálás
 
 1. Töltsd le a repó gyökeréből a `Wrongwick.rbxlx` fájlt, és nyisd meg Roblox Studióban.
@@ -30,6 +35,7 @@ Frissítés később (Stop után, a parancssorban; **csak a Wrongwick pályában
 local h=game:GetService("HttpService") h.HttpEnabled=true loadstring(h:RequestAsync({Url="https://api.github.com/repos/Silvertune/Silvertune/contents/tools/studio_update.luau?ref=claude/eager-fermi-ru4zch",Headers={Accept="application/vnd.github.raw"}}).Body)("Wrongwick")
 ```
 
+Felügyelő egyedül próbálva: `Config.Warden.Players` legyen 1 (`src/shared/Config.luau`).
 Egy adott szabály próbája: `workspace:SetAttribute("Rule", 2)` a Play előtt (1–10, `nil` = véletlen).
 Több játékos próbája egy gépen: Studio **Test** menü, helyi szerver 2–3 játékossal.
 

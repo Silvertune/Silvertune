@@ -87,6 +87,7 @@ end
 
 local Sky = {
 	Id = "sky",
+	Warden = true,
 	Title = "NOBODY LOOKS UP",
 	Hint = "When it calls from above, turn your camera to the ground.",
 	Twist = "NOW IT ALSO COMES FROM BELOW",
@@ -304,6 +305,7 @@ end
 
 local Wave = {
 	Id = "wave",
+	Warden = true,
 	Title = "ALWAYS WAVE BACK",
 	Hint = "If the man waves, wave back. Every time you don't, he gets closer.",
 	Twist = "NEVER WAVE AT THE WARDEN",
@@ -442,6 +444,7 @@ function Wave.step(ctx, _dt)
 			local misses = (state.misses[player] or 0) + 1
 			state.misses[player] = misses
 			ctx.setDanger(person, misses / Config.Wave.Misses)
+			ctx.guilty(person, 6)
 			if misses >= Config.Wave.Misses then
 				ctx.catch(person, "You didn't wave back.")
 			else
@@ -474,6 +477,7 @@ end
 
 local Lies = {
 	Id = "lies",
+	Warden = true,
 	Title = "LIES MAKE YOU SMALLER",
 	Hint = "Is it true? Go and look, then stand on TRUE or LIE.",
 	Twist = "HE EATS THE SMALL ONES",
@@ -567,6 +571,11 @@ function Lies.step(ctx, _dt)
 	local state, now = ctx.state, os.clock()
 	if state.warden then
 		hunt(ctx)
+	end
+	for _, person in ctx.living() do
+		if (state.lies[person.player] or 0) > 0 then
+			ctx.guilty(person, 0.5)
+		end
 	end
 	if state.open then
 		for _, person in ctx.living() do

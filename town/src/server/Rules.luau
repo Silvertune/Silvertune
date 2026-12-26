@@ -3,10 +3,11 @@
 --   Title, Hint, Twist (a csavar felirata), Duration, Clock (napszak),
 --   TwistAt (a kör hányad részénél jön a csavar; alapból 0.45)
 --   start(ctx), step(ctx, dt), twist(ctx), finish(ctx), join(ctx, p): p menet közben szállt be (elhagyható)
+--   Warden: igaz, ha játékos is lehet Felügyelő ezen a napon
 --   act(ctx, p): p megnyomta a szabály gombját (elhagyható)
 --   JoinTime: legalább ennyi hátralévő időnél lehet még beszállni (alapból Config.JoinTime)
 -- ctx: map, living(), fill(p, dt, idő, ok), drain(p, dt), catch(p, ok), toast(...), sound(...),
---      setGoal(p, szöveg), setDanger(p, 0-1), protected(p): most érkezett, még nem bántható,
+--      setGoal(p, szöveg), setDanger(p, 0-1), guilty(p, mp): ennyi ideig elkaphatja a Felügyelő, protected(p): most érkezett, még nem bántható,
 --      timeLeft: a körből hátralévő idő, folder (ide kerülnek a kör végén törlendő szereplők)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -24,6 +25,7 @@ local flatDistance, pick, shuffled, nearest, farPoint = Common.flatDistance, Com
 
 local Stop = {
 	Id = "stop",
+	Warden = true,
 	Title = "NEVER STAND STILL",
 	Hint = "Keep walking. If you stop, it finds you.",
 	Twist = "WHEN THE BELL RINGS: FREEZE",
@@ -88,6 +90,7 @@ end
 
 local Shadow = {
 	Id = "shadow",
+	Warden = true,
 	Title = "NO SHADOWS AFTER 8 PM",
 	Hint = "Stay out of the light. Red lamps are about to turn on.",
 	Twist = "THE TOWN IS WAKING UP: MORE LAMPS",
@@ -184,6 +187,7 @@ end
 
 local Smile = {
 	Id = "smile",
+	Warden = true,
 	Title = "EVERYONE MUST SMILE",
 	Hint = "Smile when it comes close. You can't smile forever.",
 	Twist = "THERE ARE TWO OF THEM",

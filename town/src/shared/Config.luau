@@ -23,6 +23,12 @@ Config.StreakCoins = 2 -- ennyivel több minden egymás után túlélt nap után
 Config.LetterCoins = 1
 Config.LetterCount = 14
 
+-- Játékos Felügyelő: legalább ennyi játékosnál, a Warden = true jelű szabályoknál
+Config.Warden = { Players = 3, Reach = 9, Coins = 5, BaseCoins = 10, Speed = 17, StunTime = 3, StunSpeed = 5, GuiltyTime = 1.2, GuiltyFrom = 0.33 }
+-- (GuiltyFrom: ennyire kell megtelnie a veszélyjelzőnek, hogy egy apró botlás még ne számítson)
+-- Szabályválasztás a szünetben: ennyi szabályból választhat, aki a legtöbb napot élte túl
+Config.Choices = 3
+
 -- 1. szabály: tilos megállni
 Config.Stop = { Duration = 60, Patience = 1.6, SlowSpeed = 4, FreezeTime = 3.5, FreezeEvery = 9 }
 -- 2. szabály: tilos árnyékot vetni

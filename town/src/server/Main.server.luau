@@ -104,12 +104,32 @@ end
 local function setAlive(person, alive: boolean)
 	person.alive = alive
 	person.danger = 0
+	person.guiltyUntil = 0
+	person.player:SetAttribute("Guilty", false)
 	person.player:SetAttribute("Alive", alive)
 	person.player:SetAttribute("Danger", 0)
 	person.player:SetAttribute("Smile", false)
 	person.player:SetAttribute("Watched", false)
 	person.player:SetAttribute("Waving", false)
 	person.player:SetAttribute("Goal", "")
+end
+
+-- A Felügyelő nem "él": rá nem vonatkozik a szabály, és nem lehet elkapni.
+local function endWarden(person)
+	if not person.warden then
+		return
+	end
+	person.warden = false
+	person.player:SetAttribute("Role", "")
+	person.player:SetAttribute("Goal", "")
+	local character = person.player.Character
+	local costume = character and character:FindFirstChild("Costume")
+	if costume then
+		costume:Destroy()
+	end
+	if person.humanoid and person.humanoid.Parent then
+		person.humanoid.WalkSpeed = person.speed
+	end
 end
 
 -- Mára kiesett: a toronyból nézi tovább.
@@ -151,6 +171,9 @@ local function onCharacter(person)
 	end
 	if person.alive and phase == "Round" then
 		drop(person) -- menet közben újraéledt
+	elseif person.warden then
+		endWarden(person)
+		out[player.UserId] = true
 	end
 	if person.alive then
 		toPlaza(person) -- a szabály hirdetése közben ért ide a karaktere
@@ -193,7 +216,7 @@ local function addPlayer(player: Player)
 		return
 	end
 	seats += 1
-	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats, graceUntil = 0, watching = false, days = 0, dayFrom = 0, earned = 0, shopAt = 0 }
+	local person = { player = player, root = nil, humanoid = nil, alive = false, danger = 0, streak = 0, seat = seats, graceUntil = 0, watching = false, days = 0, dayFrom = 0, earned = 0, shopAt = 0, warden = false, wardenDay = 0, guiltyUntil = 0, stunUntil = 0, caught = 0 }
 	people[player] = person
 	player:SetAttribute("Streak", 0)
 	setAlive(person, false)
@@ -275,9 +298,16 @@ local function shop(player: Player, person, item)
 	end
 end
 
+local grab -- lentebb: a játékos Felügyelő elkap valakit
+local choice = nil -- szabályválasztás a szünetben: { person, rules, picked }
+
 event.OnServerEvent:Connect(function(player, kind, value)
 	if kind == "Look" and (value == "down" or value == "up" or value == "level") then
 		player:SetAttribute("Look", value) -- merre néz a kamerája
+	elseif kind == "Pick" and people[player] and choice and choice.person == people[player] and type(value) == "number" and choice.rules[value] then
+		choice.picked = choice.rules[value]
+	elseif kind == "Act" and phase == "Round" and people[player] and people[player].warden then
+		grab(people[player])
 	elseif kind == "Act" and phase == "Round" and today and today.rule.act then
 		local person = ctx.find(player)
 		if person then
@@ -346,6 +376,11 @@ local function showDanger(person)
 	person.player:SetAttribute("Danger", math.floor(person.danger * 20 + 0.5) / 20)
 end
 
+-- Ennyi ideig látszik rajta, hogy megszegte a szabályt, és elkaphatja a játékos Felügyelő.
+function ctx.guilty(person, seconds: number)
+	person.guiltyUntil = math.max(person.guiltyUntil, os.clock() + seconds)
+end
+
 function ctx.setDanger(person, danger: number)
 	person.danger = math.clamp(danger, 0, 1)
 	showDanger(person)
@@ -387,6 +422,9 @@ function ctx.fill(person, dt: number, seconds: number, reason: string)
 		return
 	end
 	person.danger = math.min(1, person.danger + dt / seconds)
+	if person.danger >= Config.Warden.GuiltyFrom then
+		ctx.guilty(person, Config.Warden.GuiltyTime)
+	end
 	showDanger(person)
 	if person.danger >= 1 then
 		ctx.catch(person, reason)
@@ -397,6 +435,94 @@ function ctx.drain(person, dt: number)
 	if person.danger > 0 then
 		person.danger = math.max(0, person.danger - dt * 0.8)
 		showDanger(person)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Játékos Felügyelő: csak azt viheti el, aki épp megszegi a szabályt
+-------------------------------------------------------------------------------
+
+local WARDEN = Config.Warden
+local dayCount = 0
+
+local function startWarden()
+	local ready = {}
+	for _, person in people do
+		if refresh(person) then
+			table.insert(ready, person)
+		end
+	end
+	if #ready < WARDEN.Players then
+		return
+	end
+	-- Az kerül sorra, aki a legrégebben volt; azonos esetben a véletlen dönt.
+	local chosen = nil
+	for _, person in ready do
+		person.luck = person.wardenDay + math.random()
+		if not chosen or person.luck < chosen.luck then
+			chosen = person
+		end
+	end
+	chosen.warden = true
+	chosen.wardenDay = dayCount
+	chosen.caught = 0
+	chosen.earned = 0
+	chosen.stunUntil = 0
+	chosen.speed = chosen.humanoid.WalkSpeed
+	chosen.humanoid.WalkSpeed = WARDEN.Speed
+	Figures.costume(chosen.player.Character)
+	chosen.player:SetAttribute("Role", "Warden")
+end
+
+function grab(warden)
+	local now = os.clock()
+	if now < warden.stunUntil or not refresh(warden) then
+		return
+	end
+	local best, bestGuilty, bestDistance = nil, false, WARDEN.Reach
+	for _, person in ctx.living() do
+		local offset = person.root.Position - warden.root.Position
+		local distance = Vector3.new(offset.X, 0, offset.Z).Magnitude
+		local guilty = now < person.guiltyUntil
+		-- A szabályszegő előnyt élvez a mellette álló ártatlannal szemben.
+		if distance < WARDEN.Reach and not ctx.protected(person) and (not best or guilty and not bestGuilty or guilty == bestGuilty and distance < bestDistance) then
+			best, bestGuilty, bestDistance = person, guilty, distance
+		end
+	end
+	if not best then
+		return
+	elseif bestGuilty then
+		warden.caught += 1
+		warden.stunUntil = now + 1
+		earn(warden, WARDEN.Coins)
+		event:FireClient(warden.player, "Toast", { text = "GOT THEM! +" .. WARDEN.Coins .. " coins", style = "good" })
+		event:FireClient(warden.player, "Sound", "Good")
+		ctx.catch(best, "The Warden saw you break the rule.")
+	else
+		warden.stunUntil = now + WARDEN.StunTime
+		event:FireClient(warden.player, "Toast", { text = "They followed the rule. You're slowed down.", style = "danger" })
+	end
+end
+
+local function stepWarden()
+	local now = os.clock()
+	local wanted = 0
+	for _, person in ctx.living() do
+		local guilty = now < person.guiltyUntil and not ctx.protected(person)
+		person.player:SetAttribute("Guilty", guilty)
+		wanted += if guilty then 1 else 0
+	end
+	for _, person in people do
+		if person.warden then
+			if not refresh(person) then
+				endWarden(person)
+				out[person.player.UserId] = true
+			else
+				local stunned = now < person.stunUntil
+				person.humanoid.WalkSpeed = if stunned then WARDEN.StunSpeed else WARDEN.Speed
+				person.player:SetAttribute("Goal", if stunned then "Wait..." elseif wanted > 0 then "Someone is breaking the rule!" else "Caught: " .. person.caught .. ". Watch them closely")
+			end
+		end
 	end
 end
 
@@ -488,26 +614,70 @@ local function forgetWishes(rule: number?)
 	end
 end
 
+-- A sor feltöltése: mindegyik szabály sorra kerül, mielőtt bármelyik ismétlődne.
+local function refill()
+	local first = if lastRule then nil else Config.FirstRule
+	for index = 1, #Rules do
+		if index ~= first then
+			table.insert(order, math.random(#order + 1), index)
+		end
+	end
+	if first then
+		table.insert(order, first)
+	elseif order[#order] == lastRule then
+		order[1], order[#order] = order[#order], order[1]
+	end
+end
+
+-- Aki tegnap a legtovább bírta, a következő szabályokból választhat. Videós kérés előbbre való.
+local function offerChoice()
+	choice = nil
+	if not lastRule or nextWish() or workspace:GetAttribute("Rule") then
+		return
+	end
+	local best = nil
+	for _, person in people do
+		if person.streak > 0 and (not best or person.streak > best.streak) then
+			best = person
+		end
+	end
+	if not best then
+		return
+	end
+	if #order < Config.Choices then
+		local rest = order
+		order = {}
+		refill()
+		for index = #order, 1, -1 do
+			if table.find(rest, order[index]) then
+				table.remove(order, index)
+			end
+		end
+		for _, rule in rest do
+			table.insert(order, rule)
+		end
+	end
+	local rules, titles = {}, {}
+	for index = #order, 1, -1 do
+		if order[index] ~= lastRule and #rules < Config.Choices then
+			table.insert(rules, order[index])
+			table.insert(titles, Rules[order[index]].Title)
+		end
+	end
+	choice = { person = best, rules = rules, picked = nil }
+	event:FireClient(best.player, "Choose", titles)
+	event:FireAllClients("Toast", { text = best.player.DisplayName .. " is choosing tomorrow's rule...", style = "talk" })
+end
+
 local function nextRule()
 	local forced = workspace:GetAttribute("Rule")
 	if type(forced) == "number" and Rules[forced] then
 		return Rules[forced]
 	end
-	-- Mindegyik sorra kerül, mielőtt bármelyik ismétlődne.
 	if #order == 0 then
-		local first = if lastRule then nil else Config.FirstRule
-		for index = 1, #Rules do
-			if index ~= first then
-				table.insert(order, math.random(#order + 1), index)
-			end
-		end
-		if first then
-			table.insert(order, first)
-		elseif order[#order] == lastRule then
-			order[1], order[#order] = order[#order], order[1]
-		end
+		refill()
 	end
-	local chosen = nextWish()
+	local chosen = nextWish() or (choice and choice.picked)
 	if chosen then
 		for index = #order, 1, -1 do
 			if order[index] == chosen then
@@ -576,6 +746,7 @@ local function playDay()
 	setPhase("Break")
 	workspace:SetAttribute("RuleTitle", "")
 	map.setBoards("TOMORROW HAS A NEW RULE")
+	offerChoice()
 	countdown(if firstDay then Config.FirstBreak else Config.IntermissionTime)
 	while not anyoneReady() do
 		task.wait(0.5) -- lassan töltő játékosnál ne múljon el üresen a nap
@@ -586,20 +757,30 @@ local function playDay()
 	firstDay = false
 
 	local rule = nextRule()
+	local chooser = if choice and choice.picked and Rules[choice.picked] == rule and people[choice.person.player] then choice.person.player.DisplayName else nil
+	choice = nil
+	event:FireAllClients("Choose", nil)
+	dayCount += 1
 	today = { rule = rule, endsAt = math.huge, twisted = false }
 	out = {}
 	setClock(rule.Clock)
 	map.setBoards(rule.Title)
 	workspace:SetAttribute("RuleTitle", rule.Title)
 	setPhase("Card")
+	if rule.Warden then
+		startWarden()
+	end
 	for _, person in people do
 		-- Akinek most töltődik be a karaktere, az onCharacter-ben száll be.
-		if refresh(person) then
+		if person.warden then
+			toPlaza(person)
+			card("TODAY YOU ARE", "THE WARDEN", "The rule: " .. rule.Title .. "\nCatch whoever breaks it.", "danger", Config.CardTime, person.player)
+		elseif refresh(person) then
 			person.graceUntil = 0
 			setAlive(person, true)
 			toPlaza(person)
 			countDay(person)
-			card("IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime, person.player)
+			card(if chooser then "TODAY, " .. string.upper(chooser) .. " MAKES THE RULES" else "IN THIS TOWN, TODAY", rule.Title, rule.Hint, "rule", Config.CardTime, person.player)
 		end
 	end
 	ctx.sound("Bell")
@@ -629,6 +810,7 @@ local function playDay()
 		ctx.timeLeft = rule.Duration - elapsed
 		rule.step(ctx, math.min(now - last, 0.5))
 		last = now
+		stepWarden()
 		collectLetters()
 		workspace:SetAttribute("TimeLeft", math.max(0, math.ceil(rule.Duration - elapsed)))
 		if not today.twisted and elapsed > rule.Duration * (rule.TwistAt or 0.45) then
@@ -644,6 +826,15 @@ local function playDay()
 
 	setPhase("Result")
 	rule.finish(ctx)
+	ctx.state = nil
+	for _, person in people do
+		if person.warden then
+			endWarden(person)
+			earn(person, WARDEN.BaseCoins)
+			card("YOU WERE THE WARDEN", if person.caught == 1 then "1 CAUGHT" else person.caught .. " CAUGHT", "+" .. WARDEN.BaseCoins + person.caught * WARDEN.Coins .. " coins", "good", Config.ResultTime - 1, person.player)
+			person.wasWarden = true
+		end
+	end
 	clearLetters()
 	local survivors = 0
 	for _, person in ctx.living() do
@@ -657,7 +848,11 @@ local function playDay()
 		ctx.sound("Good", person.player)
 	end
 	for _, person in people do
-		if not person.alive then
+		if person.wasWarden then
+			person.wasWarden = nil
+			Stats.earned(person.player, person.earned, Save.coins(person.player))
+			person.earned = 0
+		elseif not person.alive then
 			card("THE DAY IS OVER", if survivors == 1 then "1 SURVIVOR" else survivors .. " SURVIVORS", "You're back tomorrow.", "rule", Config.ResultTime - 1, person.player)
 		end
 		if person.dayFrom > 0 then
@@ -687,12 +882,14 @@ end
 local function cleanUp(problem)
 	warn("[Main] Hiba a nap közben, új nap kezdődik:", problem)
 	for _, person in people do
+		endWarden(person)
 		setAlive(person, false) -- előbb, hogy a finish() senkit ne büntessen
 	end
 	if today and ctx.state then
 		pcall(today.rule.finish, ctx)
 	end
 	today = nil
+	choice = nil
 	ctx.state = nil
 	letters = {}
 	actors:ClearAllChildren()

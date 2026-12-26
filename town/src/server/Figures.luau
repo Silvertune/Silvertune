@@ -299,4 +299,32 @@ function Figures.behind(root: BasePart, parent: Instance)
 	return figure
 end
 
+-- A Felügyelő ruhája egy játékoson: a karakter a kabát alatt van, és viszi magával.
+function Figures.costume(character: Model)
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid then
+		return
+	end
+	local figure = Figures.tall("warden", CFrame.new(0, 0, 0), nil)
+	figure.model.Name = "Costume"
+	figure.humanoid:Destroy()
+	figure.root.CanCollide = false
+	figure.root.CanTouch = false
+	figure.root.Massless = true
+	for _, part in figure.model:GetChildren() do
+		if part.Name == "Coat" then
+			part.Size = part.Size * Vector3.new(1.3, 1, 1.15) -- a játékos karja is férjen alá
+		end
+	end
+	local ground = humanoid.HipHeight + root.Size.Y / 2
+	figure.model:PivotTo(root.CFrame * CFrame.new(0, 4.1 - ground, 0))
+	figure.root.Name = "CostumeRoot" -- ne lehessen összetéveszteni a karakter gyökerével
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = figure.root
+	weld.Parent = figure.root
+	figure.model.Parent = character
+end
+
 return Figures

@@ -230,7 +230,9 @@ local function update()
 	local title = workspace:GetAttribute("RuleTitle") or ""
 	ruleText.Text = if title ~= "" then title else "A new rule is coming"
 	local goal = player:GetAttribute("Goal") or ""
-	if phase == "Round" and not alive and goal == "" then
+	if phase == "Card" and player:GetAttribute("Role") == "Warden" then
+		goal = "You are the Warden"
+	elseif phase == "Round" and not alive and goal == "" then
 		goal = "You were taken. Watch from the clock tower."
 	elseif phase == "Result" then
 		goal = "Get ready for tomorrow"
@@ -255,11 +257,12 @@ local function update()
 	local smiling = player:GetAttribute("Smile") == true
 	-- Ugyanaz a gomb mosolyog és integet; egyszerre csak az egyikre van szükség.
 	local waves = workspace:GetAttribute("CanWave") == true
-	local verb = if waves then "WAVE" else "SMILE"
-	smileButton.Visible = alive and phase == "Round" and (waves or workspace:GetAttribute("CanSmile") == true)
+	local warden = player:GetAttribute("Role") == "Warden"
+	local verb = if warden then "CATCH" elseif waves then "WAVE" else "SMILE"
+	smileButton.Visible = warden and phase == "Round" or alive and phase == "Round" and (waves or workspace:GetAttribute("CanSmile") == true)
 	smileButton.Text = if smiling then ":D" elseif onTouch then verb elseif UserInputService.KeyboardEnabled then verb .. " [F]" else verb .. " [Y]"
 	smileButton.BackgroundColor3 = if smiling then STYLES.good elseif player:GetAttribute("Watched") or player:GetAttribute("Waving") then STYLES.danger else STYLES.rule
-	energy.Visible = not waves
+	energy.Visible = not waves and not warden
 	smileStroke.Thickness = if smiling then 5 else 3
 	energy.Size = UDim2.new(player:GetAttribute("SmileEnergy") or 1, -48, 0, 6)
 
@@ -270,13 +273,13 @@ end
 for _, name in { "Phase", "RuleTitle", "TimeLeft", "Freeze", "CanSmile", "CanWave", "FilmMode" } do
 	workspace:GetAttributeChangedSignal(name):Connect(update)
 end
-for _, name in { "Alive", "Danger", "Goal", "Smile", "SmileEnergy", "Watched", "Waving", "Streak", "Best", "Coins" } do
+for _, name in { "Alive", "Danger", "Goal", "Smile", "SmileEnergy", "Watched", "Waving", "Role", "Streak", "Best", "Coins" } do
 	player:GetAttributeChangedSignal(name):Connect(update)
 end
 update()
 
 local function toggleSmile()
-	if smileButton.Visible and workspace:GetAttribute("CanWave") then
+	if smileButton.Visible and (workspace:GetAttribute("CanWave") or player:GetAttribute("Role") == "Warden") then
 		event:FireServer("Act")
 	elseif smileButton.Visible then
 		event:FireServer("Smile", player:GetAttribute("Smile") ~= true)

@@ -7,7 +7,8 @@ Készítés: `tools/video/draft.mjs DUMPOK KIMENET 6` (a beállítás a [VIDEOS.
 
 ## Feltöltés előtt
 
-- **Mesélő hang:** a táblázat szerint mondd rá, lassan és nyugodtan. Mindig ugyanaz a hang legyen. A videókban most csak hangeffektek vannak.
+- **Mesélő hang:** még nincs rajtuk, csak zene és hangeffekt. Két lehetőség: a táblázat szerint rámondod, vagy az ElevenLabs mondja fel:
+  `python3 tools/video/voice.py KIMENET 6 7 8 9 10`, utána újra a `draft.mjs`. A képek és a feliratok maguktól a hanghoz igazodnak.
 - **Ezek nem Robloxban készült felvételek**, ezért nincs rajtuk Roblox-hashtag.
 - **Sorrend:** 7, 8, 9, 6, 10. Naponta egy, így látszik, melyik működik.
 - **Mit nézz:** az átlagos nézési időt. Amelyik történet a legjobb, abból jöjjön folytatás.

@@ -7,7 +7,7 @@ const END = (say, mood = "dusk") => ({ d: 3.2, mood, say, title: true, cam: move
 // Körbe járó szomszédok a téren
 const crowd = (t, who, stop) => who.map((n, i) => { const a = i / who.length * 6.283 + (stop ?? t) * .32, r = 14.5 + i % 2 * 2; return [n, Math.cos(a) * r, Math.sin(a) * r, Math.atan2(Math.sin(a), -Math.cos(a)) * 57.3, { walk: stop === undefined ? t * step + i : 0 }]; });
 const ALL = ["N2", "N3", "N4", "N5", "N6", "N7", "N8", "N9"], ROW = (f) => ALL.map((n, i) => [n, -12.25 + i * 3.5, -44 - (i % 2) * 2.4, 180, f?.(n, i) ?? {}]);
-const NINE = ["N2", "N3", "N4", "N5", "N1", "N6", "N7", "N8", "N9"].map((n, i) => [n, (i % 3 - 1) * 4.3, -40 - Math.floor(i / 3) * 3.6, 180]);
+const NINE = ["N2", "N3", "N4", "N5", "N10", "N6", "N7", "N8", "N9"].map((n, i) => [n, (i % 3 - 1) * 4.3, -40 - Math.floor(i / 3) * 3.6, 180]);
 
 export const SHOTS = {
   // --- ikon és borítóképek (frame = méret képpontban)

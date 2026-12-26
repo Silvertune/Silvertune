@@ -1,5 +1,5 @@
 """Hangsávot készít egy videóvázlathoz: minden hang itt számolódik, nincs benne idegen felvétel."""
-import json, sys, wave
+import json, subprocess, sys, wave
 import numpy as np
 
 R = 44100
@@ -43,6 +43,19 @@ for k, semi in enumerate([0, 3, 7, 6, 3, 0, -4, -1] * 20):
         put(at, tone(523.25 * 2 ** (semi / 12), 1.6, 3.6, ((1, 1), (3, .22), (6.1, .08))), .07)
 for at, name in spec["sfx"]:
     put(at, SFX[name]())
+if spec.get("voice"):
+    raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", spec["file"], "-f", "f32le", "-ac", "1", "-ar", str(R), "-"])
+    said, talk = np.frombuffer(raw, "<f4"), np.zeros(len(mix))
+    said = said / max(.05, np.abs(said).max())
+    for at, a, b in spec["voice"]:
+        s = said[int(max(0, a - .04) * R):int((b + .12) * R)].copy()
+        fade = min(len(s) // 2, int(.03 * R))
+        s[:fade] *= np.linspace(0, 1, fade)
+        s[-fade:] *= np.linspace(1, 0, fade)
+        talk[int((at - .04) * R):][:len(s)] += s
+    # Beszéd közben halkul a zene és a hangeffekt
+    loud = np.convolve(np.abs(talk)[::100], np.ones(110) / 110, "same").repeat(100)[:len(mix)]
+    mix = mix * (1 - .6 * np.clip(np.pad(loud, (0, len(mix) - len(loud))) * 14, 0, 1)) * .8 + talk * .75
 mix = np.tanh(mix[:N] * 1.25)
 mix[-int(.4 * R):] *= np.linspace(1, 0, int(.4 * R))
 with wave.open(sys.argv[2], "wb") as w:

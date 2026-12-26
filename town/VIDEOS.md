@@ -102,7 +102,7 @@ Visszaállítás: ugyanez `nil` értékkel mindkettőnél.
 ## Videóvázlatok
 
 A `tools/video/` mappa a fenti öt történetet a város saját modelljeivel, felirattal és saját hanggal videóvá
-rendereli (720x1280). Ezek **nem Robloxban készült felvételek**: tesztnek és mintának jók, a végleges videót
+rendereli (1080x1920). A képi világ (figurák, fények, köd, égbolt) a `tools/video/stage.js` fájlban van, és szebb, mint maga a játék. Ezek **nem Robloxban készült felvételek**: tesztnek és mintának jók, a végleges videót
 érdemes a játékban felvenni, saját narrációval. A zárókép szerint a játék elérhető a Robloxon, ezért
 csak a közzététel után tedd ki őket.
 

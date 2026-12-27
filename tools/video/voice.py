@@ -1,5 +1,5 @@
 """Narráció az ElevenLabsszel: a shots.mjs szövegeit mondja fel, szavankénti időzítéssel.
-   python3 tools/video/voice.py KIMENET 6 7 8        (list: az elérhető hangok)
+   python3 tools/video/voice.py KIMENET 6 7 h1       (list: az elérhető hangok)
 A kulcsot a hálózati proxy teszi a kérésbe; helyi futtatáshoz ELEVENLABS_API_KEY környezeti változó.
 A kész hang KIMENET/voice-N.mp3, az időzítés voice-N.json; meglévő hangot csak törlés után mond fel újra."""
 import base64, json, os, pathlib, subprocess, sys, urllib.error, urllib.request
@@ -21,7 +21,7 @@ if sys.argv[1] == "list":
         print(v["voice_id"], v["name"], v.get("category"), v.get("labels"))
     sys.exit()
 out = pathlib.Path(sys.argv[1])
-shots = json.loads(subprocess.check_output(["node", "-e", f"import('{pathlib.Path(__file__).with_name('shots.mjs')}').then(m=>console.log(JSON.stringify(Object.fromEntries(Object.entries(m.SHOTS).map(([k,l])=>[k,l.map(s=>[s.say??[]].flat().join(' '))])))))"]))
+shots = json.loads(subprocess.check_output(["node", "-e", f"Promise.all(['shots','hamster-shots'].map(f=>import('{pathlib.Path(__file__).parent}/'+f+'.mjs'))).then(m=>console.log(JSON.stringify(Object.fromEntries(m.flatMap(q=>Object.entries(q.SHOTS)).map(([k,l])=>[k,l.map(s=>[s.say??[]].flat().join(' '))])))))"]))
 for n in sys.argv[2:]:
     if (out / f"voice-{n}.json").exists():
         continue

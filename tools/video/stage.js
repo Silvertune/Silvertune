@@ -169,8 +169,11 @@ function text(s, y, size, color, spoken = -1, accent = "#ffd166") {
   rows.forEach((r, k) => { const v = y + (k - (rows.length - 1) / 2) * size * 1.16; let u = W / 2 - x.measureText(r).width / 2; for (const q of r.split(" ")) { const on = n === spoken, l = x.measureText(q).width; x.save(); x.translate(u + l / 2, v); if (on) x.scale(1.07, 1.07); x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = size * .22; x.shadowOffsetY = size * .07; x.lineWidth = size * .2; x.strokeStyle = "#140c1c"; x.strokeText(q, -l / 2, 0); x.shadowColor = "transparent"; x.fillStyle = on ? accent : color; x.fillText(q, -l / 2, 0); x.restore(); u += l + gap; n++; } });
 }
 
-window.stage = ({ map, giants, dolls, size, res }) => {
-  init(size, res); buildTown(map); for (const [n, a] of Object.entries(dolls)) people[n] = doll(n, ...a.map((c) => typeof c === "number" ? hex(c) : rgb(c))); for (const [n, m] of Object.entries(giants)) people[n] = giant(m);
+// Más játék színpada (hamster-stage.js) ezekből építkezik; az extra.build a várost, az extra.frame a képkockát egészíti ki.
+export { T, G, MOOD, P, hash, hex, mat4, mesh, people, rgb, shape, solid, world };
+export const extra = {};
+window.stage = ({ map, giants = {}, dolls, size, res, ...rest }) => {
+  init(size, res); (extra.build ?? buildTown)(map, rest); for (const [n, a] of Object.entries(dolls)) people[n] = doll(n, ...a.map((c) => typeof c === "number" ? hex(c) : rgb(c))); for (const [n, m] of Object.entries(giants)) people[n] = giant(m);
   for (const p of Object.values(people)) { p.body.visible = false; world.add(p.body); }
 };
 window.frame = (look, t, time) => {
@@ -178,7 +181,7 @@ window.frame = (look, t, time) => {
   // enyhe kézikamera-mozgás
   const sway = look.still ? 0 : .045; cam.position.set(p[0] + Math.sin(time * 1.1) * sway, p[1] + Math.sin(time * 1.7 + 1) * sway, p[2]); cam.up.set(look.roll ?? 0, look.flip ? -1 : 1, 0); cam.lookAt(q[0] + Math.sin(time * .9 + 2) * sway, q[1] + Math.cos(time * 1.3) * sway, q[2]); cam.fov = (fov ?? 60) * (W < H ? 1.18 : 1); cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   ambient.color.set(m.a); ambient.groundColor.set(m.b); ambient.intensity = m.ai; sun.color.set(m.sun); sun.intensity = m.si; sun.target.position.set(q[0], 0, q[2]); sun.position.set(q[0] + m.dir[0], m.dir[1], q[2] + m.dir[2]); rim.color.set(m.rim); rim.intensity = m.si * .45; rim.target.position.copy(sun.target.position); rim.position.set(q[0] + 30, 22, q[2] - 40);
-  fill.position.copy(cam.position); fill.position.y += 3; fill.target.position.set(...q); fill.intensity = { day: .45, dusk: .75, night: .7 }[look.mood];
+  fill.position.copy(cam.position); fill.position.y += 3; fill.target.position.set(...q); fill.intensity = { day: .45, dusk: .75, night: .7 }[look.mood] ?? .5; const span = look.span ?? 46; if (sun.shadow.camera.right !== span) { Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 260 + span * 2 }); sun.shadow.camera.updateProjectionMatrix(); }
   for (const a of Object.values(people)) a.body.visible = false;
   for (const [name, a, b, deg, o = {}] of look.put) {
     const k = people[name], s = o.size ?? 1, i = id(name), bob = o.walk ? Math.abs(Math.sin(o.walk)) * .12 : Math.sin(time * 2 + i) * .012; k.body.visible = true; k.body.position.set(a, ((k.tall ? 4 : 3) * k.scale + bob) * s + (o.y ?? 0), b); k.body.rotation.order = "YXZ"; k.body.rotation.set(o.lean ?? 0, deg * Math.PI / 180, o.flip ? Math.PI : 0); k.body.scale.setScalar(s); if (k.tall) { k.body.rotation.z += Math.sin((o.walk ?? time * 1.2) * .5) * .03; continue; }
@@ -188,8 +191,9 @@ window.frame = (look, t, time) => {
     for (const [n, o2] of Object.entries(k.mouths)) o2.visible = n === (k.mouths[face] ? face : "smile");
     for (const [n, j] of Object.entries(k.joints)) { const left = n.startsWith("Left"), leg = n.endsWith("true"), side = left ? 1 : -1; if (leg) { j.rotation.x = w * side; continue; } const up = !left && o.wave !== undefined, z = up ? -.25 + Math.sin(o.wave * 9) * .3 : left ? -.05 : .05, sx = 1.24 * -side; j.rotation.order = "ZYX"; j.rotation.x = up ? Math.PI : !left && o.point ? 1.5 : -w * side * .8; j.rotation.z = z; const c = up ? sx : sx * .7; j.position.set(c * (1 - Math.cos(z)), j.userData.y - c * Math.sin(z), 0); }
   }
+  extra.frame?.(look, t, time);
   const lit = Object.entries(lamps).filter(([n]) => look.lamps === "all" || look.lamps?.includes(n)); for (const [n, l] of Object.entries(lamps)) l.bulb.material.color.set(lit.some(([k]) => k === n) ? 0xffc873 : 0x2c2a38).multiplyScalar(lit.some(([k]) => k === n) ? 2.2 : 1);
-  const extra = look.lights ?? [], near = lit.map(([, l]) => l.at).concat(extra).sort((a, b) => Math.hypot(a[0] - q[0], a[2] - q[2]) - Math.hypot(b[0] - q[0], b[2] - q[2])); glow.forEach((l, i) => { const n = near[i]; l.intensity = n ? (extra.includes(n) ? 26 : 42) * m.lamp : 0; if (n) l.position.set(n[0], n[1] - 1.6, n[2]); });
+  const more = look.lights ?? [], near = lit.map(([, l]) => l.at).concat(more).sort((a, b) => Math.hypot(a[0] - q[0], a[2] - q[2]) - Math.hypot(b[0] - q[0], b[2] - q[2])); glow.forEach((l, i) => { const n = near[i]; l.intensity = n ? (more.includes(n) ? 26 : 42) * m.lamp : 0; if (n) l.position.set(n[0], n[1] - 1.6, n[2]); });
   if (look.spot) { spot.intensity = 420; spot.position.set(...look.spot); spot.target.position.set(look.spot[0], 0, look.spot[2] + .01); } else spot.intensity = 0;
   for (const [k, l] of Object.entries(doors)) for (const o of l) { o.userData.c ??= o.material.color.clone(); o.material.color.copy(o.userData.c); if (look.doors?.[k]) o.material.color.set(look.doors[k]).multiplyScalar(o === l[0] ? 1 : .75); }
   gl.setRenderTarget(main); gl.setClearColor(0, 1); gl.render(world, cam);
@@ -198,7 +202,7 @@ window.frame = (look, t, time) => {
   for (const k of ["top", "low", "cloud", "fog"]) u[k].value.set(m[k]); u.sh.value.set(...m.sh); u.hi.value.set(...m.hi); u.fd.value = m.fd; u.gf.value = m.gf; u.star.value = m.star; u.focus.value = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); u.time.value = time; u.red.value = look.red ? 1 : 0; run(P.last, null);
   x.drawImage(gl.domElement, 0, 0, W, H); const z = Math.min(W, H) / 720;
   if (look.fade) { x.fillStyle = `rgba(6,3,10,${look.fade})`; x.fillRect(0, 0, W, H); }
-  if (look.title) { text("WRONGWICK", H * .12, 112 * z, "#ffce6e"); text("play it on Roblox", H * .222, 50 * z, "#ffffff"); }
+  if (look.title) { const [name, size, y] = extra.title ?? ["WRONGWICK", 112, .222]; text(name, H * .115, size * z, "#ffce6e"); text("play it on Roblox", H * y, 50 * z, "#ffffff"); }
   for (const [s, y, size, color] of look.words ?? []) text(s, H * y, size, color);
   if (look.cap) text(look.cap, H * (look.title ? .93 : .74), 58 * z * (1 + .1 * Math.max(0, 1 - look.capAge / .12)), look.hot ? "#ff7a78" : "#ffffff", look.word ?? -1, look.hot ? "#ffffff" : "#ffd166");
   return page.toDataURL("image/jpeg", .95);

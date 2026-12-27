@@ -18,13 +18,13 @@ export const SHOTS = {
   // --- videók
   1: [
     { d: 2.6, say: "In this town, you're not allowed to stop walking.", cam: (t) => [[-22 + t * 8, 5.4, -33], [-22 + t * 8, 4.2, -42], 58], put: (t) => [["N1", -22 + t * 8, -42, -90, { walk: t * step }], ["N4", -32 + t * 8, -46, -90, { walk: t * step + 1 }]], sfx: [[0, "hit"], ...steps(2.6)] },
-    { d: 4.6, say: ["Not to talk.", "Not to tie your shoes.", "Not even to sleep."], cam: move([[26, 17, -26], [0, 3, 0], 60], [[31, 12, -14], [0, 3, 0], 56]), put: (t) => crowd(t, ALL), sfx: steps(4.6) },
+    { d: 4.6, say: ["Not to talk.", "Not to tie your shoes.", "Not even to sleep."], cam: move([[26, 17, -26], [0, 3, 0], 60], [[22, 16, -21], [0, 3, 0], 60]), put: (t) => crowd(t, ALL), sfx: steps(4.6) },
     { d: 4.4, say: ["I asked my neighbour why.", "He slowed down to answer."], cam: (t) => [[8 + Math.min(t, 2.6) * 4.4, 4.6, -33.5], [6 + Math.min(t, 2.6) * 4.4, 4, -42], 50], put: (t) => { const x = 4 + Math.min(t, 2.6) * 4.4; return [["N1", 4 + t * 6, -44.5, -90, { walk: t * step }], ["N2", x, -41, t > 2.6 ? 180 : -90, { walk: t < 2.6 ? t * 5 : 0 }]]; }, sfx: steps(2.6) },
     { d: 2.6, say: "He never finished the sentence.", hot: true, red: true, cam: move([[15.4, 4.6, -27], [15.4, 4.4, -44], 46], [[15.4, 4.6, -30], [15.4, 4.9, -44], 42]), put: () => [["N2", 15.4, -41, 180], ["Warden", 15.4, -45.6, 180]], sfx: [[0, "hit"], [.9, "heart"], [1.7, "heart"]] },
     { d: 1.2, cam: [[15.4, 4.8, -33], [15.4, 5, -44], 46], sfx: [] },
     { d: 4.2, mood: "dusk", say: "I've been walking for three days now.", cam: (t) => [[42, 4.6, -30 + t * 7 + 11], [42, 4, -30 + t * 7], 54], put: (t) => [["N1", 42, -30 + t * 7, 180, { walk: t * step }]], sfx: steps(4.2) },
-    { d: 5.2, mood: "night", say: ["But tonight the bell rang.", "And everyone else stopped."], cam: (t) => [[Math.cos(.32 * t - .35) * 33, 8, Math.sin(.32 * t - .35) * 33], [Math.cos(.32 * t) * 8, 4, Math.sin(.32 * t) * 8], 56], put: (t) => [...crowd(t, ALL, 1), ["N1", Math.cos(.32 * t) * 19, Math.sin(.32 * t) * 19, Math.atan2(Math.sin(.32 * t), -Math.cos(.32 * t)) * 57.3, { walk: t * step }]], sfx: [[0, "bell"], [1.1, "bell"], [2.2, "bell"], [3.4, "heart"], [4.3, "heart"]] },
-    { d: 1.6, mood: "night", red: true, say: "Everyone but me.", hot: true, cam: [[Math.cos(1.2) * 34, 5, Math.sin(1.2) * 34], [Math.cos(1.1) * 18, 4.4, Math.sin(1.1) * 18], 46], put: () => [["N1", Math.cos(1.1) * 20, Math.sin(1.1) * 20, 157], ["Warden", Math.cos(1.1) * 15.5, Math.sin(1.1) * 15.5, 157]], sfx: [[0, "hit"]] },
+    { d: 5.2, mood: "night", say: ["But tonight the bell rang.", "And everyone else stopped."], cam: (t) => [[Math.cos(.32 * t - .35) * 25.5, 7, Math.sin(.32 * t - .35) * 25.5], [Math.cos(.32 * t) * 8, 4, Math.sin(.32 * t) * 8], 56], put: (t) => [...crowd(t, ALL, 1), ["N1", Math.cos(.32 * t) * 19, Math.sin(.32 * t) * 19, Math.atan2(Math.sin(.32 * t), -Math.cos(.32 * t)) * 57.3, { walk: t * step }]], sfx: [[0, "bell"], [1.1, "bell"], [2.2, "bell"], [3.4, "heart"], [4.3, "heart"]] },
+    { d: 1.6, mood: "night", red: true, say: "Everyone but me.", hot: true, cam: [[Math.cos(1.2) * 28.5, 5, Math.sin(1.2) * 28.5], [Math.cos(1.1) * 18, 4.4, Math.sin(1.1) * 18], 58], put: () => [["N1", Math.cos(1.1) * 20, Math.sin(1.1) * 20, 157], ["Warden", Math.cos(1.1) * 15.5, Math.sin(1.1) * 15.5, 157]], sfx: [[0, "hit"]] },
     END("Would you survive?", "night"),
   ],
   2: [
@@ -55,7 +55,7 @@ export const SHOTS = {
     END("Remember your doors.", "night"),
   ],
   5: [
-    { d: 3, say: "In this town, one of your neighbours isn't human.", cam: move([[-11, 6, -30], [-4, 4, -45], 58], [[9, 6, -30], [3, 4, -45], 58]), put: () => ROW(), sfx: [[0, "hit"]] },
+    { d: 3, say: "In this town, one of your neighbours isn't human.", cam: move([[-5, 6, -30], [-3, 4, -45], 58], [[9, 6, -30], [3, 4, -45], 58]), put: () => ROW(), sfx: [[0, "hit"]] },
     ...[["No face.", "N6", { face: "none" }], ["Red eyes.", "N4", { face: "red" }], ["Too tall.", "N9", { size: 1.45 }]].map(([say, n, o]) => ({ d: 1.4, say, hot: true, mood: "dusk", cam: move([[2, 5, -36.5], [0, o.size ? 6 : 4.6, -43], 46], [[1, 5, -37.6], [0, o.size ? 6.3 : 4.7, -43], 40]), put: [[n, 0, -43, 180, o], ...(o.size ? [["N3", 3.2, -43, 180], ["N8", -3.4, -43.5, 180]] : [])], sfx: [[0, "hit"]] })),
     { d: 3.4, say: ["Point at the right one,", "and you're safe."], cam: move([[6, 6, -31], [0, 4, -43], 54], [[4, 5.6, -33], [0, 4, -43], 52]), put: [["N1", 2, -36.5, 10, { point: true }], ["N2", 1, -44, 180], ["N5", -3, -44.6, 180], ["N7", 5, -44.6, 180]], sfx: [[1.4, "bell"]] },
     { d: 3, say: "If you're wrong, you're next.", hot: true, red: true, cam: move([[0, 4.8, -24], [0, 4.2, -41], 48], [[0, 4.8, -26.5], [0, 4.6, -41], 42]), put: [["N8", 0, -38, 180], ["Warden", 0, -42.4, 180]], sfx: [[0, "hit"], [1, "heart"], [1.8, "heart"]] },

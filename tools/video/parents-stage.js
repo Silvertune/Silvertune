@@ -39,7 +39,7 @@ const MOVES = {
 let door;
 extra.build = (map, props) => {
   extra.held = props.held; for (const [n, m] of Object.entries(props.folk)) people[n] = person(m);
-  buildMap(map, () => { const x = r() * 150 - 25, z = 17.5 + r() * 12.5, h = ((x + 25) % 50 + 50) % 50 - 25; return A(h) > 4.6 && !(h > 9.5 && h < 20.5 && z > 18.5 && z < 28) && A(h) < 24 && [x, z]; }, 5200, true);
+  buildMap(map, () => { const x = r() * 150 - 25, z = 17.5 + r() * 12.5, h = ((x + 25) % 50 + 50) % 50 - 25; return A(h) > 4.6 && Math.hypot(h + 11.5, z - 23) > 6.6 && !(h > 9.5 && h < 20.5 && z > 18.5 && z < 28) && A(h) < 24 && [x, z]; }, 5200, true);
   door = new T.Group(); const gate = new T.Mesh(G.box, soft(hex(0xff786e))), plate = new T.Mesh(G.box, soft(hex(0xe22834))); gate.scale.set(5.2, 3, .4); gate.position.set(7.1, 1.7, -2); plate.scale.set(6.6, 1.9, .4); plate.position.set(7.1, 9, -2);
   const c = document.createElement("canvas"); c.width = 660; c.height = 190; const x = c.getContext("2d"); x.font = "700 112px Fredoka"; x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("GROUNDED", 330, 100); const k = new T.CanvasTexture(c); k.colorSpace = T.SRGBColorSpace; const sign = new T.Mesh(new T.PlaneGeometry(6.6, 1.9), new T.MeshBasicMaterial({ map: k, transparent: true })); sign.position.set(7.1, 9, -1.78); door.add(gate, plate, sign); world.add(door);
 };

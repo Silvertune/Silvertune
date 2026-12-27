@@ -79,7 +79,7 @@ const people = {};
 function mesh(up, g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = o.receiveShadow = !m.isMeshBasicMaterial; up.add(o); return o; }
 const arc = (r, a, w) => new T.TorusGeometry(r, w, 8, 18, a);
 // style: hair = haj, wear = ruha
-const STYLE = { N1: ["short", "raincoat"], N2: ["short", "overall"], N3: ["long", "dress"], N4: ["bun", "cardigan"], N5: ["side", "shirt"], N6: ["side", "tie"], N7: ["bun", "apron"], N8: ["long", "scarf"], N9: ["long", "cardigan"], N10: ["bun", "scarf"] };
+const STYLE = { N1: ["short", "raincoat"], N2: ["short", "overall"], N3: ["long", "dress"], N4: ["bun", "cardigan"], N5: ["side", "shirt"], N6: ["side", "tie"], N7: ["bun", "apron"], N8: ["long", "scarf"], N9: ["long", "cardigan"], N10: ["bun", "scarf"], N11: ["short", "raincoat"] };
 function doll(name, skinC, shirtC, hairC) {
   const body = new T.Group(), head = new T.Group(), joints = {}, [hair, wear] = STYLE[name], skin = solid(skinC), shirt = solid(shirtC), hm = solid(hairC), ink = solid(0x15101c), white = solid(0xf4ede4), pants = solid(wear === "overall" ? 0x35507c : wear === "raincoat" ? 0x3d4a6b : 0x453f58), shoe = solid(wear === "raincoat" ? 0xb8323a : 0x2a2230), coat = wear === "raincoat" || wear === "dress";
   mesh(body, rb(1.86, 1.95, 1.02, .24), shirt, 0, .1, 0); mesh(body, rb(1.76, .42, .98, .16), coat ? shirt : pants, 0, -.92, 0); mesh(body, G.cyl, skin, 0, 1.12, 0, 0, 0, Math.PI / 2).scale.set(.4, .55, .55);
@@ -177,6 +177,7 @@ window.stage = ({ map, giants = {}, dolls, size, res, ...rest }) => {
   init(size, res); (extra.build ?? buildTown)(map, rest); for (const [n, a] of Object.entries(dolls)) people[n] = doll(n, ...a.map((c) => typeof c === "number" ? hex(c) : rgb(c))); for (const [n, m] of Object.entries(giants)) people[n] = giant(m);
   for (const p of Object.values(people)) { p.body.visible = false; world.add(p.body); }
 };
+let bouquet, mud;
 window.frame = (look, t, time) => {
   const m = MOOD[look.mood], u = P.last.uniforms, [p, q, fov] = look.cam, id = (n) => +n.slice(1) || 5;
   // enyhe kézikamera-mozgás
@@ -193,6 +194,13 @@ window.frame = (look, t, time) => {
     for (const [n, j] of Object.entries(k.joints)) { const left = n.startsWith("Left"), leg = n.endsWith("true"), side = left ? 1 : -1; if (leg) { j.rotation.x = w * side; continue; } const up = !left && o.wave !== undefined, z = up ? -.25 + Math.sin(o.wave * 9) * .3 : left ? -.05 : .05, sx = 1.24 * -side; j.rotation.order = "ZYX"; j.rotation.x = up ? Math.PI : !left && o.point ? 1.5 : -w * side * .8; j.rotation.z = z; const c = up ? sx : sx * .7; j.position.set(c * (1 - Math.cos(z)), j.userData.y - c * Math.sin(z), 0); }
   }
   extra.frame?.(look, t, time);
+  // sáros csizma és lábnyomok: mud = [x, z], a szereplő helye
+  if (look.mud && !mud) { mud = new T.Group(); const m = solid(0x4a2f1c); for (const s of [-1, 1]) { for (let n = 0; n < 16; n++) { const a = hash(n + s * 40), b = hash(n + 7 + s * 40), c = hash(n + 19 + s * 40); mesh(mud, G.ball, m, s * .46 + (a - .5) * .85, .12 + b * b * .75, .7 + (.5 - b) * .12).scale.set(.18 + c * .26, .14 + a * .2, .16); } }
+    for (let n = 0; n < 6; n++) mesh(mud, G.ball, m, (n % 2 ? .5 : -.5) + n * .08, .04, 1.7 + n * 1.1).scale.set(.6, .07, 1); world.add(mud); }
+  if (mud) { mud.visible = !!look.mud; if (look.mud) mud.position.set(look.mud[0], 0, look.mud[1]); }
+  // csokor az ajtó előtt: flowers = [x, y, z]
+  if (look.flowers && !bouquet) { bouquet = new T.Group(); mesh(bouquet, G.cone ?? new T.ConeGeometry(.5, 1.5, 20), solid(0xf0e4d0), 0, .1, 0, Math.PI, 0, 0); for (let n = 0; n < 9; n++) { const a = n * 2.4, d = .13 * Math.sqrt(n) * 1.5; mesh(bouquet, G.ball, solid([0xe83a4c, 0xffffff, 0xf0a0c0][n % 3]), Math.cos(a) * d, 1 + .2 * hash(n), Math.sin(a) * d).scale.setScalar(.42); mesh(bouquet, G.ball, solid(0x3c7a44), Math.cos(a + 1) * d * 1.3, .82, Math.sin(a + 1) * d * 1.3).scale.setScalar(.3); } bouquet.rotation.x = -.35; world.add(bouquet); }
+  if (bouquet) { bouquet.visible = !!look.flowers; if (look.flowers) bouquet.position.set(...look.flowers); }
   const lit = Object.entries(lamps).filter(([n]) => look.lamps === "all" || look.lamps?.includes(n)); for (const [n, l] of Object.entries(lamps)) l.bulb.material.color.set(lit.some(([k]) => k === n) ? 0xffc873 : 0x2c2a38).multiplyScalar(lit.some(([k]) => k === n) ? 2.2 : 1);
   const more = look.lights ?? [], near = lit.map(([, l]) => l.at).concat(more).sort((a, b) => Math.hypot(a[0] - q[0], a[2] - q[2]) - Math.hypot(b[0] - q[0], b[2] - q[2])); glow.forEach((l, i) => { const n = near[i]; l.intensity = n ? (more.includes(n) ? 26 : 42) * m.lamp : 0; if (n) l.position.set(n[0], n[1] - 1.6, n[2]); });
   if (look.spot) { spot.intensity = 420; spot.position.set(...look.spot); spot.target.position.set(look.spot[0], 0, look.spot[2] + .01); } else spot.intensity = 0;
@@ -202,10 +210,15 @@ window.frame = (look, t, time) => {
   blur(main.texture, soft, softB, 1.7 / w, 1.7 / h, 0); blur(soft.texture, tiny, tinyB, 6 / w, 6 / h, .8);
   for (const k of ["top", "low", "cloud", "fog"]) u[k].value.set(m[k]); u.sh.value.set(...m.sh); u.hi.value.set(...m.hi); u.fd.value = m.fd; u.gf.value = m.gf; u.star.value = m.star; u.focus.value = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); u.time.value = time; u.red.value = look.red ? 1 : 0; run(P.last, null);
   x.drawImage(gl.domElement, 0, 0, W, H); const z = Math.min(W, H) / 720;
+  if (!look.alt) return finish(look, time, z);
+  // második nyelv ugyanarra a képre: [eredeti, másik]
+  const one = finish(look, time, z); x.drawImage(gl.domElement, 0, 0, W, H); return [one, finish({ ...look, ...look.alt }, time, z)];
+};
+function finish(look, time, z) {
   extra.overlay?.(x, look, time);
   if (look.fade) { x.fillStyle = `rgba(6,3,10,${look.fade})`; x.fillRect(0, 0, W, H); }
   if (look.title) { const [name, size, y] = extra.title ?? ["WRONGWICK", 112, .222]; text(name, H * .115, size * z, "#ffce6e"); text("play it on Roblox", H * y, 50 * z, "#ffffff"); }
   for (const [s, y, size, color] of look.words ?? []) text(s, H * y, size, color);
   if (look.cap) text(look.cap, H * (look.title ? .93 : .74), 58 * z * (1 + .1 * Math.max(0, 1 - look.capAge / .12)), look.hot ? "#ff7a78" : "#ffffff", look.word ?? -1, look.hot ? "#ffffff" : "#ffd166");
   return page.toDataURL("image/jpeg", .95);
-};
+}

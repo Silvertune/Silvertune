@@ -13,10 +13,10 @@ const { chromium } = createRequire(process.env.PLAYWRIGHT ?? "/opt/node22/lib/no
 const [, , dumps, out, number] = process.argv; mkdirSync(out, { recursive: true });
 // h1..h4: a hörcsögös játék videói; ehhez RIG=.../hamster/src/shared és a DUMPOK mappában h1..h6 kell (hamster --stage 8 --species N --dump).
 // p1..p4: Ground Your Parents!; ehhez a DUMPOK/parents mappa kell (parents --players 6 --rich --days 5 --clumsy 0 --seed 4 --dump).
-// szám helyett "icon", "cover1".."cover3": az ikon és a borítóképek (--still 0)
+// szám helyett "icon", "cover1".."cover3": az ikon és a borítóképek (--still 0); a hörcsögös játéknál "hicon", "hcover1".."hcover3"
 const FPS = 24, [W, H] = SHOTS[number][0].frame ?? [1080, 1920], RES = Number(process.env.RES ?? .75), stills = process.argv[5] === "--still" ? process.argv[6].split(",").map(Number) : null;
 const load = (d, part) => JSON.parse(readFileSync(`${dumps}/${d}/${readdirSync(`${dumps}/${d}`).filter((f) => f.includes(part)).sort()[0]}`));
-const pet = /^[a-z]\d/.test(number) && GAMES[number[0]];
+const pet = /^[a-z](\d|icon|cover)/.test(number) && GAMES[number[0]];
 function townProps() {
   const day = load("d1", "still10"), actors = (s) => s.map.kids.find((k) => k.n === "Actors").kids.filter((k) => k.c === "Model");
   // Az emberek színei a játékból jönnek (bőr, ruha, haj); a mesélő (N1) sárga esőkabátot kap, hogy mindig felismerhető legyen.

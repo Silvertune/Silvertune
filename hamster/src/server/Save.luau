@@ -1,0 +1,229 @@
+--!nonstrict
+-- Mentés: pénz, csillagok, fejlesztések, és az utolsó hörcsög állapota. Csak közzétett játékban
+-- működik; addig minden csak a szerver leállásáig él. Pénzből és csillagból mindig a változást írjuk
+-- a tárolóba, a fejlesztések szintje pedig csak nőhet, így egy hibás betöltés semmit nem töröl.
+-- (A Wrongwick mentéséből készült.)
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local Save = {}
+local sessions = {}
+
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore("GiantHamster_v1")
+	end)
+	if ok then
+		store = result
+	else
+		warn("[Save] A mentés most nem elérhető (a játék nincs közzétéve?):", result)
+	end
+end
+
+local function attempt(action)
+	local ok, result = false, nil
+	for try = 1, 3 do
+		ok, result = pcall(action)
+		if ok then
+			break
+		elseif try < 3 then
+			task.wait(try * 2)
+		end
+	end
+	return ok, result
+end
+
+local function number(value): number
+	return if type(value) == "number" and value == value then value else 0
+end
+
+local function show(player: Player, session)
+	player:SetAttribute("Coins", session.coins)
+	player:SetAttribute("Stars", session.stars)
+	player:SetAttribute("Bites", session.bites)
+	for _, upgrade in Config.Upgrades do
+		player:SetAttribute("Level_" .. upgrade.Id, session.levels[upgrade.Id] or 0)
+	end
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		stats.Stars.Value = session.stars
+		stats.Coins.Value = session.coins
+	end
+end
+
+-- Betölti a játékost. Visszaadja az utolsó hörcsöge állapotát, ha van ilyen.
+function Save.load(player: Player)
+	-- savedX: amennyi már biztosan a tárolóban van; ready: ismerjük a mentést, lehet vásárolni
+	local session = { coins = 0, stars = 0, bites = 0, levels = {}, savedCoins = 0, savedStars = 0, savedBites = 0, pet = nil, saving = false, ready = store == nil, changed = false }
+	sessions[player] = session
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	for _, name in { "Stars", "Coins" } do
+		local value = Instance.new("IntValue")
+		value.Name = name
+		value.Parent = stats
+	end
+	stats.Parent = player
+	show(player, session)
+	if not store then
+		return nil
+	end
+	local ok, data = false, nil
+	while not ok do
+		ok, data = attempt(function()
+			return store:GetAsync("player_" .. player.UserId)
+		end)
+		if sessions[player] ~= session then
+			return nil -- közben kilépett
+		elseif not ok then
+			if RunService:IsStudio() then
+				-- Studióban külön engedély kell a mentéshez; anélkül is lehessen próbálni.
+				warn("[Save] Studióban most nincs mentés:", data)
+				store = nil
+				session.ready = true
+				return nil
+			end
+			-- Addig próbáljuk, amíg sikerül: enélkül nem vásárolhatna.
+			warn("[Save] Nem sikerült betölteni, újra próbáljuk:", data)
+			task.wait(5)
+		end
+	end
+	session.ready = true
+	if type(data) ~= "table" then
+		return nil
+	end
+	-- Betöltés közben is szerezhetett pénzt: azt hozzáadjuk.
+	session.savedCoins, session.savedStars, session.savedBites = number(data.coins), number(data.stars), number(data.bites)
+	session.coins += session.savedCoins
+	session.stars += session.savedStars
+	session.bites += session.savedBites
+	if type(data.levels) == "table" then
+		for _, upgrade in Config.Upgrades do
+			session.levels[upgrade.Id] = math.clamp(math.floor(number(data.levels[upgrade.Id])), 0, upgrade.Max)
+		end
+	end
+	show(player, session)
+	return if type(data.pet) == "table" then { species = number(data.pet.species), food = number(data.pet.food), age = number(data.pet.age) } else nil
+end
+
+function Save.get(player: Player)
+	return sessions[player]
+end
+
+function Save.level(player: Player, id: string): number
+	local session = sessions[player]
+	return if session then session.levels[id] or 0 else 0
+end
+
+function Save.add(player: Player, coins: number, bites: number?, stars: number?)
+	local session = sessions[player]
+	if session then
+		session.coins += coins
+		session.bites += bites or 0
+		session.stars += stars or 0
+		show(player, session)
+	end
+end
+
+-- Megvesz egy szintet. Az eredmény: "bought", "poor", "max" vagy "loading".
+function Save.buy(player: Player, upgrade): (string?, number)
+	local session = sessions[player]
+	if not session then
+		return nil, 0
+	end
+	local level = session.levels[upgrade.Id] or 0
+	local price = Config.price(upgrade.Id, level)
+	if not session.ready then
+		return "loading", 0
+	elseif level >= upgrade.Max then
+		return "max", 0
+	elseif session.coins < price then
+		return "poor", 0
+	end
+	session.coins -= price
+	session.levels[upgrade.Id] = level + 1
+	session.changed = true
+	show(player, session)
+	return "bought", price
+end
+
+-- pet: a szerver hörcsögének állapota, hogy legközelebb egyedül is innen folytathassa.
+function Save.write(player: Player, pet)
+	local session = sessions[player]
+	if not store or not session then
+		return
+	end
+	while session.saving do
+		task.wait(0.1) -- az előző írás óta is szerezhetett pénzt, ezért megvárjuk, és újra nézzük
+	end
+	if session.coins == session.savedCoins and session.stars == session.savedStars and session.bites == session.savedBites and not session.changed then
+		return
+	end
+	session.saving = true
+	session.changed = false
+	local levels = table.clone(session.levels)
+	local coins, stars, bites = session.coins, session.stars, session.bites
+	local gained, shone, chewed = coins - session.savedCoins, stars - session.savedStars, bites - session.savedBites
+	local ok, problem = attempt(function()
+		store:UpdateAsync("player_" .. player.UserId, function(old)
+			local data = if type(old) == "table" then old else {}
+			-- A különbséget adjuk hozzá, így egy elmaradt betöltés sem törli a régi haladást.
+			data.coins = math.max(0, number(data.coins) + gained)
+			data.stars = number(data.stars) + shone
+			data.bites = number(data.bites) + chewed
+			data.levels = if type(data.levels) == "table" then data.levels else {}
+			for id, level in levels do
+				data.levels[id] = math.max(number(data.levels[id]), level)
+			end
+			if session.ready and pet then
+				data.pet = pet
+			end
+			return data
+		end)
+	end)
+	if ok then
+		session.savedCoins, session.savedStars, session.savedBites = coins, stars, bites
+	else
+		session.changed = true
+		warn("[Save] Nem sikerült menteni:", problem)
+	end
+	session.saving = false
+end
+
+-- currentPet: függvény, ami a hörcsög mostani állapotát adja
+function Save.start(currentPet)
+	Players.PlayerRemoving:Connect(function(player)
+		Save.write(player, currentPet())
+		sessions[player] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(120)
+			for player in table.clone(sessions) do
+				task.spawn(Save.write, player, currentPet())
+			end
+		end
+	end)
+	game:BindToClose(function()
+		local waiting = 0
+		for player in sessions do
+			waiting += 1
+			task.spawn(function()
+				Save.write(player, currentPet())
+				waiting -= 1
+			end)
+		end
+		local deadline = os.clock() + 20
+		while waiting > 0 and os.clock() < deadline do
+			task.wait(0.2)
+		end
+	end)
+end
+
+return Save

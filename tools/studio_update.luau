@@ -9,9 +9,10 @@ local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
 local REPO = "Silvertune/Silvertune"
-local BRANCH = "claude/eager-fermi-ru4zch"
--- Melyik játékot frissítse: a betöltött függvény paramétere, alapból a Silvertune.
-local NAME = ... or "Silvertune"
+-- A betöltött függvény paraméterei: melyik játékot frissítse (alapból a Silvertune), és melyik ágról.
+local GAME_NAME, GAME_BRANCH = ...
+local NAME = GAME_NAME or "Silvertune"
+local BRANCH = GAME_BRANCH or "claude/eager-fermi-ru4zch"
 local BUNDLE_PATH = NAME .. ".bundle.json"
 
 if RunService:IsRunning() then

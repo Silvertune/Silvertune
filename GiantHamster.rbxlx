@@ -1,0 +1,2843 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage" referent="RBX1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="RBX2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX3">
+        <Properties>
+          <string name="Name">Config</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+-- A játék minden hangolható száma egy helyen: ételek, méretek, fejlesztések, hörcsögfajták.
+
+local rgb = Color3.fromRGB
+
+local Config = {}
+
+-- Ételek. Coins: ennyi pénz, Grow: ennyitől nő; Stage: ekkora hörcsögnél nyílik meg a környéke.
+Config.Foods = {
+	{ Id = "seed", Name = "SEEDS", Place = "Seed Meadow", Stage = 1, Coins = 1, Grow = 1, Base = 26, PerPlayer = 5 },
+	{ Id = "carrot", Name = "CARROTS", Place = "Carrot Farm", Stage = 2, Coins = 3, Grow = 3, Base = 20, PerPlayer = 5 },
+	{ Id = "cheese", Name = "CHEESE", Place = "Cheese Corner", Stage = 3, Coins = 8, Grow = 7, Base = 20, PerPlayer = 5 },
+	{ Id = "pizza", Name = "PIZZA", Place = "Pizza Place", Stage = 5, Coins = 20, Grow = 16, Base = 20, PerPlayer = 5 },
+	{ Id = "donut", Name = "DONUTS", Place = "Donut Hill", Stage = 7, Coins = 48, Grow = 36, Base = 20, PerPlayer = 5 },
+}
+Config.GoldenNut = 5 -- az arany mogyoró ennyiszer annyit ér, mint a legjobb megnyílt étel
+
+-- A hörcsög méretei. Height: magasság stud-ban (kb. láb); Need: ennyi étel kell a KÖVETKEZŐ mérethez.
+-- Bites: legalább ennyi falat kell hozzá, hogy a fejlett játékosok se ugorják át a kicsi hörcsögöt.
+Config.Stages = {
+	{ Name = "KITTEN", Height = 2.4, Need = 24, Bites = 20 },
+	{ Name = "DOG", Height = 4.5, Need = 150, Bites = 35 },
+	{ Name = "COW", Height = 7.5, Need = 700, Bites = 60 },
+	{ Name = "ELEPHANT", Height = 11.5, Need = 2400, Bites = 90 },
+	{ Name = "DINOSAUR", Height = 16.5, Need = 7500, Bites = 120 },
+	{ Name = "HOUSE", Height = 23, Need = 17000, Bites = 150 },
+	{ Name = "CASTLE", Height = 31, Need = 42000, Bites = 180 },
+	{ Name = "MOUNTAIN", Height = 41, Need = 70000, Bites = 220 },
+}
+Config.FinalHeight = 52
+
+-- Hörcsögfajták: minden kilövés után a következő jön. Az utolsó után az elölről kezdődő fajták egyre éhesebbek.
+Config.Species = {
+	{ Id = "classic", Name = "Hammy", Need = 1, Coins = 1 },
+	{ Id = "golden", Name = "Golden Hammy", Need = 1.5, Coins = 1.5 },
+	{ Id = "berry", Name = "Strawberry Hammy", Need = 2, Coins = 2 },
+	{ Id = "rainbow", Name = "Rainbow Hammy", Need = 2.6, Coins = 2.5 },
+	{ Id = "robot", Name = "Robo Hammy", Need = 3.2, Coins = 3 },
+	{ Id = "galaxy", Name = "Galaxy Hammy", Need = 4, Coins = 4 },
+}
+
+-- Fejlesztések. Price * Rise^szint az ára; a hatást az effect() mondja meg.
+Config.Upgrades = {
+	{ Id = "bag", Name = "Bigger Backpack", Price = 8, Rise = 1.75, Max = 15 },
+	{ Id = "speed", Name = "Faster Feet", Price = 15, Rise = 2.15, Max = 10 },
+	{ Id = "sauce", Name = "Yummy Sauce", Price = 25, Rise = 1.85, Max = 30 },
+	{ Id = "magnet", Name = "Snack Magnet", Price = 40, Rise = 2.4, Max = 8 },
+	{ Id = "helper", Name = "Hamster Helper", Price = 150, Rise = 2.7, Max = 8 },
+}
+
+Config.StarBonus = 0.5 -- minden csillag +50% pénz, örökre
+Config.HelperPause = 5 -- egy segítő ennyi másodpercenként hoz egy falatot
+Config.HungryAfter = 30 -- ennyi etetés nélküli másodperc után éhes: ekkor minden falat duplán ér
+Config.LaunchBites = 10 -- ennyi falat kell ahhoz, hogy a kilövésért csillag járjon
+Config.DayLength = 8 -- egy játékbeli "nap" másodpercben
+Config.EventPause = { 22, 34 } -- két esemény közt ennyi idő telik el
+Config.CravingTime = 25
+Config.CravingBonus = 3
+Config.MouthReach = 11 -- ilyen közelről repül a szájába az étel
+
+-- A pálya méretei
+Config.Plaza = 28
+Config.Meadow = 50
+Config.Edge = 108
+
+function Config.effect(id: string, level: number): number
+	if id == "bag" then
+		return 5 + 3 * level
+	elseif id == "speed" then
+		return 18 + 1.6 * level
+	elseif id == "sauce" then
+		return 1 + 0.25 * level
+	elseif id == "magnet" then
+		return 5 + 1.2 * level
+	end
+	return level
+end
+
+-- A bolt felirata: mennyi most, és mennyi lesz ("14 > 17 snacks"). Az utolsó szinten csak a mostani.
+function Config.effectText(id: string, level: number, last: boolean): string
+	local function amount(at: number): string
+		if id == "sauce" then
+			return "+" .. 25 * at .. "%"
+		end
+		return tostring(math.floor(Config.effect(id, at) + 0.5))
+	end
+	local change = if last then amount(level) else amount(level) .. " > " .. amount(level + 1)
+	if id == "bag" then
+		return change .. " snacks"
+	elseif id == "speed" then
+		return "speed " .. change
+	elseif id == "sauce" then
+		return change .. " coins"
+	elseif id == "magnet" then
+		return "reach " .. change
+	end
+	return change .. " helpers"
+end
+
+function Config.price(id: string, level: number): number
+	for _, upgrade in Config.Upgrades do
+		if upgrade.Id == id then
+			local price = upgrade.Price * upgrade.Rise ^ level
+			return if price < 100 then math.floor(price + 0.5) else math.floor(price / 10 + 0.5) * 10
+		end
+	end
+	return 0
+end
+
+function Config.food(id: string): any
+	for _, food in Config.Foods do
+		if food.Id == id then
+			return food
+		end
+	end
+	return nil
+end
+
+-- A legjobb étel, ami ekkora hörcsögnél már elérhető.
+function Config.bestFood(stage: number): any
+	local best = Config.Foods[1]
+	for _, food in Config.Foods do
+		if food.Stage <= stage then
+			best = food
+		end
+	end
+	return best
+end
+
+-- A hányadik hörcsög (1, 2, 3...) adatai; az összes fajta után újra kezdődik, de egyre éhesebben.
+function Config.species(index: number)
+	local count = #Config.Species
+	local base = Config.Species[(index - 1) % count + 1]
+	local lap = math.floor((index - 1) / count)
+	return { Id = base.Id, Name = base.Name, Need = base.Need + 4 * lap, Coins = base.Coins + 4 * lap }
+end
+
+-- Rövid szám: 950, 1.2K, 34K, 5.6M
+function Config.short(value: number): string
+	for _, unit in { { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } } do
+		local size = unit[1] :: number
+		if value >= size then
+			local scaled = value / size
+			return (if scaled < 10 then math.floor(scaled * 10) / 10 else math.floor(scaled)) .. unit[2] :: string
+		end
+	end
+	return tostring(math.floor(value))
+end
+
+Config.Colors = {
+	ink = rgb(62, 44, 84),
+	sun = rgb(255, 209, 82),
+	leaf = rgb(122, 214, 116),
+	berry = rgb(255, 112, 138),
+	sky = rgb(98, 190, 255),
+	cream = rgb(255, 248, 232),
+}
+
+return Config
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX4">
+        <Properties>
+          <string name="Name">FoodLook</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Az ételek kinézete. Ugyanebből készül a földön heverő, a háton cipelt és a szájba repülő étel.
+
+local Shapes = require(script.Parent:WaitForChild("Shapes"))
+
+local FoodLook = {}
+
+local rgb = Color3.fromRGB
+local cf = CFrame.new
+local turn = CFrame.Angles
+local UP = turn(0, 0, math.rad(90)) -- álló henger
+local FACE = turn(0, math.rad(90), 0) -- felénk néző korong
+
+-- { fajta, méret, hely, szín, anyag }; az étel kb. 2 stud magas, a közepe a (0, 0, 0)
+local PIECES = {
+	seed = {
+		{ "egg", Vector3.new(1.15, 1.9, 0.7), cf(0, 0, 0), rgb(255, 236, 188) },
+		{ "egg", Vector3.new(0.3, 1.6, 0.76), cf(-0.22, 0, 0), rgb(110, 78, 66) },
+		{ "egg", Vector3.new(0.3, 1.6, 0.76), cf(0.22, 0, 0), rgb(110, 78, 66) },
+	},
+	carrot = {
+		{ "egg", Vector3.new(1, 1.5, 1), cf(0, 0.25, 0), rgb(255, 136, 44) },
+		{ "egg", Vector3.new(0.6, 1.7, 0.6), cf(0, -0.35, 0), rgb(255, 136, 44) },
+		{ "egg", Vector3.new(0.35, 1.1, 0.35), cf(-0.25, 1.2, 0) * turn(0, 0, 0.4), rgb(92, 194, 84) },
+		{ "egg", Vector3.new(0.35, 1.1, 0.35), cf(0.25, 1.2, 0) * turn(0, 0, -0.4), rgb(112, 214, 96) },
+	},
+	cheese = {
+		{ "wedge", Vector3.new(1.1, 1.5, 2), cf(0, 0, 0) * turn(0, math.rad(90), 0), rgb(255, 208, 64) },
+		{ "egg", Vector3.new(0.5, 0.5, 0.2), cf(0.5, -0.3, -0.52), rgb(232, 168, 36) },
+		{ "egg", Vector3.new(0.36, 0.36, 0.2), cf(0, -0.4, -0.52), rgb(232, 168, 36) },
+		{ "egg", Vector3.new(0.5, 0.5, 0.2), cf(0.4, -0.2, 0.52), rgb(232, 168, 36) },
+	},
+	pizza = {
+		{ "wedge", Vector3.new(0.3, 2, 0.95), cf(-0.475, -0.1, 0) * turn(math.rad(180), math.rad(90), 0), rgb(255, 206, 88) },
+		{ "wedge", Vector3.new(0.3, 2, 0.95), cf(0.475, -0.1, 0) * turn(math.rad(180), math.rad(-90), 0), rgb(255, 206, 88) },
+		{ "rod", Vector3.new(2.1, 0.45, 0.45), cf(0, 0.95, 0), rgb(214, 142, 66) },
+		{ "rod", Vector3.new(0.4, 0.5, 0.5), cf(-0.35, 0.4, 0) * FACE, rgb(226, 74, 58) },
+		{ "rod", Vector3.new(0.4, 0.5, 0.5), cf(0.35, 0.3, 0) * FACE, rgb(226, 74, 58) },
+		{ "rod", Vector3.new(0.4, 0.42, 0.42), cf(0, -0.3, 0) * FACE, rgb(226, 74, 58) },
+	},
+	donut = {
+		{ "rod", Vector3.new(0.6, 2, 2), cf(0, 0, 0) * FACE, rgb(232, 176, 104) },
+		{ "rod", Vector3.new(0.72, 1.78, 1.78), cf(0, 0, 0) * FACE, rgb(255, 128, 180) },
+		{ "rod", Vector3.new(0.78, 0.62, 0.62), cf(0, 0, 0) * FACE, rgb(150, 92, 52) },
+		{ "box", Vector3.new(0.3, 0.1, 0.8), cf(0.55, 0.35, 0) * turn(0, 0, 0.6), rgb(255, 236, 110) },
+		{ "box", Vector3.new(0.3, 0.1, 0.8), cf(-0.5, 0.4, 0) * turn(0, 0, -0.7), rgb(120, 220, 255) },
+		{ "box", Vector3.new(0.3, 0.1, 0.8), cf(-0.35, -0.55, 0) * turn(0, 0, 0.5), rgb(255, 255, 255) },
+		{ "box", Vector3.new(0.3, 0.1, 0.8), cf(0.5, -0.4, 0) * turn(0, 0, -0.5), rgb(150, 240, 140) },
+	},
+	nut = {
+		{ "egg", Vector3.new(1.7, 2, 1.7), cf(0, -0.1, 0), rgb(255, 214, 64), Enum.Material.Neon },
+		{ "egg", Vector3.new(1.9, 0.9, 1.9), cf(0, 0.6, 0), rgb(214, 142, 40) },
+		{ "rod", Vector3.new(0.6, 0.3, 0.3), cf(0, 1.2, 0) * UP, rgb(214, 142, 40) },
+	},
+}
+
+-- Felépíti az ételt a megadott helyen. Visszaadja a modellt és a darabjait (a mozgatáshoz).
+function FoodLook.build(kind: string, frame: CFrame, scale: number, parent: Instance)
+	local model = Instance.new("Model")
+	model.Name = "Food"
+	local pieces = {}
+	for index, piece in PIECES[kind] do
+		local offset = CFrame.new(piece[3].Position * scale) * (piece[3] - piece[3].Position)
+		local size, place = piece[2] * scale, frame * offset
+		local part
+		if piece[1] == "egg" then
+			part = Shapes.egg(model, "Piece", size, place.Position, piece[4], piece[5])
+			part.CFrame = place
+		elseif piece[1] == "wedge" then
+			part = Shapes.wedge(model, "Piece", size, place, piece[4], piece[5])
+		else
+			part = Shapes.tilted(model, "Piece", size, place, piece[4], piece[5])
+			if piece[1] == "rod" then
+				part.Shape = Enum.PartType.Cylinder
+			end
+		end
+		part.CastShadow = index == 1
+		pieces[index] = { part = part, offset = offset }
+	end
+	model.Parent = parent
+	return { model = model, pieces = pieces }
+end
+
+function FoodLook.move(food, frame: CFrame)
+	for _, piece in food.pieces do
+		piece.part.CFrame = frame * piece.offset
+	end
+end
+
+return FoodLook
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX5">
+        <Properties>
+          <string name="Name">Motion</string>
+          <ProtectedString name="Source"><![CDATA[--!strict
+-- A hörcsög útja és ideje. A szerver (kit üt el) és a kliens (mit rajzol) ugyanebből számol,
+-- ezért elég a kezdés idejét elküldeni, nem kell minden képkockában a helyét.
+
+local Motion = {}
+
+Motion.RollWarn = 2 -- ennyi ideig csak billeg, hogy el lehessen futni
+Motion.RollTime = 9 -- egy teljes kör a téren
+Motion.BlowAt = 1.4 -- a büfi vagy az ásítás ekkor ér el mindenkit
+Motion.BlowTime = 3
+Motion.Countdown = 3.5 -- kilövés előtt
+Motion.FlyTime = 6
+Motion.ArriveTime = 2.5
+
+local ORBIT = 25
+
+-- Hol tart a gurulásban: a közepétől mért eltolás. A "turn" a kör iránya (szög).
+function Motion.roll(elapsed: number, turn: number): Vector3
+	local share = (elapsed - Motion.RollWarn) / Motion.RollTime
+	if share <= 0 or share >= 1 then
+		return Vector3.new(0, 0, 0)
+	end
+	local eased = share * share * (3 - 2 * share)
+	local out = math.min(1, math.sin(share * math.pi) * 1.8) * ORBIT
+	local angle = turn + eased * math.pi * 2
+	return Vector3.new(math.cos(angle) * out, 0, math.sin(angle) * out)
+end
+
+-- Milyen magasan jár az űrbe menet.
+function Motion.fly(elapsed: number): number
+	local time = math.max(0, elapsed - Motion.Countdown)
+	return 9 * time * time
+end
+
+-- A test sugara a magasságból: ekkora körön belül van a hörcsög.
+function Motion.radius(height: number): number
+	return height * 0.42
+end
+
+return Motion
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX6">
+        <Properties>
+          <string name="Name">Rig</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A hörcsög teste: gömbölyű darabok, amiket minden képkockában a helyükre teszünk.
+-- Az adatok 1 stud magas hörcsögre szólnak; a talpa a (0, 0, 0), és -Z felé néz.
+
+local Shapes = require(script.Parent:WaitForChild("Shapes"))
+
+local Rig = {}
+
+local rgb = Color3.fromRGB
+local v = Vector3.new
+local BLACK, WHITE = rgb(38, 30, 44), rgb(255, 255, 255)
+
+-- fur: bunda, belly: has, patch: folt, skin: fül, orr, tappancs
+Rig.Palettes = {
+	classic = { fur = rgb(246, 176, 92), belly = rgb(255, 246, 226), patch = rgb(206, 124, 58), skin = rgb(255, 158, 168) },
+	golden = { fur = rgb(255, 206, 40), belly = rgb(255, 244, 176), patch = rgb(232, 158, 12), skin = rgb(255, 176, 120), sparkle = rgb(255, 240, 150) },
+	berry = { fur = rgb(255, 122, 150), belly = rgb(255, 238, 240), patch = rgb(104, 196, 92), skin = rgb(255, 88, 120), sparkle = rgb(255, 210, 220) },
+	rainbow = { fur = rgb(255, 120, 120), belly = rgb(255, 255, 255), patch = rgb(120, 200, 255), skin = rgb(255, 170, 210), sparkle = rgb(255, 255, 255), rainbow = true },
+	robot = { fur = rgb(164, 176, 196), belly = rgb(216, 226, 240), patch = rgb(92, 106, 134), skin = rgb(255, 150, 60), eye = rgb(60, 230, 255), metal = true },
+	galaxy = { fur = rgb(74, 52, 142), belly = rgb(176, 146, 255), patch = rgb(42, 28, 92), skin = rgb(255, 120, 220), sparkle = rgb(190, 220, 255), stars = true },
+}
+
+-- { név, méret, hely, szín, mozgás, kicsiben is kell-e }
+local PIECES = {
+	{ "Body", v(0.9, 0.8, 0.84), v(0, 0.41, 0.02), "fur", nil, true },
+	{ "Head", v(0.76, 0.58, 0.64), v(0, 0.7, -0.07), "fur", nil, true },
+	{ "Belly", v(0.64, 0.62, 0.4), v(0, 0.36, -0.25), "belly", nil, true },
+	{ "Patch", v(0.3, 0.36, 0.5), v(0, 0.86, 0), "patch" },
+	{ "BackPatch", v(0.6, 0.5, 0.3), v(0, 0.5, 0.33), "patch" },
+	{ "EarL", v(0.22, 0.24, 0.09), v(-0.27, 0.95, 0), "fur", nil, true },
+	{ "EarR", v(0.22, 0.24, 0.09), v(0.27, 0.95, 0), "fur", nil, true },
+	{ "InnerL", v(0.14, 0.15, 0.06), v(-0.27, 0.94, -0.035), "skin" },
+	{ "InnerR", v(0.14, 0.15, 0.06), v(0.27, 0.94, -0.035), "skin" },
+	{ "CheekL", v(0.32, 0.28, 0.28), v(-0.19, 0.6, -0.26), "belly", "cheek" },
+	{ "CheekR", v(0.32, 0.28, 0.28), v(0.19, 0.6, -0.26), "belly", "cheek" },
+	{ "Muzzle", v(0.24, 0.17, 0.16), v(0, 0.655, -0.345), "belly" },
+	{ "Nose", v(0.08, 0.055, 0.05), v(0, 0.7, -0.425), "skin", nil, true },
+	{ "Mouth", v(0.15, 0.16, 0.08), v(0, 0.565, -0.375), "mouth", "mouth" },
+	{ "Tongue", v(0.1, 0.07, 0.08), v(0, 0.535, -0.39), "tongue", "mouth" },
+	{ "ToothL", v(0.035, 0.055, 0.02), v(-0.02, 0.605, -0.415), "white" },
+	{ "ToothR", v(0.035, 0.055, 0.02), v(0.02, 0.605, -0.415), "white" },
+	{ "EyeL", v(0.11, 0.14, 0.07), v(-0.185, 0.77, -0.325), "eye", "eye", true },
+	{ "EyeR", v(0.11, 0.14, 0.07), v(0.185, 0.77, -0.325), "eye", "eye", true },
+	{ "GlintL", v(0.04, 0.045, 0.02), v(-0.165, 0.8, -0.357), "white", "eye" },
+	{ "GlintR", v(0.04, 0.045, 0.02), v(0.205, 0.8, -0.357), "white", "eye" },
+	{ "BlushL", v(0.11, 0.07, 0.05), v(-0.29, 0.655, -0.33), "blush", "cheek" },
+	{ "BlushR", v(0.11, 0.07, 0.05), v(0.29, 0.655, -0.33), "blush", "cheek" },
+	{ "ArmL", v(0.15, 0.22, 0.2), v(-0.3, 0.44, -0.33), "fur", "arm" },
+	{ "ArmR", v(0.15, 0.22, 0.2), v(0.3, 0.44, -0.33), "fur", "arm" },
+	{ "PawL", v(0.1, 0.09, 0.1), v(-0.25, 0.42, -0.43), "skin", "arm" },
+	{ "PawR", v(0.1, 0.09, 0.1), v(0.25, 0.42, -0.43), "skin", "arm" },
+	{ "FootL", v(0.2, 0.11, 0.3), v(-0.21, 0.055, -0.33), "skin", nil, true },
+	{ "FootR", v(0.2, 0.11, 0.3), v(0.21, 0.055, -0.33), "skin", nil, true },
+	{ "Tail", v(0.12, 0.12, 0.14), v(0, 0.2, 0.44), "skin" },
+}
+
+function Rig.new(species: string, parent: Instance, mini: boolean?)
+	local palette = Rig.Palettes[species] or Rig.Palettes.classic
+	local model = Instance.new("Model")
+	model.Name = if mini then "Helper" else "Hamster"
+	local rig = { model = model, palette = palette, pieces = {} }
+	local colors = { fur = palette.fur, belly = palette.belly, patch = palette.patch, skin = palette.skin, eye = palette.eye or BLACK, white = WHITE, mouth = rgb(120, 40, 60), tongue = rgb(255, 128, 146), blush = palette.skin:Lerp(palette.belly, 0.35) }
+	local function add(name, size, offset, color, move, material)
+		local part = Shapes.egg(model, name, size, offset, color, material)
+		part.CastShadow = name == "Body" or name == "Head"
+		table.insert(rig.pieces, { part = part, size = size, at = offset, move = move, side = if offset.X < 0 then -1 else 1, name = name })
+		return part
+	end
+	for _, piece in PIECES do
+		if piece[6] or not mini then
+			local key = piece[4]
+			local material = if palette.metal and (key == "fur" or key == "patch") then Enum.Material.Metal elseif palette.eye and key == "eye" then Enum.Material.Neon else nil
+			add(piece[1], piece[2], piece[3], colors[key], piece[5], material)
+		end
+	end
+	if not mini and palette.metal then
+		add("Antenna", v(0.025, 0.24, 0.025), v(0, 1.06, 0), palette.patch)
+		add("Bulb", v(0.08, 0.08, 0.08), v(0, 1.18, 0), rgb(255, 90, 90), nil, Enum.Material.Neon)
+	end
+	if not mini and palette.stars then
+		for index = 1, 14 do
+			local angle, rise = index * 2.4, 0.2 + index * 0.045
+			local wide = math.sqrt(math.max(0.02, 1 - ((rise - 0.41) / 0.4) ^ 2))
+			add("Star", v(0.045, 0.045, 0.045), v(math.sin(angle) * 0.44 * wide, rise, 0.02 + math.abs(math.cos(angle)) * 0.41 * wide), rgb(220, 240, 255), nil, Enum.Material.Neon)
+		end
+	end
+	model.Parent = parent
+	return rig
+end
+
+-- pose: { wide, tall, mouth, eyes, cheeks, wave } - nyújtás, szájnyitás (0-1), szemnyitás (0-1), pofazacskó, karlengés
+function Rig.pose(rig, base: CFrame, height: number, pose)
+	local wide, tall = pose.wide, pose.tall
+	for _, piece in rig.pieces do
+		local size, at = piece.size, piece.at
+		local move = piece.move
+		if move == "mouth" then
+			size = v(size.X * (0.7 + 0.7 * pose.mouth), size.Y * (0.25 + 1.2 * pose.mouth), size.Z)
+			at = v(at.X, at.Y - 0.05 * pose.mouth, at.Z)
+		elseif move == "eye" then
+			size = v(size.X, math.max(0.012, size.Y * pose.eyes), size.Z)
+			at = v(at.X, 0.77 + (at.Y - 0.77) * pose.eyes, at.Z)
+		elseif move == "cheek" then
+			size = size * (1 + 0.35 * pose.cheeks)
+			at = v(at.X * (1 + 0.15 * pose.cheeks), at.Y, at.Z)
+		elseif move == "arm" then
+			at = v(at.X, at.Y + pose.wave * (if piece.side < 0 then 1 else -1) * 0.05 + math.abs(pose.wave) * 0.03, at.Z)
+		end
+		piece.part.Size = v(size.X * wide, size.Y * tall, size.Z * wide) * height
+		piece.part.CFrame = base * CFrame.new(at.X * wide * height, at.Y * tall * height, at.Z * wide * height)
+	end
+end
+
+function Rig.tint(rig, color: Color3)
+	for _, piece in rig.pieces do
+		if piece.name == "Body" or piece.name == "Head" or piece.name == "EarL" or piece.name == "EarR" or piece.name == "ArmL" or piece.name == "ArmR" then
+			piece.part.Color = color
+		end
+	end
+end
+
+return Rig
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX7">
+        <Properties>
+          <string name="Name">Shapes</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Építőelemek: dobozok, hengerek, gömbölyű formák (a Wrongwick játékból átvéve).
+-- A "hull" a láthatatlan ütköződoboz: ez adja a tárgy fizikai alakját, a látványt
+-- a rárakott díszek (nem ütköznek).
+
+local Shapes = {}
+
+local PLASTIC = Enum.Material.SmoothPlastic
+local TINY = 0.6 -- ennél kisebb dísz nem vet árnyékot (gyorsabb így)
+
+local function make(className: string, parent: Instance, name: string, size: Vector3, frame: CFrame, color: Color3, material: Enum.Material?, solid: boolean)
+	local part = Instance.new(className)
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = frame
+	part.Color = color
+	part.Material = material or PLASTIC
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	if not solid then
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = math.max(size.X, size.Y, size.Z) > TINY and math.min(size.X, size.Y, size.Z) > 0.1
+	end
+	part.Parent = parent
+	return part
+end
+
+-- Tömör doboz, aminek neki lehet menni.
+function Shapes.box(parent, name, size, position, color, material): Part
+	return make("Part", parent, name, size, CFrame.new(position), color, material, true)
+end
+
+-- Dísz: doboz, amin át lehet menni.
+function Shapes.deco(parent, name, size, position, color, material): Part
+	return make("Part", parent, name, size, CFrame.new(position), color, material, false)
+end
+
+-- Elforgatott dísz.
+function Shapes.tilted(parent, name, size, frame, color, material): Part
+	return make("Part", parent, name, size, frame, color, material, false)
+end
+
+-- Láthatatlan ütköződoboz.
+function Shapes.hull(parent, name, size, position): Part
+	local part = make("Part", parent, name, size, CFrame.new(position), Color3.fromRGB(255, 255, 255), nil, true)
+	part.Transparency = 1
+	part.CastShadow = false
+	return part
+end
+
+-- A henger a saját X tengelye mentén fekszik; ezekkel a forgatásokkal áll a kívánt irányba.
+local AXES = {
+	x = CFrame.new(0, 0, 0),
+	y = CFrame.Angles(0, 0, math.rad(90)),
+	z = CFrame.Angles(0, math.rad(90), 0),
+}
+
+-- Henger a megadott tengely ("x", "y" = álló, "z") mentén.
+function Shapes.rod(parent, name, axis: string, length: number, diameter: number, position, color, material): Part
+	local part = make("Part", parent, name, Vector3.new(length, diameter, diameter), CFrame.new(position) * AXES[axis], color, material, false)
+	part.Shape = Enum.PartType.Cylinder
+	return part
+end
+
+-- Tojásforma: bármilyen arányban nyújtható gömb.
+function Shapes.egg(parent, name, size, position, color, material): Part
+	local part = make("Part", parent, name, size, CFrame.new(position), color, material, false)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
+
+-- Elforgatott tömör doboz; "hidden" esetén láthatatlan fal.
+function Shapes.block(parent, name, size, frame, color, material, hidden: boolean?): Part
+	local part = make("Part", parent, name, size, frame, color, material, true)
+	if hidden then
+		part.Transparency = 1
+		part.CastShadow = false
+	end
+	return part
+end
+
+-- Ék (tető): a lejtő a saját -Z oldala felé ereszkedik.
+function Shapes.wedge(parent, name, size, frame, color, material)
+	return make("WedgePart", parent, name, size, frame, color, material, false)
+end
+
+return Shapes
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX8">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Folder" referent="RBX9">
+      <Properties>
+        <string name="Name">Server</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX10">
+        <Properties>
+          <string name="Name">Field</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Az ételek a pályán: hol van mennyi, mikor terem új. A felszedést a Main dönti el.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local FoodLook = require(Shared:WaitForChild("FoodLook"))
+local Map = require(script.Parent:WaitForChild("Map"))
+
+local Field = {}
+Field.items = {}
+
+local map
+local counts = {}
+
+function Field.start(built)
+	map = built
+end
+
+local function add(kind: string, spot: Vector3)
+	local frame = CFrame.new(spot + Vector3.new(0, 1.7, 0)) * CFrame.Angles(0, math.random() * 6.28, 0)
+	local food = FoodLook.build(kind, frame, 1, map.foods)
+	food.model:SetAttribute("Kind", kind)
+	table.insert(Field.items, { kind = kind, x = spot.X, z = spot.Z, model = food.model })
+	counts[kind] = (counts[kind] or 0) + 1
+end
+
+-- A megadott sorszámú ételt leveszi a pályáról.
+function Field.take(index: number)
+	local items = Field.items
+	local item = items[index]
+	local last = #items
+	items[index] = items[last]
+	items[last] = nil
+	counts[item.kind] -= 1
+	item.model:Destroy()
+	return item.kind
+end
+
+-- Pótolja az elfogyott ételt; minél többen vannak, annál több és annál gyorsabban terem.
+function Field.grow(stage: number, radius: number, crowd: number, full: boolean?)
+	for _, food in Config.Foods do
+		if food.Stage <= stage then
+			local missing = food.Base + food.PerPlayer * crowd - (counts[food.Id] or 0)
+			for _ = 1, math.min(missing, if full then missing else 1 + math.floor(crowd / 2)) do
+				add(food.Id, Map.point(map, food.Id, radius))
+			end
+		end
+	end
+end
+
+-- Arany mogyorók szóródnak szét a hörcsög körül.
+function Field.nuts(count: number, radius: number)
+	for _ = 1, count do
+		if (counts.nut or 0) < 24 then
+			add("nut", Map.point(map, "nut", radius))
+		end
+	end
+end
+
+-- A nagyra nőtt hörcsög alól és a bezárt környékekről eltűnik az étel.
+function Field.clean(stage: number, radius: number)
+	for index = #Field.items, 1, -1 do
+		local item = Field.items[index]
+		local food = Config.food(item.kind)
+		local covered = item.x * item.x + item.z * item.z < (radius + 2) ^ 2
+		if covered or food and food.Stage > stage then
+			Field.take(index)
+		end
+	end
+end
+
+return Field
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX11">
+        <Properties>
+          <string name="Name">Main</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A játék menete. Közös a szerveren: a hörcsög mérete, fajtája, hangulata, a pálya és az ételek.
+-- A játékosé: a hátizsák, a pénz, a fejlesztések és a csillagok. Kilövéskor senkitől nem veszünk el semmit.
+-- Az állapot attribútumokban megy a kliensekhez, az egyszeri események a HamsterEvent csatornán.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local FoodLook = require(Shared:WaitForChild("FoodLook"))
+local Motion = require(Shared:WaitForChild("Motion"))
+local Shapes = require(Shared:WaitForChild("Shapes"))
+local Field = require(script.Parent:WaitForChild("Field"))
+local Map = require(script.Parent:WaitForChild("Map"))
+local Save = require(script.Parent:WaitForChild("Save"))
+local Stats = require(script.Parent:WaitForChild("Stats"))
+
+local event = Instance.new("RemoteEvent")
+event.Name = "HamsterEvent"
+event.Parent = ReplicatedStorage
+
+local TICK = 0.1
+local STACK = 14 -- ennyi étel látszik a hátizsák tetején
+
+local map = Map.build()
+Field.start(map)
+
+local people = {} -- player -> { bag, stack, helperAt, fedAt, earned, hitAt }
+local startedAt = os.clock()
+
+-- food: ennyit evett eddig összesen (fajtától független mértékben); age: hány napos
+local pet = { species = 1, food = 0, age = 0 }
+local stage, height = 1, Config.Stages[1].Height
+local mode, modeAt, turn = "", 0, 0
+local fed = {} -- UserId -> hány falatot adott ennek a hörcsögnek
+local lastFed = os.clock()
+local craving = nil
+
+-- Összesen ennyi étel kell az egyes méretekhez; az utolsó után kilövés.
+local thresholds = { 0 }
+for index, size in Config.Stages do
+	thresholds[index + 1] = thresholds[index] + size.Need
+end
+local FULL = thresholds[#Config.Stages + 1]
+
+-------------------------------------------------------------------------------
+-- Segédek
+-------------------------------------------------------------------------------
+
+local function rootOf(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and humanoid and humanoid.Health > 0 then root else nil
+end
+
+local function flat(a: Vector3, b: Vector3): number
+	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
+end
+
+local function outward(from: Vector3, center: Vector3): Vector3
+	local away = Vector3.new(from.X - center.X, 0, from.Z - center.Z)
+	return if away.Magnitude > 0.1 then away.Unit else Vector3.new(0, 0, 1)
+end
+
+local function toast(player: Player?, text: string, style: string)
+	if player then
+		event:FireClient(player, "Toast", { text = text, style = style })
+	else
+		event:FireAllClients("Toast", { text = text, style = style })
+	end
+end
+
+local function setMode(name: string, angle: number?)
+	mode, modeAt, turn = name, workspace:GetServerTimeNow(), angle or 0
+	workspace:SetAttribute("Turn", turn)
+	workspace:SetAttribute("ModeAt", modeAt)
+	workspace:SetAttribute("Mode", mode)
+	map.hull.CanCollide = mode ~= "Roll" and mode ~= "Launch"
+end
+
+local function headcount(): number
+	local count = 0
+	for _ in people do
+		count += 1
+	end
+	return count
+end
+
+-- Hányan etetnek éppen. Többen gyorsabban növelik, de nem annyiszor gyorsabban, ahányan vannak.
+local function crowd(): number
+	local count, now = 0, os.clock()
+	for _, person in people do
+		if now - person.fedAt < 60 then
+			count += 1
+		end
+	end
+	return math.max(1, count)
+end
+
+-- Ennyiszer több pénzt kap ez a játékos mindenért.
+local function moneyRate(player: Player): number
+	local session = Save.get(player)
+	local stars = if session then session.stars else 0
+	return Config.effect("sauce", Save.level(player, "sauce")) * (1 + Config.StarBonus * stars) * Config.species(pet.species).Coins
+end
+
+local function pay(player: Player, amount: number, bites: number?)
+	local person = people[player]
+	if person then
+		Save.add(player, amount, bites)
+		person.earned += amount
+		event:FireClient(player, "Gain", { amount = amount })
+	end
+end
+
+-------------------------------------------------------------------------------
+-- A hörcsög mérete
+-------------------------------------------------------------------------------
+
+local function measure()
+	stage = #Config.Stages
+	while stage > 1 and pet.food < thresholds[stage] do
+		stage -= 1
+	end
+	local size = Config.Stages[stage]
+	local goal = if Config.Stages[stage + 1] then Config.Stages[stage + 1].Height else Config.FinalHeight
+	local progress = math.clamp((pet.food - thresholds[stage]) / size.Need, 0, 1)
+	height = size.Height + (goal - size.Height) * progress
+	local radius = Motion.radius(height)
+	map.hull.Size = Vector3.new(height * 0.9, radius * 2, radius * 2)
+	map.hull.CFrame = CFrame.new(0, height * 0.45, 0) * CFrame.Angles(0, 0, math.rad(90))
+	workspace:SetAttribute("Species", pet.species)
+	workspace:SetAttribute("Stage", stage)
+	workspace:SetAttribute("Height", height)
+	workspace:SetAttribute("Progress", progress)
+end
+
+local STAGE_TEXT = {
+	[4] = "He learned to roll. Get out of the way!",
+	[6] = "He is taller than the houses!",
+	[8] = "One last feast and he takes off!",
+}
+
+local function stageUp()
+	local opened = STAGE_TEXT[stage] or ""
+	for _, food in Config.Foods do
+		if food.Stage == stage then
+			opened = food.Place .. " is open! " .. food.Name .. " are worth more."
+			if food.Id == "cheese" or food.Id == "pizza" then
+				opened = food.Place .. " is open! " .. food.Name .. " is worth more."
+			end
+		end
+	end
+	Map.setGates(map, stage)
+	Field.clean(stage, Motion.radius(height))
+	Field.grow(stage, Motion.radius(height), headcount(), true)
+	event:FireAllClients("Card", { small = "HE GREW!", title = Config.Stages[stage].Name .. " SIZE", text = opened, style = "sun", time = 3.5 })
+	event:FireAllClients("Sound", "Grow")
+	for player in people do
+		pay(player, math.floor(Config.bestFood(stage).Coins * 10 * moneyRate(player)))
+		Stats.grew(player, Config.Stages[stage].Name, Config.species(pet.species).Id, os.clock() - startedAt)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Etetés
+-------------------------------------------------------------------------------
+
+-- Egy játékos ad neki néhány falatot. Visszaadja, mennyi pénz jár érte.
+local function bite(player: Player, person, kinds: { string }, fromHelper: boolean)
+	local now = os.clock()
+	local hungry = workspace:GetAttribute("Hungry") == true
+	local rate = moneyRate(player) * (if hungry then 2 else 1)
+	local sauce = Config.effect("sauce", Save.level(player, "sauce"))
+	local need = Config.species(pet.species).Need
+	local best, size = Config.bestFood(stage), Config.Stages[stage]
+	person.fedAt = now
+	local share = 1 / (1 + 0.45 * (crowd() - 1))
+	local coins = 0
+	for _, kind in kinds do
+		local food = Config.food(kind)
+		local worth = if food then 1 else Config.GoldenNut
+		food = food or best
+		local wanted = kind == craving
+		coins += math.max(1, math.floor(food.Coins * worth * rate * (if wanted then Config.CravingBonus else 1) + 0.5))
+		local grown = food.Grow * worth * sauce / need * (if wanted or hungry then 2 else 1)
+		pet.food = math.min(FULL, pet.food + math.min(grown, size.Need / size.Bites) * share)
+	end
+	lastFed = now
+	if hungry then
+		workspace:SetAttribute("Hungry", false)
+		toast(nil, "Yum! He is happy again", "leaf")
+	end
+	local id = player.UserId
+	fed[id] = (fed[id] or 0) + #kinds
+	pay(player, coins, #kinds)
+	event:FireAllClients("Fed", { who = id, kind = kinds[1], count = #kinds, helper = fromHelper })
+	local session = Save.get(player)
+	if session then
+		if not person.stepFed then
+			person.stepFed = true
+			Stats.step(player, 3)
+		elseif session.bites >= 100 and not person.stepHundred then
+			person.stepHundred = true
+			Stats.step(player, 5)
+		end
+	end
+	local before = stage
+	measure()
+	if stage > before then
+		stageUp()
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Hátizsák: ami benne van, az látszik is a játékos hátán
+-------------------------------------------------------------------------------
+
+local function wear(character, root, part: Part, offset: CFrame)
+	part.CFrame = root.CFrame * offset
+	local weld = Instance.new("Weld")
+	weld.Part0 = root
+	weld.Part1 = part
+	weld.C0 = offset
+	weld.Parent = part
+	part.Massless = true
+	part.Anchored = false
+end
+
+local function packSize(player: Player): number
+	return 0.75 + 0.025 * Save.level(player, "bag")
+end
+
+local function restack(player: Player, person)
+	local character, root = player.Character, rootOf(player)
+	if not root then
+		return
+	end
+	local size = packSize(player)
+	local shown = math.min(#person.bag, STACK)
+	for index = #person.stack, 1, -1 do
+		local food = person.stack[index]
+		if index > shown or food.kind ~= person.bag[index] then
+			food.model:Destroy()
+			table.remove(person.stack, index)
+		end
+	end
+	for index = #person.stack + 1, shown do
+		local offset = CFrame.new(math.sin(index * 2.3) * 0.15, size + 0.1 + index * 0.85, 0.7 + size * 0.5) * CFrame.Angles(0, index * 1.3, 0)
+		local food = FoodLook.build(person.bag[index], root.CFrame * offset, 0.5, character)
+		for _, piece in food.pieces do
+			wear(character, root, piece.part, offset * piece.offset)
+		end
+		person.stack[index] = { kind = person.bag[index], model = food.model }
+	end
+	player:SetAttribute("Bag", #person.bag)
+end
+
+local function dress(player: Player, person)
+	local character, root = player.Character, rootOf(player)
+	if not root then
+		return
+	end
+	local old = character:FindFirstChild("Pack")
+	if old then
+		old:Destroy()
+	end
+	for _, food in person.stack do
+		food.model:Destroy()
+	end
+	person.stack = {}
+	local pack = Instance.new("Model")
+	pack.Name = "Pack"
+	pack.Parent = character
+	local size = packSize(player)
+	local at = CFrame.new(0, 0.2, 0.6 + size * 0.5)
+	wear(character, root, Shapes.deco(pack, "Bag", Vector3.new(1.9, 2, 1.1) * size, root.Position, Config.Colors.berry), at)
+	wear(character, root, Shapes.deco(pack, "Pocket", Vector3.new(1.3, 0.9, 0.3) * size, root.Position, Config.Colors.sun), at * CFrame.new(0, -0.35 * size, 0.65 * size))
+	wear(character, root, Shapes.deco(pack, "Flap", Vector3.new(2, 0.35, 1.2) * size, root.Position, Config.Colors.sky), at * CFrame.new(0, 1.05 * size, 0))
+	restack(player, person)
+end
+
+local function applySpeed(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = Config.effect("speed", Save.level(player, "speed"))
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Események: sóvárgás, büfi, ásítás, gurulás
+-------------------------------------------------------------------------------
+
+local function push(player: Player, root, center: Vector3, out: number, up: number)
+	event:FireClient(player, "Push", { velocity = outward(root.Position, center) * out + Vector3.new(0, up, 0) })
+end
+
+-- Amit a szája kifúj: a közelben állókat elrepíti.
+local function blow(reach: number, out: number, up: number)
+	for player in people do
+		local root = rootOf(player)
+		if root and flat(root.Position, Vector3.new(0, 0, 0)) < Motion.radius(height) + reach then
+			push(player, root, Vector3.new(0, 0, 0), out, up)
+		end
+	end
+end
+
+local EVENTS = {
+	Craving = function()
+		local options = {}
+		for _, food in Config.Foods do
+			if food.Stage <= stage then
+				table.insert(options, food)
+			end
+		end
+		-- Az új ételekből gyakrabban kér.
+		local food = options[math.max(1, #options - math.random(0, 2))]
+		craving = food.Id
+		workspace:SetAttribute("CravingEnd", workspace:GetServerTimeNow() + Config.CravingTime)
+		workspace:SetAttribute("Craving", craving)
+		toast(nil, "He wants " .. food.Name .. "! x" .. Config.CravingBonus .. " coins", "sun")
+		event:FireAllClients("Sound", "Ask")
+		task.wait(Config.CravingTime)
+		craving = nil
+		workspace:SetAttribute("Craving", nil)
+	end,
+	Burp = function()
+		setMode("Burp")
+		task.wait(Motion.BlowAt)
+		event:FireAllClients("Sound", "Burp")
+		blow(12, 45, 40)
+		Field.nuts(5 + 2 * headcount(), Motion.radius(height))
+		toast(nil, "BUUURP! Golden nuts!", "sun")
+		task.wait(Motion.BlowTime - Motion.BlowAt)
+		setMode("Idle")
+	end,
+	Yawn = function()
+		setMode("Yawn")
+		toast(nil, "He is yawning... hold on!", "sky")
+		task.wait(Motion.BlowAt)
+		event:FireAllClients("Sound", "Yawn")
+		blow(26, 75, 45)
+		task.wait(Motion.BlowTime - Motion.BlowAt)
+		setMode("Idle")
+	end,
+	Roll = function()
+		setMode("Roll", math.random() * math.pi * 2)
+		toast(nil, "WATCH OUT! He wants to roll!", "berry")
+		event:FireAllClients("Sound", "Warn")
+		local hit = {}
+		while true do
+			local elapsed = workspace:GetServerTimeNow() - modeAt
+			if elapsed > Motion.RollWarn + Motion.RollTime then
+				break
+			end
+			local center = Motion.roll(elapsed, turn)
+			if elapsed > Motion.RollWarn then
+				for player in people do
+					local root = rootOf(player)
+					if root and not hit[player] and root.Position.Y < height and flat(root.Position, center) < Motion.radius(height) + 1.5 then
+						hit[player] = true
+						push(player, root, center, 70, 60)
+						event:FireClient(player, "Sound", "Bonk")
+						toast(player, "BONK!", "berry")
+					end
+				end
+			end
+			task.wait(TICK)
+		end
+		for player in people do
+			local root = rootOf(player)
+			if root and not hit[player] and root.Position.Magnitude < Config.Meadow + 5 then
+				pay(player, math.floor(Config.bestFood(stage).Coins * 4 * moneyRate(player)))
+				toast(player, "Nice dodge! Bonus coins", "leaf")
+			end
+		end
+		setMode("Idle")
+	end,
+}
+local EVENT_STAGE = { { "Craving", 1 }, { "Burp", 2 }, { "Yawn", 3 }, { "Roll", 4 } }
+
+local function eventLoop()
+	local last = ""
+	while true do
+		task.wait(math.random(Config.EventPause[1], Config.EventPause[2]))
+		local forced = workspace:GetAttribute("NextEvent") -- videóhoz és próbához (README)
+		if mode == "Idle" and next(people) then
+			local options = {}
+			for _, option in EVENT_STAGE do
+				if option[2] <= stage and option[1] ~= last then
+					table.insert(options, option[1])
+				end
+			end
+			local name = if EVENTS[forced] then forced else options[math.random(math.max(1, #options))] or "Craving"
+			last = name
+			EVENTS[name]()
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Kilövés és új hörcsög
+-------------------------------------------------------------------------------
+
+local function newPet(species: number, food: number, age: number)
+	pet.species, pet.food, pet.age = species, food, age
+	measure()
+	Map.setGates(map, stage)
+	Field.clean(stage, Motion.radius(height))
+	Field.grow(stage, Motion.radius(height), headcount(), true)
+	workspace:SetAttribute("Day", math.floor(pet.age) + 1)
+	-- Aki egy most bezárt környéken áll, visszakerül a térre.
+	for player in people do
+		local root = rootOf(player)
+		if root and Map.locked(map, root.Position, stage) then
+			player.Character:PivotTo(map.spawn.CFrame + Vector3.new(math.random(-6, 6), 3.2, 0))
+		end
+	end
+end
+
+local function launch()
+	setMode("Launch")
+	workspace:SetAttribute("Hungry", false)
+	event:FireAllClients("Card", { small = "UH OH...", title = "HE IS TOO BIG FOR EARTH!", text = "Look up!", style = "berry", time = Motion.Countdown })
+	event:FireAllClients("Sound", "Countdown")
+	task.wait(Motion.Countdown)
+	event:FireAllClients("Sound", "Launch")
+	task.wait(Motion.FlyTime)
+
+	local coming = Config.species(pet.species + 1)
+	for player in people do
+		local helped = (fed[player.UserId] or 0) >= Config.LaunchBites
+		if helped then
+			Save.add(player, 0, 0, 1)
+			local stars = Save.get(player).stars
+			event:FireClient(player, "Card", { small = "HE ROLLED INTO SPACE ON DAY " .. math.floor(pet.age) + 1, title = "+1 STAR", text = "You now earn +" .. stars * Config.StarBonus * 100 .. "% coins forever. Here comes " .. coming.Name .. "!", style = "sun", time = 5 })
+			if stars == 1 then
+				Stats.step(player, 6)
+			end
+		else
+			event:FireClient(player, "Card", { small = "HE ROLLED INTO SPACE!", title = "HERE COMES " .. string.upper(coming.Name), text = "Feed this one to earn a star!", style = "sun", time = 5 })
+		end
+	end
+	-- A zsákokban maradt étel árát kifizetjük, így az új hörcsög tényleg kicsiről indul.
+	for player, person in people do
+		if #person.bag > 0 then
+			local coins = 0
+			for _, kind in person.bag do
+				local food = Config.food(kind)
+				coins += (if food then food.Coins else Config.bestFood(stage).Coins * Config.GoldenNut) * moneyRate(player)
+			end
+			person.bag = {}
+			restack(player, person)
+			player:SetAttribute("Bag", 0)
+			pay(player, math.floor(coins))
+		end
+	end
+	table.clear(fed)
+	lastFed = os.clock()
+	setMode("Arrive")
+	newPet(pet.species + 1, 0, 0)
+	event:FireAllClients("Sound", "Star")
+	for player in people do
+		task.spawn(Save.write, player, table.clone(pet))
+	end
+	task.wait(Motion.ArriveTime)
+	setMode("Idle")
+end
+
+-------------------------------------------------------------------------------
+-- Játékosok
+-------------------------------------------------------------------------------
+
+local function onCharacter(player: Player, character)
+	character:WaitForChild("HumanoidRootPart", 10)
+	character:WaitForChild("Humanoid", 10)
+	local person = people[player]
+	if person and player.Character == character then
+		applySpeed(player)
+		person.stack = {}
+		dress(player, person)
+	end
+end
+
+local function onPlayer(player: Player)
+	if people[player] then
+		return
+	end
+	local person = { bag = {}, stack = {}, helperAt = os.clock(), fedAt = -999, earned = 0 }
+	people[player] = person
+	player:SetAttribute("Bag", 0)
+	player.CharacterAdded:Connect(function(character)
+		onCharacter(player, character)
+	end)
+	if player.Character then
+		task.spawn(onCharacter, player, player.Character)
+	end
+	Stats.step(player, 1)
+	local saved = Save.load(player)
+	if people[player] ~= person then
+		return
+	end
+	applySpeed(player)
+	dress(player, person)
+	-- Ha egyedül van, onnan folytatja, ahol legutóbb a hörcsöge tartott. Másokhoz belépve az ő hörcsögük marad.
+	if saved and headcount() == 1 and mode == "Idle" and (saved.species > pet.species or saved.species == pet.species and saved.food > pet.food) then
+		newPet(math.max(1, math.floor(saved.species)), math.clamp(saved.food, 0, FULL - 1), math.max(0, saved.age))
+		if saved.food > 0 then
+			toast(player, "Welcome back! He missed you", "leaf")
+		end
+	end
+	player:SetAttribute("Loaded", true) -- a botok ebből tudják, hogy már lehet vásárolni
+end
+
+event.OnServerEvent:Connect(function(player, kind, id)
+	if kind ~= "Buy" or not people[player] then
+		return
+	end
+	for _, upgrade in Config.Upgrades do
+		if upgrade.Id == id then
+			local result, price = Save.buy(player, upgrade)
+			if result == "bought" then
+				if not people[player].stepBought then
+					people[player].stepBought = true
+					Stats.step(player, 4)
+				end
+				Stats.spent(player, upgrade.Name, price, Save.get(player).coins)
+				event:FireClient(player, "Sound", "Buy")
+				if id == "bag" then
+					dress(player, people[player])
+				elseif id == "speed" then
+					applySpeed(player)
+				end
+			elseif result == "loading" then
+				toast(player, "Still loading your save...", "sky")
+			elseif result == "poor" then
+				toast(player, "Not enough coins yet", "berry")
+			end
+		end
+	end
+end)
+
+-------------------------------------------------------------------------------
+-- Főciklus: felszedés, etetés, segítők
+-------------------------------------------------------------------------------
+
+local function pickUp(player: Player, person, root, capacity: number)
+	local x, z, reach = root.Position.X, root.Position.Z, Config.effect("magnet", Save.level(player, "magnet"))
+	local limit, found = reach * reach, nil
+	for index = #Field.items, 1, -1 do
+		local item = Field.items[index]
+		local dx, dz = item.x - x, item.z - z
+		if dx * dx + dz * dz < limit then
+			table.insert(person.bag, Field.take(index))
+			found = person.bag[#person.bag]
+			if #person.bag >= capacity then
+				break
+			end
+		end
+	end
+	if found then
+		restack(player, person)
+		event:FireClient(player, "Pick", { kind = found })
+		if not person.stepPicked then
+			person.stepPicked = true
+			Stats.step(player, 2)
+		end
+	end
+end
+
+local function step()
+	local now, radius = os.clock(), Motion.radius(height)
+	local solid = map.hull.CanCollide
+	local eats = solid and mode ~= "Arrive"
+	for player, person in people do
+		local root = rootOf(player)
+		if root then
+			local far = flat(root.Position, Vector3.new(0, 0, 0))
+			-- Ha ránőtt vagy ráesett valakire, óvatosan kitesszük mellé.
+			if solid and far < radius - 0.7 and root.Position.Y < height * 0.8 + 1 then
+				local spot = outward(root.Position, Vector3.new(0, 0, 0)) * (radius + 3)
+				player.Character:PivotTo(CFrame.new(spot.X, 3.2, spot.Z))
+			end
+			local capacity = Config.effect("bag", Save.level(player, "bag"))
+			if #person.bag < capacity then
+				pickUp(player, person, root, capacity)
+			end
+			if eats and #person.bag > 0 and far < radius + Config.MouthReach then
+				local kinds = {}
+				for _ = 1, math.min(#person.bag, math.ceil(capacity / 12)) do
+					table.insert(kinds, table.remove(person.bag))
+				end
+				restack(player, person)
+				bite(player, person, kinds, false)
+			end
+		end
+		local helpers = Save.level(player, "helper")
+		if helpers > 0 and eats and now - person.helperAt > Config.HelperPause then
+			person.helperAt = now
+			local kinds = {}
+			for _ = 1, helpers do
+				table.insert(kinds, Config.bestFood(stage).Id)
+			end
+			bite(player, person, kinds, true)
+		end
+	end
+end
+
+-- Videóhoz és próbához: Play előtt beállítható kezdőméret és fajta (lásd README).
+measure()
+do
+	local wantedStage = math.clamp(workspace:GetAttribute("StartStage") or 1, 1, #Config.Stages)
+	newPet(math.max(1, workspace:GetAttribute("StartSpecies") or 1), thresholds[wantedStage], (workspace:GetAttribute("StartDay") or 1) - 1)
+end
+setMode("Idle")
+workspace:SetAttribute("Hungry", false)
+
+Save.start(function()
+	return table.clone(pet)
+end)
+Players.PlayerAdded:Connect(onPlayer)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayer, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	local person = people[player]
+	people[player] = nil
+	if person then
+		Stats.earned(player, person.earned, player:GetAttribute("Coins") or 0)
+	end
+end)
+task.spawn(eventLoop)
+
+local ticks = 0
+while true do
+	task.wait(TICK)
+	ticks += 1
+	step()
+	if mode == "Idle" and pet.food >= FULL then
+		task.spawn(launch)
+	end
+	if ticks % 5 == 0 then
+		Field.clean(stage, Motion.radius(height))
+		Field.grow(stage, Motion.radius(height), headcount())
+		if next(people) and mode ~= "Launch" then
+			pet.age += 5 * TICK / Config.DayLength
+			workspace:SetAttribute("Day", math.floor(pet.age) + 1)
+		end
+		if not next(people) then
+			lastFed = os.clock()
+		elseif mode == "Idle" and os.clock() - lastFed > Config.HungryAfter and workspace:GetAttribute("Hungry") ~= true then
+			workspace:SetAttribute("Hungry", true)
+			toast(nil, "He is HUNGRY! Snacks count double", "berry")
+			event:FireAllClients("Sound", "Hungry")
+		end
+	end
+	if ticks % 600 == 0 then
+		for player, person in people do
+			Stats.earned(player, person.earned, player:GetAttribute("Coins") or 0)
+			person.earned = 0
+		end
+	end
+end
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX12">
+        <Properties>
+          <string name="Name">Map</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A város: középen a tér a hörcsögnek, körülötte a magos rét, négy irányban egy-egy
+-- lezárt környék (répa, sajt, pizza, fánk), a sarkokban színes házak.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Shapes = require(Shared:WaitForChild("Shapes"))
+
+local Map = {}
+
+local rgb = Color3.fromRGB
+local cf = CFrame.new
+local WHITE = rgb(255, 255, 255)
+local WOOD = rgb(176, 122, 78)
+local HEDGE = rgb(86, 178, 92)
+local INNER, OUTER, HALF = 56, 106, 32 -- egy környék: a kapuja, a vége és a fél szélessége
+local GATE = 16
+
+-- Melyik környék merre van (fok): a répa jobbra, a sajt balra, a pizza szemben, a fánk a kezdőpont mögött.
+local SIDES = { carrot = 90, cheese = 270, pizza = 180, donut = 0 }
+
+local folder, blocks
+
+-- Foglalt hely: ide nem kerül étel.
+local function reserve(position: Vector3, radius: number)
+	table.insert(blocks, { x = position.X, z = position.Z, r = radius })
+end
+
+local function solid(name: string, size: Vector3, frame: CFrame)
+	Shapes.block(folder, name, size, frame, WHITE, nil, true)
+	reserve(frame.Position, math.max(size.X, size.Z) / 2 + 2)
+end
+
+local function box(name, size, frame, color, material)
+	return Shapes.tilted(folder, name, size, frame, color, material)
+end
+
+local function egg(name, size, frame, color, material)
+	local part = Shapes.egg(folder, name, size, frame.Position, color, material)
+	part.CFrame = frame
+	return part
+end
+
+local function sign(name: string, text: string, size: Vector3, frame: CFrame, color: Color3, textSize: number)
+	local board = box(name, size, frame, color)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.Parent = board
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = textSize
+	label.TextColor3 = WHITE
+	label.TextWrapped = true
+	label.Text = text
+	label.Parent = gui
+	return board
+end
+
+local function tree(x: number, z: number, size: number, color: Color3)
+	Shapes.rod(folder, "Trunk", "y", 6 * size, 1.6 * size, Vector3.new(x, 3 * size, z), WOOD)
+	Shapes.egg(folder, "Leaves", Vector3.new(9, 8, 9) * size, Vector3.new(x, 8 * size, z), color)
+	Shapes.egg(folder, "Leaves", Vector3.new(6, 5, 6) * size, Vector3.new(x + 1.5 * size, 11.5 * size, z), color:Lerp(WHITE, 0.15))
+	solid("TreeHull", Vector3.new(2, 14, 2) * size, cf(x, 7 * size, z))
+end
+
+local HOUSE_COLORS = { rgb(255, 176, 160), rgb(255, 226, 140), rgb(160, 220, 255), rgb(196, 176, 255), rgb(170, 236, 190), rgb(255, 190, 224) }
+local ROOFS = { rgb(224, 92, 88), rgb(84, 134, 214), rgb(240, 146, 66), rgb(126, 98, 190) }
+
+local function house(index: number, frame: CFrame, tall: number)
+	local wall, roof = HOUSE_COLORS[(index - 1) % #HOUSE_COLORS + 1], ROOFS[(index - 1) % #ROOFS + 1]
+	box("Wall", Vector3.new(16, tall, 13), frame * cf(0, tall / 2, 0), wall)
+	for side = -1, 1, 2 do
+		Shapes.wedge(folder, "Roof", Vector3.new(18, 6, 8), frame * cf(0, tall + 3, side * 4) * CFrame.Angles(0, if side == 1 then math.rad(180) else 0, 0), roof)
+		box("Window", Vector3.new(3.4, 3.4, 0.4), frame * cf(side * 4.8, tall * 0.55, -6.6), rgb(206, 240, 255))
+		box("Sill", Vector3.new(4, 0.5, 0.9), frame * cf(side * 4.8, tall * 0.55 - 1.9, -6.7), WHITE)
+	end
+	box("Door", Vector3.new(3.2, 5.4, 0.4), frame * cf(0, 2.7, -6.6), roof)
+	egg("Knob", Vector3.new(0.5, 0.5, 0.5), frame * cf(1, 2.7, -7), rgb(255, 222, 110))
+	box("Chimney", Vector3.new(2, 5, 2), frame * cf(4.6, tall + 5, 2), roof:Lerp(WHITE, 0.3))
+	solid("HouseHull", Vector3.new(16, 24, 13), frame * cf(0, 12, 0))
+end
+
+-------------------------------------------------------------------------------
+-- A környékek díszei; a frame a környék közepe, a kapu a -Z irányban van
+-------------------------------------------------------------------------------
+
+local DECOR = {
+	carrot = function(frame)
+		for row = -3, 3 do
+			box("Row", Vector3.new(3, 0.35, 38), frame * cf(row * 8, 0.18, -2), rgb(150, 98, 62))
+		end
+		-- pajta
+		local barn = frame * cf(18, 0, 20)
+		box("Barn", Vector3.new(16, 11, 8), barn * cf(0, 5.5, 0), rgb(222, 84, 76))
+		for side = -1, 1, 2 do
+			Shapes.wedge(folder, "BarnRoof", Vector3.new(17, 4, 5), barn * cf(0, 13, side * 2.5) * CFrame.Angles(0, if side == 1 then math.rad(180) else 0, 0), WHITE)
+		end
+		box("BarnDoor", Vector3.new(6, 7, 0.4), barn * cf(0, 3.5, -4.1), WHITE)
+		solid("BarnHull", Vector3.new(16, 20, 8), barn * cf(0, 10, 0))
+		-- óriási répa
+		local giant = frame * cf(-20, 0, 19)
+		egg("GiantCarrot", Vector3.new(7, 13, 7), giant * cf(0, 5, 0), rgb(255, 136, 44))
+		for k = -1, 1 do
+			egg("GiantLeaf", Vector3.new(2, 8, 2), giant * cf(k * 2, 14, 0) * CFrame.Angles(0, 0, -k * 0.4), rgb(92, 194, 84))
+		end
+		solid("CarrotHull", Vector3.new(6, 16, 6), giant * cf(0, 8, 0))
+	end,
+	cheese = function(frame)
+		local giant = frame * cf(16, 0, 17)
+		Shapes.wedge(folder, "GiantCheese", Vector3.new(12, 13, 20), giant * cf(0, 6.5, 0) * CFrame.Angles(0, math.rad(90), 0), rgb(255, 208, 64))
+		for _, hole in { { 6, 3, 3.4 }, { 2, 3.5, 2.6 }, { 7, 8, 2.4 }, { -3, 2.4, 2 } } do
+			egg("Hole", Vector3.new(hole[3], hole[3], 0.6), giant * cf(hole[1], hole[2], -6), rgb(232, 168, 36))
+		end
+		solid("CheeseHull", Vector3.new(20, 14, 12), giant * cf(0, 7, 0))
+		for _, spot in { { -22, 16, 5 }, { -14, 20, 3.6 }, { -25, -16, 3 } } do
+			Shapes.rod(folder, "Wheel", "y", spot[3], spot[3] * 2, (frame * cf(spot[1], spot[3] / 2, spot[2])).Position, rgb(255, 190, 74))
+			Shapes.rod(folder, "WheelTop", "y", 0.4, spot[3] * 1.7, (frame * cf(spot[1], spot[3] + 0.1, spot[2])).Position, rgb(255, 226, 140))
+			solid("WheelHull", Vector3.new(spot[3] * 1.7, 12, spot[3] * 1.7), frame * cf(spot[1], 6, spot[2]))
+		end
+	end,
+	pizza = function(frame)
+		for x = -3, 3 do
+			for z = -2, 2 do
+				if (x + z) % 2 == 0 then
+					box("Tile", Vector3.new(8, 0.16, 8), frame * cf(x * 8, 0.1, z * 8), rgb(255, 132, 116))
+				end
+			end
+		end
+		local shop = frame * cf(0, 0, 20)
+		box("Pizzeria", Vector3.new(26, 11, 8), shop * cf(0, 5.5, 0), rgb(255, 240, 214))
+		for k = -3, 3 do
+			box("Awning", Vector3.new(3.7, 0.6, 4), shop * cf(k * 3.7, 8.6, -5.4) * CFrame.Angles(math.rad(-20), 0, 0), if k % 2 == 0 then rgb(226, 74, 58) else WHITE)
+		end
+		sign("PizzaSign", "PIZZA", Vector3.new(14, 4, 0.6), shop * cf(0, 13, -3.6), rgb(226, 74, 58), 130)
+		solid("PizzeriaHull", Vector3.new(26, 20, 8), shop * cf(0, 10, 0))
+		for side = -1, 1, 2 do
+			local top = frame * cf(side * 24, 0, 0)
+			Shapes.rod(folder, "Table", "y", 0.5, 6, (top * cf(0, 2.6, 0)).Position, WHITE)
+			Shapes.rod(folder, "TableLeg", "y", 2.6, 0.8, (top * cf(0, 1.3, 0)).Position, WOOD)
+			Shapes.rod(folder, "Umbrella", "y", 7, 0.4, (top * cf(0, 5, 0)).Position, WHITE)
+			egg("Shade", Vector3.new(9, 2.6, 9), top * cf(0, 8.6, 0), rgb(226, 74, 58))
+			solid("TableHull", Vector3.new(5, 10, 5), top * cf(0, 5, 0))
+		end
+	end,
+	donut = function(frame)
+		-- óriási fánk: körbe rakott gömbök
+		local giant = frame * cf(0, 9.5, 20)
+		for k = 1, 14 do
+			local angle = k / 14 * math.pi * 2
+			local spot = giant * cf(math.cos(angle) * 6.4, math.sin(angle) * 6.4, 0)
+			egg("Dough", Vector3.new(5.6, 5.6, 5), spot, rgb(232, 176, 104))
+			egg("Icing", Vector3.new(5, 5, 4.6), spot * cf(0, 0, -0.8), rgb(255, 128, 180))
+			box("Sprinkle", Vector3.new(0.5, 1.5, 0.4), spot * cf(0, 0, -3.1) * CFrame.Angles(0, 0, k * 1.9), HOUSE_COLORS[k % 6 + 1])
+		end
+		solid("DonutHull", Vector3.new(18, 20, 5), frame * cf(0, 10, 20))
+		for index, spot in { { -22, 14 }, { 22, 14 }, { -25, -14 }, { 25, -14 } } do
+			local base = frame * cf(spot[1], 0, spot[2])
+			Shapes.rod(folder, "Stick", "y", 9, 0.8, (base * cf(0, 4.5, 0)).Position, WHITE)
+			local candy = box("Lolly", Vector3.new(1.4, 7, 7), base * cf(0, 11, 0) * CFrame.Angles(0, math.rad(90), 0), HOUSE_COLORS[index])
+			candy.Shape = Enum.PartType.Cylinder
+			local swirl = box("Swirl", Vector3.new(1.6, 4, 4), base * cf(0, 11, 0) * CFrame.Angles(0, math.rad(90), 0), WHITE)
+			swirl.Shape = Enum.PartType.Cylinder
+			solid("LollyHull", Vector3.new(2, 14, 2), base * cf(0, 7, 0))
+		end
+	end,
+}
+
+local GROUNDS = { carrot = rgb(196, 146, 98), cheese = rgb(255, 232, 150), pizza = rgb(255, 244, 226), donut = rgb(255, 206, 228) }
+
+local function area(food)
+	local side = CFrame.Angles(0, math.rad(SIDES[food.Id]), 0)
+	local middle, depth = (INNER + OUTER) / 2, OUTER - INNER
+	local center = side * cf(0, 0, middle)
+	box("Ground", Vector3.new(HALF * 2, 0.1, depth), center * cf(0, 0.05, 0), GROUNDS[food.Id])
+	box("Path", Vector3.new(12, 0.12, INNER - Config.Plaza + 4), side * cf(0, 0.06, (INNER + Config.Plaza) / 2 - 1), rgb(255, 236, 196))
+	-- sövény körben, elöl kapuval
+	local front = HALF - GATE / 2
+	for sign2 = -1, 1, 2 do
+		for _, wall in {
+			{ Vector3.new(front, 5, 3), cf(sign2 * (GATE / 2 + front / 2), 0, INNER) },
+			{ Vector3.new(3, 5, depth), cf(sign2 * HALF, 0, middle) },
+		} do
+			box("Hedge", wall[1], side * wall[2] * cf(0, 2.5, 0), HEDGE)
+			Shapes.block(folder, "HedgeHull", wall[1] + Vector3.new(0, 35, 0), side * wall[2] * cf(0, 20, 0), WHITE, nil, true)
+		end
+		box("Post", Vector3.new(2, 12, 2), side * cf(sign2 * (GATE / 2 + 1), 6, INNER), GROUNDS[food.Id])
+		egg("PostTop", Vector3.new(3, 3, 3), side * cf(sign2 * (GATE / 2 + 1), 13, INNER), Config.Colors.sun)
+	end
+	sign("Name", string.upper(food.Place), Vector3.new(GATE + 2, 3.4, 0.8), side * cf(0, 11.4, INNER - 0.8), Config.Colors.berry, 62)
+	DECOR[food.Id](center)
+
+	-- A zárt kapu: eltűnik, ha elég nagy a hörcsög.
+	local gate = Shapes.block(folder, "Gate", Vector3.new(GATE, 9.6, 1), side * cf(0, 4.8, INNER), Config.Colors.sky, Enum.Material.SmoothPlastic)
+	gate.Transparency = 0.35
+	local ghost = Shapes.block(folder, "GateHull", Vector3.new(GATE, 40, 1), side * cf(0, 20, INNER), WHITE, nil, true)
+	local board = sign("GateSign", "GROW HIM TO " .. Config.Stages[food.Stage].Name .. " SIZE", Vector3.new(GATE - 2, 5, 0.3), side * cf(0, 5, INNER - 0.8), Config.Colors.ink, 72)
+	return { id = food.Id, side = side, parts = { gate, ghost, board } }
+end
+
+-- Benne van-e a pont a környékben.
+local function insideArea(zone, position: Vector3): boolean
+	local degrees = SIDES[zone.id]
+	local across = if degrees == 0 or degrees == 180 then position.X else position.Z
+	local along = if degrees == 0 then position.Z elseif degrees == 180 then -position.Z elseif degrees == 90 then position.X else -position.X
+	return math.abs(across) < HALF and along > INNER
+end
+
+function Map.build()
+	folder = Instance.new("Folder")
+	folder.Name = "Map"
+	blocks = {}
+
+	Lighting.ClockTime = 13.5
+	Lighting.Brightness = 2.4
+	Lighting.ExposureCompensation = 0
+	Lighting.Ambient = rgb(120, 116, 136)
+	Lighting.OutdoorAmbient = rgb(160, 160, 176)
+	Lighting.FogColor = rgb(176, 224, 255)
+	Lighting.FogStart = 260
+	Lighting.FogEnd = 900
+
+	local size = Config.Edge * 2
+	Shapes.box(folder, "Floor", Vector3.new(size + 120, 4, size + 120), Vector3.new(0, -2, 0), rgb(134, 214, 116))
+	Shapes.rod(folder, "Plaza", "y", 0.2, Config.Plaza * 2, Vector3.new(0, 0.08, 0), rgb(255, 224, 178))
+	Shapes.rod(folder, "PlazaRing", "y", 0.2, Config.Plaza * 2 + 3, Vector3.new(0, 0.02, 0), rgb(240, 176, 128))
+	Shapes.rod(folder, "PlazaInner", "y", 0.2, 22, Vector3.new(0, 0.12, 0), rgb(255, 240, 210))
+
+	for turn = 0, 3 do
+		local side = CFrame.Angles(0, math.rad(turn * 90), 0)
+		Shapes.block(folder, "EdgeHull", Vector3.new(size + 8, 60, 4), side * cf(0, 30, Config.Edge + 2), WHITE, nil, true)
+		box("EdgeHedge", Vector3.new(size + 4, 7, 4), side * cf(0, 3.5, Config.Edge + 2), HEDGE)
+		-- dombok a háttérben
+		for k = -1, 1 do
+			egg("Hill", Vector3.new(110, 46, 60), side * cf(k * 80, -4, Config.Edge + 42), rgb(150 + k * 10, 222, 134))
+		end
+		-- a sarok házai és fái
+		house(turn * 3 + 1, side * cf(58, 0, 58) * CFrame.Angles(0, math.rad(45), 0), 11)
+		house(turn * 3 + 2, side * cf(92, 0, 56), 13)
+		house(turn * 3 + 3, side * cf(56, 0, 92) * CFrame.Angles(0, math.rad(90), 0), 12)
+		for index, spot in { { 88, 84, 1.3 }, { 40, 72, 0.9 }, { 74, 40, 0.9 }, { 74, 98, 1 }, { 100, 70, 0.9 } } do
+			local place = (side * cf(spot[1], 0, spot[2])).Position
+			tree(place.X, place.Z, spot[3], if index % 2 == 0 then rgb(108, 202, 104) else rgb(255, 170, 200))
+		end
+	end
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Spawn"
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Size = Vector3.new(14, 0.4, 5)
+	spawn.CFrame = cf(0, 0.1, 30)
+	spawn.Color = Config.Colors.sky
+	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.TopSurface = Enum.SurfaceType.Smooth
+	spawn.Parent = folder
+
+	-- A hörcsög láthatatlan teste: ennek lehet nekimenni. A látványt a kliens rajzolja.
+	local hull = Shapes.block(folder, "Hull", Vector3.new(4, 2, 2), CFrame.Angles(0, 0, math.rad(90)), WHITE, nil, true)
+	hull.Shape = Enum.PartType.Cylinder
+
+	local zones = {}
+	for _, food in Config.Foods do
+		if SIDES[food.Id] then
+			zones[food.Id] = area(food)
+		end
+	end
+	local foods = Instance.new("Folder")
+	foods.Name = "Foods"
+	foods.Parent = folder
+	folder.Parent = workspace
+
+	return { folder = folder, foods = foods, hull = hull, zones = zones, blocks = blocks, spawn = spawn }
+end
+
+-- Kinyitja vagy bezárja a kapukat a hörcsög mérete szerint.
+function Map.setGates(map, stage: number)
+	for _, food in Config.Foods do
+		local zone = map.zones[food.Id]
+		if zone then
+			local open = stage >= food.Stage
+			for index, part in zone.parts do
+				part.CanCollide = index < 3 and not open
+				part.Transparency = if open or index == 2 then 1 elseif index == 1 then 0.35 else 0
+				local gui = part:FindFirstChildOfClass("SurfaceGui")
+				if gui then
+					gui.Enabled = not open
+				end
+			end
+		end
+	end
+end
+
+-- Olyan környékben áll-e, ami ekkora hörcsögnél zárva van.
+function Map.locked(map, position: Vector3, stage: number): boolean
+	for _, food in Config.Foods do
+		local zone = map.zones[food.Id]
+		if zone and stage < food.Stage and insideArea(zone, position) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Véletlen szabad hely az ételnek. A mag a réten terem, a többi a saját környékén.
+function Map.point(map, id: string, radius: number): Vector3
+	local zone = map.zones[id]
+	local spot = Vector3.new(0, 0, 0)
+	for _ = 1, 12 do
+		if zone then
+			local across, along = math.random() * (HALF * 2 - 8) - HALF + 4, INNER + 4 + math.random() * (OUTER - INNER - 8)
+			spot = (zone.side * cf(across, 0, along)).Position
+		else
+			local inner = math.max(9, radius + 7)
+			local angle, far = math.random() * math.pi * 2, inner + math.random() * (Config.Meadow - inner)
+			spot = Vector3.new(math.cos(angle) * far, 0, math.sin(angle) * far)
+		end
+		local free = true
+		for _, block in map.blocks do
+			local dx, dz = block.x - spot.X, block.z - spot.Z
+			if dx * dx + dz * dz < block.r * block.r then
+				free = false
+				break
+			end
+		end
+		if free then
+			break
+		end
+	end
+	return spot
+end
+
+return Map
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX13">
+        <Properties>
+          <string name="Name">Save</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Mentés: pénz, csillagok, fejlesztések, és az utolsó hörcsög állapota. Csak közzétett játékban
+-- működik; addig minden csak a szerver leállásáig él. Pénzből és csillagból mindig a változást írjuk
+-- a tárolóba, a fejlesztések szintje pedig csak nőhet, így egy hibás betöltés semmit nem töröl.
+-- (A Wrongwick mentéséből készült.)
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local Save = {}
+local sessions = {}
+
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore("GiantHamster_v1")
+	end)
+	if ok then
+		store = result
+	else
+		warn("[Save] A mentés most nem elérhető (a játék nincs közzétéve?):", result)
+	end
+end
+
+local function attempt(action)
+	local ok, result = false, nil
+	for try = 1, 3 do
+		ok, result = pcall(action)
+		if ok then
+			break
+		elseif try < 3 then
+			task.wait(try * 2)
+		end
+	end
+	return ok, result
+end
+
+local function number(value): number
+	return if type(value) == "number" and value == value then value else 0
+end
+
+local function show(player: Player, session)
+	player:SetAttribute("Coins", session.coins)
+	player:SetAttribute("Stars", session.stars)
+	player:SetAttribute("Bites", session.bites)
+	for _, upgrade in Config.Upgrades do
+		player:SetAttribute("Level_" .. upgrade.Id, session.levels[upgrade.Id] or 0)
+	end
+	local stats = player:FindFirstChild("leaderstats")
+	if stats then
+		stats.Stars.Value = session.stars
+		stats.Coins.Value = session.coins
+	end
+end
+
+-- Betölti a játékost. Visszaadja az utolsó hörcsöge állapotát, ha van ilyen.
+function Save.load(player: Player)
+	-- savedX: amennyi már biztosan a tárolóban van; ready: ismerjük a mentést, lehet vásárolni
+	local session = { coins = 0, stars = 0, bites = 0, levels = {}, savedCoins = 0, savedStars = 0, savedBites = 0, pet = nil, saving = false, ready = store == nil, changed = false }
+	sessions[player] = session
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	for _, name in { "Stars", "Coins" } do
+		local value = Instance.new("IntValue")
+		value.Name = name
+		value.Parent = stats
+	end
+	stats.Parent = player
+	show(player, session)
+	if not store then
+		return nil
+	end
+	local ok, data = false, nil
+	while not ok do
+		ok, data = attempt(function()
+			return store:GetAsync("player_" .. player.UserId)
+		end)
+		if sessions[player] ~= session then
+			return nil -- közben kilépett
+		elseif not ok then
+			if RunService:IsStudio() then
+				-- Studióban külön engedély kell a mentéshez; anélkül is lehessen próbálni.
+				warn("[Save] Studióban most nincs mentés:", data)
+				store = nil
+				session.ready = true
+				return nil
+			end
+			-- Addig próbáljuk, amíg sikerül: enélkül nem vásárolhatna.
+			warn("[Save] Nem sikerült betölteni, újra próbáljuk:", data)
+			task.wait(5)
+		end
+	end
+	session.ready = true
+	if type(data) ~= "table" then
+		return nil
+	end
+	-- Betöltés közben is szerezhetett pénzt: azt hozzáadjuk.
+	session.savedCoins, session.savedStars, session.savedBites = number(data.coins), number(data.stars), number(data.bites)
+	session.coins += session.savedCoins
+	session.stars += session.savedStars
+	session.bites += session.savedBites
+	if type(data.levels) == "table" then
+		for _, upgrade in Config.Upgrades do
+			session.levels[upgrade.Id] = math.clamp(math.floor(number(data.levels[upgrade.Id])), 0, upgrade.Max)
+		end
+	end
+	show(player, session)
+	return if type(data.pet) == "table" then { species = number(data.pet.species), food = number(data.pet.food), age = number(data.pet.age) } else nil
+end
+
+function Save.get(player: Player)
+	return sessions[player]
+end
+
+function Save.level(player: Player, id: string): number
+	local session = sessions[player]
+	return if session then session.levels[id] or 0 else 0
+end
+
+function Save.add(player: Player, coins: number, bites: number?, stars: number?)
+	local session = sessions[player]
+	if session then
+		session.coins += coins
+		session.bites += bites or 0
+		session.stars += stars or 0
+		show(player, session)
+	end
+end
+
+-- Megvesz egy szintet. Az eredmény: "bought", "poor", "max" vagy "loading".
+function Save.buy(player: Player, upgrade): (string?, number)
+	local session = sessions[player]
+	if not session then
+		return nil, 0
+	end
+	local level = session.levels[upgrade.Id] or 0
+	local price = Config.price(upgrade.Id, level)
+	if not session.ready then
+		return "loading", 0
+	elseif level >= upgrade.Max then
+		return "max", 0
+	elseif session.coins < price then
+		return "poor", 0
+	end
+	session.coins -= price
+	session.levels[upgrade.Id] = level + 1
+	session.changed = true
+	show(player, session)
+	return "bought", price
+end
+
+-- pet: a szerver hörcsögének állapota, hogy legközelebb egyedül is innen folytathassa.
+function Save.write(player: Player, pet)
+	local session = sessions[player]
+	if not store or not session then
+		return
+	end
+	while session.saving do
+		task.wait(0.1) -- az előző írás óta is szerezhetett pénzt, ezért megvárjuk, és újra nézzük
+	end
+	if session.coins == session.savedCoins and session.stars == session.savedStars and session.bites == session.savedBites and not session.changed then
+		return
+	end
+	session.saving = true
+	session.changed = false
+	local levels = table.clone(session.levels)
+	local coins, stars, bites = session.coins, session.stars, session.bites
+	local gained, shone, chewed = coins - session.savedCoins, stars - session.savedStars, bites - session.savedBites
+	local ok, problem = attempt(function()
+		store:UpdateAsync("player_" .. player.UserId, function(old)
+			local data = if type(old) == "table" then old else {}
+			-- A különbséget adjuk hozzá, így egy elmaradt betöltés sem törli a régi haladást.
+			data.coins = math.max(0, number(data.coins) + gained)
+			data.stars = number(data.stars) + shone
+			data.bites = number(data.bites) + chewed
+			data.levels = if type(data.levels) == "table" then data.levels else {}
+			for id, level in levels do
+				data.levels[id] = math.max(number(data.levels[id]), level)
+			end
+			if session.ready and pet then
+				data.pet = pet
+			end
+			return data
+		end)
+	end)
+	if ok then
+		session.savedCoins, session.savedStars, session.savedBites = coins, stars, bites
+	else
+		session.changed = true
+		warn("[Save] Nem sikerült menteni:", problem)
+	end
+	session.saving = false
+end
+
+-- currentPet: függvény, ami a hörcsög mostani állapotát adja
+function Save.start(currentPet)
+	Players.PlayerRemoving:Connect(function(player)
+		Save.write(player, currentPet())
+		sessions[player] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(120)
+			for player in table.clone(sessions) do
+				task.spawn(Save.write, player, currentPet())
+			end
+		end
+	end)
+	game:BindToClose(function()
+		local waiting = 0
+		for player in sessions do
+			waiting += 1
+			task.spawn(function()
+				Save.write(player, currentPet())
+				waiting -= 1
+			end)
+		end
+		local deadline = os.clock() + 20
+		while waiting > 0 and os.clock() < deadline do
+			task.wait(0.2)
+		end
+	end)
+end
+
+return Save
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX14">
+        <Properties>
+          <string name="Name">Stats</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Mérés a Roblox saját statisztikájába (Creator Dashboard > a játék > Analytics):
+--   Funnel  - meddig jutnak el az új játékosok
+--   Explore - "Grew": mikor éri el a hörcsög a méreteket (az érték: a szerver kora másodpercben)
+--   Economy - mennyi pénz jön be, és mire költik
+-- Csak közzétett játékban küld adatot, Studióban nem csinál semmit. Személyes adatot nem küld.
+
+local AnalyticsService = game:GetService("AnalyticsService")
+local RunService = game:GetService("RunService")
+
+local Stats = {}
+
+local active = not RunService:IsStudio()
+local FIELD = Enum.AnalyticsCustomFieldKeys
+
+local function send(action)
+	if active then
+		local ok, problem = pcall(action)
+		if not ok then
+			warn("[Stats] Nem sikerült elküldeni:", problem)
+		end
+	end
+end
+
+-- Az első lépések; a sorrend számít, mert egy későbbi lépés a korábbiakat is teljesíti.
+Stats.Steps = { "Joined", "First snack", "First feeding", "First upgrade", "Hundred bites", "First launch" }
+
+function Stats.step(player: Player, step: number)
+	send(function()
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, step, Stats.Steps[step])
+	end)
+end
+
+function Stats.grew(player: Player, stage: string, species: string, seconds: number)
+	send(function()
+		AnalyticsService:LogCustomEvent(player, "Grew", math.floor(seconds), {
+			[FIELD.CustomField01.Name] = "Size - " .. stage,
+			[FIELD.CustomField02.Name] = "Hamster - " .. species,
+		})
+	end)
+end
+
+-- Az etetés pénzét percenként egyben küldjük, mert darabonként túl sok lenne.
+function Stats.earned(player: Player, amount: number, balance: number)
+	if amount > 0 then
+		send(function()
+			AnalyticsService:LogEconomyEvent(player, Enum.AnalyticsEconomyFlowType.Source, "Coins", amount, balance, Enum.AnalyticsEconomyTransactionType.Gameplay.Name)
+		end)
+	end
+end
+
+function Stats.spent(player: Player, item: string, amount: number, balance: number)
+	send(function()
+		AnalyticsService:LogEconomyEvent(player, Enum.AnalyticsEconomyFlowType.Sink, "Coins", amount, balance, Enum.AnalyticsEconomyTransactionType.Shop.Name, item)
+	end)
+end
+
+return Stats
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX15">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="RBX16">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="Folder" referent="RBX17">
+        <Properties>
+          <string name="Name">Client</string>
+        </Properties>
+        <Item class="LocalScript" referent="RBX18">
+          <Properties>
+            <string name="Name">Audio</string>
+            <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Hangok. Csak a Robloxszal telepített alaphangokat használja (rbxasset://sounds/...),
+-- más sebességgel lejátszva, így semmit nem kell feltölteni, és jogilag sem gond.
+
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+local event = ReplicatedStorage:WaitForChild("HamsterEvent")
+
+local PING = "rbxasset://sounds/electronicpingshort.wav"
+local BASS = "rbxasset://sounds/bass.wav"
+local SWITCH = "rbxasset://sounds/switch.wav"
+local THUD = "rbxasset://sounds/action_jump_land.mp3"
+
+local function play(id: string, speed: number, volume: number)
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.PlaybackSpeed = speed
+	sound.Volume = volume
+	sound.Parent = SoundService
+	sound:Play()
+	Debris:AddItem(sound, 5)
+end
+
+-- { fájl, sebesség, hangerő, szünet utána }
+local EFFECTS = {
+	Buy = { { PING, 1.2, 0.4, 0.08 }, { PING, 1.6, 0.45, 0 } },
+	Grow = { { PING, 0.8, 0.5, 0.12 }, { PING, 1, 0.5, 0.12 }, { PING, 1.26, 0.5, 0.12 }, { PING, 1.6, 0.6, 0 } },
+	Ask = { { PING, 1.5, 0.35, 0.15 }, { PING, 1.9, 0.35, 0 } },
+	Burp = { { BASS, 0.5, 1, 0.1 }, { BASS, 0.36, 1, 0.1 }, { BASS, 0.28, 1, 0 } },
+	Yawn = { { BASS, 0.7, 0.6, 0.25 }, { BASS, 0.55, 0.6, 0.3 }, { BASS, 0.4, 0.6, 0 } },
+	Warn = { { PING, 0.6, 0.5, 0.25 }, { PING, 0.6, 0.5, 0.25 }, { PING, 0.6, 0.5, 0 } },
+	Bonk = { { THUD, 0.6, 1, 0.08 }, { SWITCH, 0.5, 0.8, 0 } },
+	Hungry = { { BASS, 0.34, 0.8, 0.3 }, { BASS, 0.3, 0.8, 0 } },
+	Countdown = { { PING, 0.7, 0.6, 1.1 }, { PING, 0.7, 0.6, 1.1 }, { PING, 0.7, 0.6, 1.1 }, { PING, 1.4, 0.7, 0 } },
+	Launch = { { BASS, 0.2, 1, 0.4 }, { BASS, 0.3, 1, 0.4 }, { BASS, 0.45, 1, 0.4 }, { BASS, 0.7, 0.8, 0 } },
+	Star = { { PING, 1.6, 0.5, 0.1 }, { PING, 2, 0.5, 0.1 }, { PING, 2.5, 0.5, 0 } },
+}
+
+local pickStep, pickedAt, munchAt = 0, 0, 0
+
+event.OnClientEvent:Connect(function(kind, name)
+	local now = os.clock()
+	if kind == "Pick" then
+		-- Egymás utáni felszedésnél egyre magasabb hang.
+		pickStep = if now - pickedAt < 1.2 then math.min(pickStep + 1, 10) else 0
+		pickedAt = now
+		play(PING, 1.2 + pickStep * 0.12, 0.25)
+	elseif kind == "Fed" then
+		if now - munchAt > 0.16 then
+			munchAt = now
+			play(THUD, 1.5 + math.random() * 0.5, 0.35)
+		end
+	elseif kind == "Sound" and EFFECTS[name] then
+		for _, step in EFFECTS[name] do
+			play(step[1], step[2], step[3])
+			if step[4] > 0 then
+				task.wait(step[4])
+			end
+		end
+	end
+end)
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="RBX19">
+          <Properties>
+            <string name="Name">Hamster</string>
+            <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- A hörcsög látványa: a szerver csak a méretét és a hangulatát küldi, a mozgást itt rajzoljuk,
+-- így minden gépen folyamatos. Itt repülnek az ételek a szájába, és itt futnak a kis segítők is.
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local FoodLook = require(Shared:WaitForChild("FoodLook"))
+local Motion = require(Shared:WaitForChild("Motion"))
+local Rig = require(Shared:WaitForChild("Rig"))
+local Shapes = require(Shared:WaitForChild("Shapes"))
+local event = ReplicatedStorage:WaitForChild("HamsterEvent")
+
+local me = Players.LocalPlayer
+local map = workspace:WaitForChild("Map", 60)
+local view = Instance.new("Folder")
+view.Name = "HamsterView"
+view.Parent = map
+
+local TAU = math.pi * 2
+local rig, shownSpecies = nil, nil
+local height = 2.4 -- a kirajzolt magasság: finoman követi a valódit
+local yaw = math.pi
+local bounce, bounceSpeed = 0, 0 -- rugózás: minden falattól összenyomódik egy kicsit
+local mouth, cheeks = 0, 0
+local chewUntil, blinkAt = 0, 0
+local rolled, lastSpot = 0, Vector3.new(0, 0, 0)
+local flying = {}
+
+local function rootOf(player: Player)
+	local character = player.Character
+	return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+-------------------------------------------------------------------------------
+-- Névtábla és gondolatbuborék a feje fölött
+-------------------------------------------------------------------------------
+
+local anchor = Shapes.deco(view, "TagAnchor", Vector3.new(0.2, 0.2, 0.2), Vector3.new(0, 5, 0), Color3.fromRGB(255, 255, 255))
+anchor.Transparency = 1
+local tag = Instance.new("BillboardGui")
+tag.Size = UDim2.new(0, 260, 0, 70)
+tag.AlwaysOnTop = true
+tag.MaxDistance = 260
+tag.Parent = anchor
+local tagText = Instance.new("TextLabel")
+tagText.Name = "Text"
+tagText.Size = UDim2.new(1, 0, 1, 0)
+tagText.BackgroundTransparency = 1
+tagText.Font = Enum.Font.FredokaOne
+tagText.TextSize = 26
+tagText.TextColor3 = Color3.fromRGB(255, 255, 255)
+tagText.Parent = tag
+local tagStroke = Instance.new("UIStroke")
+tagStroke.Color = Config.Colors.ink
+tagStroke.Thickness = 3
+tagStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+tagStroke.Parent = tagText
+
+local bubble, bubbleKind = nil, nil
+
+local function particles(parent: Instance, name: string, rate: number, color: Color3, size: number, speed: number, texture: string?)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = name
+	if texture then
+		emitter.Texture = texture
+	end
+	emitter.Color = ColorSequence.new(color)
+	emitter.Size = NumberSequence.new(size, 0)
+	emitter.Lifetime = NumberRange.new(0.6, 1.2)
+	emitter.Rate = rate
+	emitter.Speed = NumberRange.new(speed * 0.5, speed)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.LightEmission = 0.5
+	emitter.Parent = parent
+	return emitter
+end
+
+local function rebuild(species: string)
+	if rig then
+		rig.model:Destroy()
+	end
+	shownSpecies = species
+	rig = Rig.new(species, view)
+	rig.crumbs = particles(rig.pieces[14].part, "Crumbs", 0, Color3.fromRGB(255, 224, 150), 0.6, 9)
+	rig.smoke = particles(rig.pieces[1].part, "Smoke", 0, Color3.fromRGB(255, 255, 255), 9, 14, "rbxasset://textures/particles/smoke_main.dds")
+	if rig.palette.sparkle then
+		particles(rig.pieces[1].part, "Sparkle", 14, rig.palette.sparkle, 0.9, 3)
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Repülő ételek
+-------------------------------------------------------------------------------
+
+local function mouthSpot(): Vector3
+	return (CFrame.new(0, 0, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, height * 0.56, -height * 0.42)).Position
+end
+
+event.OnClientEvent:Connect(function(kind, data)
+	if kind == "Fed" then
+		chewUntil = os.clock() + 1.1
+		for index = 1, math.min(data.count, 3) do
+			local start
+			for _, player in Players:GetPlayers() do
+				local root = player.UserId == data.who and rootOf(player)
+				if root then
+					start = root.Position + Vector3.new(0, 3 + index * 0.5, 0)
+				end
+			end
+			if start and #flying < 40 then
+				local scale = math.clamp(height / 9, 0.8, 3.5)
+				table.insert(flying, { food = FoodLook.build(data.kind, CFrame.new(start), scale, view), from = start, at = os.clock() + (index - 1) * 0.07, spin = math.random() * 6 })
+			end
+		end
+	end
+end)
+
+local function moveFood(now: number)
+	local target = mouthSpot()
+	for index = #flying, 1, -1 do
+		local item = flying[index]
+		local share = (now - item.at) / 0.45
+		if share >= 1 then
+			item.food.model:Destroy()
+			table.remove(flying, index)
+			bounceSpeed -= 1.6
+			rig.crumbs:Emit(4)
+		elseif share > 0 then
+			local spot = item.from + (target - item.from) * share + Vector3.new(0, math.sin(share * math.pi) * (3 + height * 0.25), 0)
+			FoodLook.move(item.food, CFrame.new(spot) * CFrame.Angles(share * 6, item.spin, 0))
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Kis segítők: a gazdájuk mögött futnak
+-------------------------------------------------------------------------------
+
+local helpers = {} -- player -> { rig, spot, yaw }[]
+
+local function moveHelpers(now: number, dt: number)
+	for player, list in helpers do
+		if not player.Parent then
+			for _, helper in list do
+				helper.rig.model:Destroy()
+			end
+			helpers[player] = nil
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		local list = helpers[player] or {}
+		helpers[player] = list
+		local wanted = math.min(3, player:GetAttribute("Level_helper") or 0)
+		if root then
+			for index = #list + 1, wanted do
+				local kinds = { "classic", "berry", "golden" }
+				list[index] = { rig = Rig.new(kinds[index], view, true), spot = root.Position, yaw = 0 }
+			end
+			for index, helper in list do
+				local goal = (root.CFrame * CFrame.new((index - 2) * 2.6, 0, 4.5)).Position
+				local away = Vector3.new(goal.X - helper.spot.X, 0, goal.Z - helper.spot.Z)
+				local hop = 0
+				if away.Magnitude > 60 then
+					helper.spot = goal
+				elseif away.Magnitude > 0.6 then
+					helper.spot += away * math.min(1, dt * 5)
+					helper.yaw = math.atan2(-away.X, -away.Z)
+					hop = math.abs(math.sin(now * 13 + index)) * 0.5
+				end
+				Rig.pose(helper.rig, CFrame.new(helper.spot.X, hop, helper.spot.Z) * CFrame.Angles(0, helper.yaw, 0), 1.7, { wide = 1, tall = 1, mouth = 0, eyes = 1, cheeks = 0, wave = 0 })
+			end
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
+-- Minden képkocka
+-------------------------------------------------------------------------------
+
+local function near(value: number, goal: number, share: number): number
+	return value + (goal - value) * math.min(1, share)
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	local now = os.clock()
+	local species = Config.species(workspace:GetAttribute("Species") or 1)
+	local mode = workspace:GetAttribute("Mode") or "Idle"
+	local elapsed = workspace:GetServerTimeNow() - (workspace:GetAttribute("ModeAt") or 0)
+	local goal = workspace:GetAttribute("Height") or 2.4
+	if species.Id ~= shownSpecies then
+		rebuild(species.Id)
+		height = goal
+	end
+	if rig.palette.rainbow then
+		Rig.tint(rig, Color3.fromHSV(now * 0.12 % 1, 0.5, 1))
+	end
+	height = near(height, goal, dt * 5)
+
+	-- rugó
+	local small = math.min(dt, 1 / 30) -- akadozó gépen se szálljon el
+	bounceSpeed = math.clamp(bounceSpeed + (-bounce * 130 - bounceSpeed * 9) * small, -4, 4)
+	bounce = math.clamp(bounce + bounceSpeed * small, -0.22, 0.22)
+
+	-- alapjárat: szuszog, pislog, rágcsál, felénk fordul
+	local hungry = workspace:GetAttribute("Hungry") == true
+	local tall = 1 + math.sin(now * 2.2) * 0.015 + bounce
+	local open, puff, wave, eyes = 0, 0, 0, 1
+	if now > blinkAt then
+		eyes = 0.08
+		if now > blinkAt + 0.13 then
+			blinkAt = now + 1.5 + math.random() * 3
+		end
+	end
+	if #flying > 0 then
+		open = 1
+	elseif now < chewUntil then
+		open = 0.25 + 0.25 * math.sin(now * 22)
+		puff = 0.7 + 0.3 * math.sin(now * 22)
+		wave = math.sin(now * 16)
+	elseif hungry then
+		open = 0.5 + 0.3 * math.sin(now * 5)
+		wave = math.sin(now * 9)
+	end
+
+	local base = CFrame.new(0, 0, 0)
+	local myRoot = rootOf(me)
+	local wantedYaw = yaw
+	if myRoot then
+		wantedYaw = math.atan2(-myRoot.Position.X, -myRoot.Position.Z)
+	end
+	local spin = 0
+	rig.smoke.Rate = 0
+	if mode == "Burp" then
+		local before = elapsed < Motion.BlowAt
+		tall = tall + (if before then elapsed * 0.1 else 0)
+		puff = if before then 1 else 0
+		open = if before then 0 elseif elapsed < 2.3 then 1 else 0
+		eyes = 0.3
+		if not before and elapsed < 2.3 then
+			base = CFrame.new(math.sin(now * 60) * height * 0.01, 0, 0)
+		end
+	elseif mode == "Yawn" then
+		open = math.clamp(math.sin(elapsed / Motion.BlowTime * math.pi) * 1.8, 0, 1.5)
+		eyes = 0.1
+		tall += 0.08 * math.min(1, open)
+		wave = 1.5
+	elseif mode == "Roll" then
+		local spot = Motion.roll(elapsed, workspace:GetAttribute("Turn") or 0)
+		local moved = spot - lastSpot
+		if elapsed < Motion.RollWarn then
+			rolled = 0
+			base = CFrame.Angles(0, 0, math.sin(now * 14) * 0.12)
+		elseif moved.Magnitude > 0.001 then
+			rolled += moved.Magnitude / (height * 0.43)
+			wantedYaw = math.atan2(-moved.X, -moved.Z)
+			yaw = wantedYaw
+		end
+		base = CFrame.new(spot) * base
+		lastSpot = spot
+		spin = -rolled
+		eyes = if elapsed < Motion.RollWarn then 1 else 0.1
+		if elapsed > Motion.RollWarn + Motion.RollTime - 0.4 then
+			spin = 0
+		end
+	elseif mode == "Launch" then
+		local fly = Motion.fly(elapsed)
+		local shake = math.min(1, elapsed / Motion.Countdown) * height * 0.02
+		base = CFrame.new(math.sin(now * 50) * shake, fly, math.cos(now * 43) * shake)
+		spin = math.max(0, elapsed - Motion.Countdown) ^ 2 * 0.9
+		open = 1
+		wave = math.sin(now * 20) * 2
+		rig.smoke.Rate = if elapsed > Motion.Countdown * 0.5 then 60 else 0
+	elseif mode == "Arrive" then
+		local fall = math.max(0, 1 - elapsed / 0.9)
+		base = CFrame.new(0, fall * fall * 60, 0)
+		open = 1
+		wave = math.sin(now * 20) * 2
+		if fall == 0 and elapsed < 1.1 then
+			bounce = -0.2
+		end
+	end
+	local difference = (wantedYaw - yaw + math.pi) % TAU - math.pi
+	yaw += difference * math.min(1, dt * 3)
+	mouth = near(mouth, open, dt * 16)
+	cheeks = near(cheeks, puff, dt * 14)
+
+	-- a gurulás a test közepe körül forgat
+	local middle = CFrame.new(0, height * 0.43, 0)
+	local frame = base * CFrame.Angles(0, yaw, 0) * middle * CFrame.Angles(spin, 0, 0) * CFrame.new(0, -height * 0.43, 0)
+	Rig.pose(rig, frame, height, { wide = 1 - (tall - 1) * 0.6, tall = tall, mouth = mouth, eyes = eyes, cheeks = cheeks, wave = wave })
+
+	-- tábla és buborék
+	local top = base.Position + Vector3.new(0, height * 1.12 + 2, 0)
+	anchor.CFrame = CFrame.new(top)
+	tagText.Text = "DAY " .. (workspace:GetAttribute("Day") or 1) .. "\n" .. math.floor(goal + 0.5) .. " FT TALL"
+	tag.Enabled = workspace:GetAttribute("HideTag") ~= true
+	local craving = workspace:GetAttribute("Craving")
+	if craving ~= bubbleKind then
+		if bubble then
+			bubble.food.model:Destroy()
+			bubble.cloud:Destroy()
+			bubble = nil
+		end
+		bubbleKind = craving
+		if craving then
+			local scale = math.clamp(height * 0.14, 0.9, 4)
+			bubble = { scale = scale, food = FoodLook.build(craving, CFrame.new(top), scale, view), cloud = Shapes.egg(view, "Cloud", Vector3.new(3.6, 3.4, 0.4) * scale, top, Color3.fromRGB(255, 255, 255)) }
+			bubble.cloud.Transparency = 0.15
+		end
+	end
+	if bubble then
+		local side = CFrame.new(base.Position) * CFrame.Angles(0, yaw, 0) * CFrame.new(-height * 0.55 - bubble.scale * 1.6, height * 1.05 + bubble.scale + math.sin(now * 3) * 0.2, 0)
+		bubble.cloud.CFrame = side * CFrame.new(0, 0, 0.5 * bubble.scale)
+		FoodLook.move(bubble.food, side)
+	end
+
+	moveFood(now)
+	moveHelpers(now, dt)
+end)
+
+-- A csillag az égen, ahol eltűnt.
+workspace:GetAttributeChangedSignal("Mode"):Connect(function()
+	if workspace:GetAttribute("Mode") == "Arrive" then
+		local star = Shapes.egg(view, "SkyStar", Vector3.new(26, 26, 26), Vector3.new(0, 330, 0), Config.Colors.sun, Enum.Material.Neon)
+		Debris:AddItem(star, 4)
+	end
+end)
+]]></ProtectedString>
+          </Properties>
+        </Item>
+        <Item class="LocalScript" referent="RBX20">
+          <Properties>
+            <string name="Name">Main</string>
+            <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Minden, amit a játékos a képernyőn lát: a hörcsög állapota, pénz, hátizsák, bolt, üzenetek,
+-- és az első percben egy nyíl, ami mutatja, mit kell csinálni.
+-- A méreteket és a helyeket a layout() számolja ki, hogy fekvő és álló telefonon is elférjen minden.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Shapes = require(Shared:WaitForChild("Shapes"))
+local event = ReplicatedStorage:WaitForChild("HamsterEvent")
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local FONT = Enum.Font.FredokaOne
+local WHITE = Color3.fromRGB(255, 255, 255)
+local C = Config.Colors
+local GREY = Color3.fromRGB(186, 178, 200)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "HamsterGui"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function make(class: string, name: string, parent: Instance, anchor: Vector2, position: UDim2, size: UDim2, color: Color3?, radius: number?)
+	local object = Instance.new(class)
+	object.Name = name
+	object.AnchorPoint = anchor
+	object.Position = position
+	object.Size = size
+	object.BorderSizePixel = 0
+	object.BackgroundTransparency = if color then 0 else 1
+	if color then
+		object.BackgroundColor3 = color
+	end
+	if radius then
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, radius)
+		corner.Parent = object
+	end
+	object.Parent = parent
+	return object
+end
+
+local function outline(parent: Instance, color: Color3, thickness: number, onText: boolean?)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color
+	stroke.Thickness = thickness
+	stroke.ApplyStrokeMode = if onText then Enum.ApplyStrokeMode.Contextual else Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+	return stroke
+end
+
+local function write(object, text: string, size: number, color: Color3, align: Enum.TextXAlignment?)
+	object.Font = FONT
+	object.Text = text
+	object.TextSize = size
+	object.TextColor3 = color
+	object.TextWrapped = true
+	if align then
+		object.TextXAlignment = align
+	end
+	return object
+end
+
+local function scaler(parent: Instance): UIScale
+	local scale = Instance.new("UIScale")
+	scale.Parent = parent
+	return scale
+end
+
+local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+local at, zero = UDim2.new, Vector2.new(0, 0)
+
+-- Felső sáv: méret, nap, haladás a következő méretig, és hogy mi a teendő
+local bar = make("Frame", "Bar", gui, Vector2.new(0.5, 0), at(0.5, 0, 0, 14), at(0, 400, 0, 78), WHITE, 18)
+outline(bar, C.ink, 3)
+local barScale = scaler(bar)
+local sizeText = write(make("TextLabel", "Size", bar, zero, at(0, 16, 0, 4), at(0.6, 0, 0, 26)), "", 21, C.ink, LEFT)
+local dayText = write(make("TextLabel", "Day", bar, Vector2.new(1, 0), at(1, -16, 0, 4), at(0.4, 0, 0, 26)), "", 21, C.berry, RIGHT)
+local track = make("Frame", "Track", bar, zero, at(0, 14, 0, 31), at(1, -28, 0, 16), Color3.fromRGB(232, 224, 240), 8)
+local fill = make("Frame", "Fill", track, zero, at(0, 0, 0, 0), at(0, 0, 1, 0), C.leaf, 8)
+local goalText = write(make("TextLabel", "Goal", bar, zero, at(0, 14, 0, 50), at(1, -28, 0, 24)), "", 18, C.ink)
+
+-- Pénz, hátizsák, bolt gomb
+local coinPill = make("Frame", "Coins", gui, zero, at(0, 14, 0, 14), at(0, 128, 0, 40), C.sun, 20)
+outline(coinPill, C.ink, 3)
+local coinScale = scaler(coinPill)
+local coinIcon = make("Frame", "Icon", coinPill, Vector2.new(0, 0.5), at(0, 7, 0.5, 0), at(0, 26, 0, 26), Color3.fromRGB(255, 240, 160), 13)
+outline(coinIcon, Color3.fromRGB(214, 142, 40), 2)
+local coinText = write(make("TextLabel", "Amount", coinPill, zero, at(0, 40, 0, 0), at(1, -48, 1, 0)), "0", 22, C.ink, LEFT)
+
+local bagPill = make("Frame", "Bag", gui, zero, at(0, 14, 0, 62), at(0, 128, 0, 40), WHITE, 20)
+outline(bagPill, C.ink, 3)
+local bagScale = scaler(bagPill)
+local bagFill = make("Frame", "Fill", bagPill, zero, at(0, 0, 0, 0), at(0, 0, 1, 0), C.sky, 20)
+bagFill.BackgroundTransparency = 0.35
+local bagText = write(make("TextLabel", "Amount", bagPill, zero, at(0, 0, 0, 0), at(1, 0, 1, 0)), "", 19, C.ink)
+bagText.ZIndex = 2
+
+local starText = write(make("TextLabel", "Stars", gui, zero, at(0, 18, 0, 108), at(0, 200, 0, 24)), "", 18, WHITE, LEFT)
+outline(starText, C.ink, 2.5, true)
+
+local shopButton = write(make("TextButton", "Shop", gui, Vector2.new(1, 0), at(1, -14, 0, 14), at(0, 112, 0, 48), C.leaf, 24), "SHOP", 24, WHITE)
+outline(shopButton, C.ink, 3)
+local shopScale = scaler(shopButton)
+local shopLabel = make("Frame", "Badge", shopButton, Vector2.new(0.5, 0.5), at(1, -8, 0, 6), at(0, 26, 0, 26), C.berry, 13)
+outline(shopLabel, C.ink, 2)
+write(make("TextLabel", "Mark", shopLabel, zero, at(0, 0, 0, 0), at(1, 0, 1, 0)), "!", 20, WHITE)
+
+-- Nagy "+pénz" etetéskor
+local gain = write(make("TextLabel", "Gain", gui, Vector2.new(0.5, 0.5), at(0.5, 0, 0.66, 0), at(0, 300, 0, 60)), "", 44, C.sun)
+outline(gain, C.ink, 3.5, true)
+gain.Visible = false
+local gainScale = scaler(gain)
+
+-- Rövid üzenet és nagy kártya
+local toast = write(make("TextLabel", "Toast", gui, Vector2.new(0.5, 0), at(0.5, 0, 0.25, 0), at(0.86, 0, 0, 40)), "", 30, WHITE)
+toast.TextYAlignment = Enum.TextYAlignment.Top
+outline(toast, C.ink, 3, true)
+toast.Visible = false
+local card = make("Frame", "Card", gui, Vector2.new(0.5, 0), at(0.5, 0, 0.3, 0), at(0.9, 0, 0, 170))
+local cardScale = scaler(card)
+card.Visible = false
+card.ZIndex = 4
+local cardSmall = write(make("TextLabel", "Small", card, zero, at(0, 0, 0, 0), at(1, 0, 0, 28)), "", 24, WHITE)
+local cardTitle = write(make("TextLabel", "Title", card, zero, at(0, 0, 0, 28), at(1, 0, 0, 84)), "", 56, C.sun)
+local cardText = write(make("TextLabel", "Text", card, zero, at(0, 0, 0, 114), at(1, 0, 0, 56)), "", 22, WHITE)
+cardText.TextYAlignment = Enum.TextYAlignment.Top
+for _, text in { cardSmall, cardTitle, cardText } do
+	outline(text, C.ink, 3, true)
+end
+
+local build = write(make("TextLabel", "Build", gui, Vector2.new(0.5, 1), at(0.5, 0, 1, -2), at(0, 260, 0, 14)), "", 11, WHITE)
+build.TextTransparency = 0.5
+local builtAt = ReplicatedStorage:GetAttribute("GiantHamsterBuild")
+build.Text = if builtAt then "build " .. builtAt else ""
+
+-------------------------------------------------------------------------------
+-- Bolt
+-------------------------------------------------------------------------------
+
+local ROW = 62
+local panel = make("Frame", "Panel", gui, Vector2.new(0.5, 0.5), at(0.5, 0, 0.5, 0), at(0, 420, 0, 400), C.cream, 20)
+outline(panel, C.ink, 4)
+panel.Visible = false
+panel.ZIndex = 6
+local panelTitle = write(make("TextLabel", "Title", panel, zero, at(0, 18, 0, 0), at(1, -80, 0, 54)), "", 25, C.ink, LEFT)
+local close = write(make("TextButton", "Close", panel, Vector2.new(1, 0), at(1, -10, 0, 8), at(0, 40, 0, 40), C.berry, 14), "X", 22, WHITE)
+local rows = make("ScrollingFrame", "Rows", panel, zero, at(0, 12, 0, 56), at(1, -24, 1, -66))
+rows.CanvasSize = at(0, 0, 0, #Config.Upgrades * ROW)
+rows.ScrollBarThickness = 5
+local ROW_COLORS = { C.berry, C.sky, Color3.fromRGB(255, 160, 80), Color3.fromRGB(176, 140, 255), C.leaf }
+local lines = {}
+for index, upgrade in Config.Upgrades do
+	local row = make("Frame", upgrade.Id, rows, zero, at(0, 0, 0, (index - 1) * ROW), at(1, -10, 0, ROW - 6), WHITE, 14)
+	local badge = make("Frame", "Badge", row, Vector2.new(0, 0.5), at(0, 8, 0.5, 0), at(0, 40, 0, 40), ROW_COLORS[index], 12)
+	local level = write(make("TextLabel", "Level", badge, zero, at(0, 0, 0, 0), at(1, 0, 1, 0)), "", 20, WHITE)
+	write(make("TextLabel", "ItemName", row, zero, at(0, 58, 0, 5), at(1, -164, 0, 24)), upgrade.Name, 18, C.ink, LEFT)
+	local effect = write(make("TextLabel", "Effect", row, zero, at(0, 58, 0, 29), at(1, -164, 0, 20)), "", 14, Color3.fromRGB(128, 108, 150), LEFT)
+	local button = write(make("TextButton", "Buy", row, Vector2.new(1, 0.5), at(1, -8, 0.5, 0), at(0, 92, 0, 40), C.leaf, 14), "", 19, WHITE)
+	outline(button, C.ink, 2)
+	button.Activated:Connect(function()
+		event:FireServer("Buy", upgrade.Id)
+	end)
+	lines[upgrade.Id] = { level = level, effect = effect, button = button }
+end
+shopButton.Activated:Connect(function()
+	panel.Visible = not panel.Visible
+end)
+close.Activated:Connect(function()
+	panel.Visible = false
+end)
+
+-------------------------------------------------------------------------------
+-- Elrendezés
+-------------------------------------------------------------------------------
+
+local toastY, cardY = 0, 0
+
+local function layout()
+	local screen = camera.ViewportSize
+	local inset = GuiService:GetGuiInset().Y
+	local portrait = screen.X < screen.Y
+	local scale = math.clamp(math.min(screen.X / 420, screen.Y / 560), 0.72, 1.15)
+	for _, item in { barScale, coinScale, bagScale, shopScale } do
+		item.Scale = scale
+	end
+	local top = if screen.X < 760 then inset + 4 else 12
+	bar.Position = at(0.5, 0, 0, top)
+	bar.Size = at(0, math.min(400, (screen.X - 20) / scale), 0, 78)
+	local under = top + 78 * scale
+	shopButton.AnchorPoint = Vector2.new(1, 0)
+	if portrait then
+		-- Álló telefon: egy sorban a sáv alatt.
+		coinPill.Position = at(0, 10, 0, under + 10)
+		bagPill.Position = at(0, 10 + 138 * scale, 0, under + 10)
+		shopButton.Position = at(1, -10, 0, under + 7)
+		starText.Position = at(0, 14, 0, under + 14 + 42 * scale)
+		under += 24 + 58 * scale
+	else
+		coinPill.Position = at(0, 14, 0, inset + 6)
+		bagPill.Position = at(0, 14, 0, inset + 14 + 40 * scale)
+		-- A jobb felső sarokban gépen a Roblox névlistája van, ezért a bolt is balra kerül.
+		shopButton.AnchorPoint = zero
+		shopButton.Position = at(0, 14, 0, inset + 22 + 80 * scale)
+		starText.Position = at(0, 18, 0, inset + 28 + 128 * scale)
+	end
+	toast.TextSize = math.floor(30 * scale * (if portrait then 0.85 else 1))
+	toastY = under + 10
+	toast.Position = at(0.5, 0, 0, toastY)
+	cardScale.Scale = scale
+	card.Size = at(0.92 / scale, 0, 0, 170)
+	cardTitle.TextSize = if portrait then 38 else 50
+	cardY = math.max(under + 48 * scale, screen.Y * 0.24)
+	card.Position = at(0.5, 0, 0, cardY)
+	gain.TextSize = math.floor(44 * scale)
+	local space = screen.Y - inset - 16
+	panel.Size = at(0, math.min(430, screen.X - 20), 0, math.min(66 + #Config.Upgrades * ROW, space))
+	panel.Position = at(0.5, 0, 0, inset + 8 + space / 2)
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+layout()
+
+-------------------------------------------------------------------------------
+-- Állapot
+-------------------------------------------------------------------------------
+
+local function get(name: string, default)
+	local value = player:GetAttribute(name)
+	return if value == nil then default else value
+end
+
+local function levelOf(id: string): number
+	return get("Level_" .. id, 0)
+end
+
+local function canBuy(): boolean
+	local coins = get("Coins", 0)
+	for _, upgrade in Config.Upgrades do
+		local level = levelOf(upgrade.Id)
+		if level < upgrade.Max and coins >= Config.price(upgrade.Id, level) then
+			return true
+		end
+	end
+	return false
+end
+
+local function update()
+	local stage = workspace:GetAttribute("Stage") or 1
+	local size, next_ = Config.Stages[stage], Config.Stages[stage + 1]
+	local coins, bag = get("Coins", 0), get("Bag", 0)
+	local capacity = Config.effect("bag", levelOf("bag"))
+	local mode = workspace:GetAttribute("Mode") or "Idle"
+	sizeText.Text = size.Name .. " SIZE"
+	dayText.Text = "DAY " .. (workspace:GetAttribute("Day") or 1)
+	fill.Size = at(math.max(0.04, workspace:GetAttribute("Progress") or 0), 0, 1, 0)
+
+	local craving = Config.food(workspace:GetAttribute("Craving") or "")
+	local goal, color = "", C.ink
+	if mode == "Launch" then
+		goal, color = "TO SPACE!", C.berry
+	elseif mode == "Roll" then
+		goal, color = "He is rolling! Dodge him!", C.berry
+	elseif bag >= capacity then
+		goal, color = "Bag full! Run to the hamster!", C.berry
+	elseif get("Bites", 0) < 3 then
+		goal = if bag == 0 then "Walk over snacks to pick them up" else "Now bring them to the hamster!"
+	elseif levelOf("bag") == 0 and coins >= Config.price("bag", 0) then
+		goal, color = "Open the SHOP for a bigger bag!", C.berry
+	elseif craving then
+		local left = math.max(0, math.ceil((workspace:GetAttribute("CravingEnd") or 0) - workspace:GetServerTimeNow()))
+		goal, color = "He wants " .. craving.Name .. "! x" .. Config.CravingBonus .. " coins (" .. left .. ")", C.berry
+	elseif workspace:GetAttribute("Hungry") then
+		goal, color = "He is hungry! Snacks count x2", C.berry
+	elseif next_ then
+		goal = "Next: " .. next_.Name .. " size"
+		for _, food in Config.Foods do
+			if food.Stage == stage + 1 then
+				goal = "Next: " .. next_.Name .. " size + " .. food.Place
+			end
+		end
+	else
+		goal = "Fill the bar to send him to space!"
+	end
+	goalText.Text = goal
+	goalText.TextColor3 = color
+
+	coinText.Text = Config.short(coins)
+	bagText.Text = "BAG " .. bag .. "/" .. capacity
+	bagFill.Size = at(math.min(1, bag / capacity), 0, 1, 0)
+	bagFill.BackgroundColor3 = if bag >= capacity then C.berry else C.sky
+	local stars = get("Stars", 0)
+	starText.Text = if stars > 0 then stars .. (if stars == 1 then " STAR" else " STARS") .. "  +" .. stars * Config.StarBonus * 100 .. "%" else ""
+	starText.Visible = stars > 0
+	shopLabel.Visible = canBuy() and not panel.Visible
+
+	panelTitle.Text = "SHOP    " .. Config.short(coins) .. " coins"
+	for _, upgrade in Config.Upgrades do
+		local line, level = lines[upgrade.Id], levelOf(upgrade.Id)
+		line.level.Text = tostring(level)
+		if level >= upgrade.Max then
+			line.effect.Text = Config.effectText(upgrade.Id, level, true)
+			line.button.Text = "MAX"
+			line.button.BackgroundColor3 = C.sun
+		else
+			local price = Config.price(upgrade.Id, level)
+			line.effect.Text = Config.effectText(upgrade.Id, level, false)
+			line.button.Text = Config.short(price)
+			line.button.BackgroundColor3 = if coins >= price then C.leaf else GREY
+		end
+	end
+	gui.Enabled = workspace:GetAttribute("FilmMode") ~= true
+end
+
+for _, name in { "Stage", "Progress", "Day", "Mode", "Craving", "Hungry", "FilmMode" } do
+	workspace:GetAttributeChangedSignal(name):Connect(update)
+end
+for _, name in { "Coins", "Bag", "Stars", "Bites" } do
+	player:GetAttributeChangedSignal(name):Connect(update)
+end
+for _, upgrade in Config.Upgrades do
+	player:GetAttributeChangedSignal("Level_" .. upgrade.Id):Connect(update)
+end
+panel:GetPropertyChangedSignal("Visible"):Connect(update)
+update()
+
+-------------------------------------------------------------------------------
+-- Események
+-------------------------------------------------------------------------------
+
+local toastId, cardId, gainId, gainSum = 0, 0, 0, 0
+
+local function showToast(data)
+	toastId += 1
+	local id = toastId
+	toast.Text = data.text
+	toast.TextColor3 = if data.style == "sun" then C.sun elseif data.style == "leaf" then C.leaf elseif data.style == "berry" then C.berry else WHITE
+	toast.Visible = true
+	task.wait(2.6)
+	if id == toastId then
+		toast.Visible = false
+	end
+end
+
+local function showCard(data)
+	cardId += 1
+	local id = cardId
+	toast.Visible = false
+	cardSmall.Text, cardTitle.Text, cardText.Text = data.small, data.title, data.text
+	cardTitle.TextColor3 = if data.style == "berry" then C.berry else C.sun
+	card.Visible = true
+	card.Position = at(0.5, 0, 0, cardY - 30)
+	TweenService:Create(card, TweenInfo.new(0.25), { Position = at(0.5, 0, 0, cardY) }):Play()
+	task.wait(data.time)
+	if id == cardId then
+		card.Visible = false
+	end
+end
+
+local function showGain(data)
+	gainId += 1
+	local id = gainId
+	gainSum += data.amount
+	gain.Text = "+" .. Config.short(gainSum)
+	gain.Visible = true
+	gainScale.Scale = 1.25
+	TweenService:Create(gainScale, TweenInfo.new(0.15), { Scale = 1 }):Play()
+	task.wait(1.1)
+	if id == gainId then
+		gainSum = 0
+		gain.Visible = false
+	end
+end
+
+event.OnClientEvent:Connect(function(kind, data)
+	if kind == "Toast" then
+		showToast(data)
+	elseif kind == "Card" then
+		showCard(data)
+	elseif kind == "Gain" then
+		showGain(data)
+	elseif kind == "Push" then
+		-- A saját karakterét mindenki maga mozgatja, ezért a lökés itt történik.
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			humanoid.PlatformStand = true -- egy pillanatra elengedi magát, különben a futás lefékezné
+			root.AssemblyLinearVelocity = data.velocity
+			task.wait(0.7)
+			humanoid.PlatformStand = false
+		end
+	end
+end)
+
+-------------------------------------------------------------------------------
+-- Nyíl a kezdőknek: a legközelebbi ételre, tele zsáknál a hörcsögre mutat
+-------------------------------------------------------------------------------
+
+local map = workspace:WaitForChild("Map", 60)
+local foods = map:WaitForChild("Foods", 60)
+local arrow = Instance.new("Folder")
+arrow.Name = "Arrow"
+arrow.Parent = map
+local yellow = Color3.fromRGB(255, 226, 60)
+local shaft = Shapes.deco(arrow, "Shaft", Vector3.new(0.9, 2.2, 0.5), Vector3.new(0, -50, 0), yellow, Enum.Material.Neon)
+local tips = {}
+for index = 1, 2 do
+	tips[index] = Shapes.wedge(arrow, "Tip", Vector3.new(0.5, 1.6, 1.3), CFrame.new(0, -50, 0), yellow, Enum.Material.Neon)
+end
+local target = nil
+
+RunService.Heartbeat:Connect(function()
+	local spot = target or Vector3.new(0, -60, 0)
+	local now = os.clock()
+	local frame = CFrame.new(spot + Vector3.new(0, 1 + math.abs(math.sin(now * 4)) * 1.2, 0)) * CFrame.Angles(0, now * 2, 0)
+	shaft.CFrame = frame * CFrame.new(0, 2.6, 0)
+	tips[1].CFrame = frame * CFrame.new(-0.65, 0.8, 0) * CFrame.Angles(math.pi, math.pi / 2, 0)
+	tips[2].CFrame = frame * CFrame.new(0.65, 0.8, 0) * CFrame.Angles(math.pi, -math.pi / 2, 0)
+end)
+
+-- Köszöntés az új játékosnak
+task.delay(2, function()
+	if get("Bites", 0) == 0 and workspace:GetAttribute("FilmMode") ~= true then
+		showCard({ small = "WELCOME!", title = "FEED THE HAMSTER", text = "He never stops growing.", style = "sun", time = 3 })
+	end
+end)
+
+while true do
+	task.wait(0.3)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local bag = get("Bag", 0)
+	target = nil
+	if root and workspace:GetAttribute("FilmMode") ~= true then
+		local capacity = Config.effect("bag", levelOf("bag"))
+		if bag >= capacity and get("Bites", 0) < 60 then
+			target = Vector3.new(0, (workspace:GetAttribute("Height") or 2) * 1.12 + 5, 0)
+		elseif get("Bites", 0) < 12 then
+			local best = math.huge
+			for _, food in foods:GetChildren() do
+				local part = food:FindFirstChild("Piece")
+				local far = part and (part.Position - root.Position).Magnitude or math.huge
+				if far < best then
+					best, target = far, part.Position + Vector3.new(0, 1.2, 0)
+				end
+			end
+		end
+	end
+	if workspace:GetAttribute("Craving") then
+		update() -- a visszaszámlálás miatt
+	end
+end
+]]></ProtectedString>
+          </Properties>
+        </Item>
+      </Item>
+    </Item>
+  </Item>
+</roblox>

@@ -72,7 +72,7 @@ for name, expr in re.findall(r'(\w+): ((?:"[^"]*"|GUI|TXT|PART)(?: \+ "[^"]*")*)
             problems.append(f"{name}.{prop}: {tags} írás: {write}")
 
 # Enumok: amit a szkriptek ténylegesen leírnak
-for path in [*(ROOT / "src").rglob("*.luau"), *(ROOT / "town").rglob("*.luau")]:
+for path in [*(ROOT / "src").rglob("*.luau"), *(ROOT / "town").rglob("*.luau"), *(ROOT / "hamster").rglob("*.luau")]:
     for enum, item in re.findall(r"Enum\.(\w+)\.(\w+)", path.read_text()):
         file = REF / "enums" / f"{enum}.yaml"
         count += 1
@@ -92,7 +92,7 @@ for file in [*(REF / "classes").glob("*.yaml"), *(REF / "datatypes").glob("*.yam
                 old.setdefault(short, []).append(f"{item['name']}: {(item.get('deprecation_message') or '').strip()[:140]}")
             else:
                 have.add(short)
-for folder in ("src", "town"):
+for folder in ("src", "town", "hamster"):
     files = {path: path.read_text() for path in (ROOT / folder).rglob("*.luau")}
     ours = {n for text in files.values() for n in re.findall(r"function [\w.]+[.:](\w+)", text)}
     for path, text in files.items():

@@ -19,7 +19,7 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parent.parent
 
 # játék neve -> a szkriptek mappája
-GAMES = {"Silvertune": ROOT / "src", "Wrongwick": ROOT / "town" / "src"}
+GAMES = {"Silvertune": ROOT / "src", "Wrongwick": ROOT / "town" / "src", "GiantHamster": ROOT / "hamster" / "src"}
 
 
 def mounts_of(source: Path) -> list:

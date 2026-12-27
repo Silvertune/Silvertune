@@ -6,7 +6,7 @@
 local Shapes = {}
 
 local PLASTIC = Enum.Material.SmoothPlastic
-local TINY = 0.6 -- ennél kisebb dísz nem vet árnyékot (gyorsabb így)
+local TINY = 2.4 -- ennél kisebb dísz nem vet árnyékot (gyorsabb így)
 
 local function make(className: string, parent: Instance, name: string, size: Vector3, frame: CFrame, color: Color3, material: Enum.Material?, solid: boolean)
 	local part = Instance.new(className)

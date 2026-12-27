@@ -22,6 +22,7 @@ local function add(kind: string, spot: Vector3)
 	local frame = CFrame.new(spot + Vector3.new(0, 1.7, 0)) * CFrame.Angles(0, math.random() * 6.28, 0)
 	local food = FoodLook.build(kind, frame, 1, map.foods)
 	food.model:SetAttribute("Kind", kind)
+	food.model:SetAttribute("At", frame.Position) -- a kliens e körül lebegteti
 	table.insert(Field.items, { kind = kind, x = spot.X, z = spot.Z, model = food.model })
 	counts[kind] = (counts[kind] or 0) + 1
 end

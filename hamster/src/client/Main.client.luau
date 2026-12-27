@@ -76,6 +76,47 @@ local function scaler(parent: Instance): UIScale
 	return scale
 end
 
+-- Színátmenet felülről lefelé, hogy a gombok domborúnak látsszanak.
+local function shine(parent: Instance, amount: number)
+	local gradient = Instance.new("UIGradient")
+	local dark = math.floor(255 * (1 - amount))
+	gradient.Color = ColorSequence.new(WHITE, Color3.fromRGB(dark, dark, dark))
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
+-- Rajzolt ikonok: lekerekített téglalapok { x, y, szélesség, magasság, sarok, szín } egy 40-es négyzetben.
+local INK, CREAM = C.ink, Color3.fromRGB(255, 244, 220)
+local FUR, PINK = Color3.fromRGB(255, 178, 84), Color3.fromRGB(255, 156, 170)
+local RED, BRONZE = Color3.fromRGB(232, 66, 56), Color3.fromRGB(222, 146, 28)
+local ICONS = {
+	hamster = {
+		{ 2, 3, 12, 12, 6, FUR }, { 26, 3, 12, 12, 6, FUR }, { 5, 6, 6, 6, 3, PINK }, { 29, 6, 6, 6, 3, PINK },
+		{ 3, 6, 34, 31, 15, FUR }, { 7, 20, 14, 13, 6, CREAM }, { 19, 20, 14, 13, 6, CREAM },
+		{ 9, 13, 6, 8, 3, INK }, { 25, 13, 6, 8, 3, INK }, { 10, 14, 2, 3, 1, WHITE }, { 26, 14, 2, 3, 1, WHITE },
+		{ 17, 20, 6, 4, 2, PINK }, { 17, 26, 3, 4, 1, WHITE }, { 20, 26, 3, 4, 1, WHITE },
+	},
+	coin = {
+		{ 2, 2, 36, 36, 18, BRONZE }, { 4, 3, 32, 32, 16, Color3.fromRGB(255, 226, 92) }, { 15, 18, 10, 9, 5, BRONZE },
+		{ 10, 12, 5, 6, 2, BRONZE }, { 17, 9, 6, 7, 3, BRONZE }, { 25, 12, 5, 6, 2, BRONZE },
+	},
+	bag = { { 13, 2, 14, 12, 6, INK }, { 16, 5, 8, 8, 4, WHITE }, { 6, 8, 28, 29, 9, C.berry }, { 6, 8, 28, 9, 5, C.sky }, { 11, 23, 18, 11, 4, C.sun }, { 18, 21, 4, 6, 2, INK } },
+	speed = { { 3, 10, 12, 4, 2, WHITE }, { 1, 18, 11, 4, 2, WHITE }, { 14, 6, 13, 22, 5, C.berry }, { 14, 18, 23, 12, 6, C.berry }, { 13, 29, 25, 5, 2, WHITE }, { 21, 14, 7, 3, 1, WHITE }, { 24, 19, 7, 3, 1, WHITE } },
+	sauce = { { 16, 1, 8, 8, 3, C.leaf }, { 13, 8, 14, 7, 3, WHITE }, { 9, 12, 22, 27, 7, RED }, { 11, 20, 18, 11, 3, CREAM }, { 17, 22, 6, 7, 3, RED } },
+	magnet = { { 5, 4, 30, 34, 15, RED }, { 14, 0, 12, 27, 6, Color3.fromRGB(176, 140, 255) }, { 5, 3, 9, 9, 1, WHITE }, { 26, 3, 9, 9, 1, WHITE } },
+}
+ICONS.helper = ICONS.hamster
+
+local function icon(id: string, parent: Instance, x: number, y: number, size: number)
+	local holder = make("Frame", "Picture", parent, Vector2.new(0, 0), UDim2.new(0, x, 0, y), UDim2.new(0, size, 0, size))
+	local k = size / 40
+	for index, piece in ICONS[id] do
+		local part = make("Frame", "Bit", holder, Vector2.new(0, 0), UDim2.new(0, piece[1] * k, 0, piece[2] * k), UDim2.new(0, piece[3] * k, 0, piece[4] * k), piece[6], math.max(1, piece[5] * k))
+		part.ZIndex = 1 + index
+	end
+	return holder
+end
+
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local at, zero = UDim2.new, Vector2.new(0, 0)
 
@@ -83,26 +124,30 @@ local at, zero = UDim2.new, Vector2.new(0, 0)
 local bar = make("Frame", "Bar", gui, Vector2.new(0.5, 0), at(0.5, 0, 0, 14), at(0, 400, 0, 78), WHITE, 18)
 outline(bar, C.ink, 3)
 local barScale = scaler(bar)
-local sizeText = write(make("TextLabel", "Size", bar, zero, at(0, 16, 0, 4), at(0.6, 0, 0, 26)), "", 21, C.ink, LEFT)
+local sizeText = write(make("TextLabel", "Size", bar, zero, at(0, 74, 0, 4), at(0.65, -30, 0, 26)), "", 21, C.ink, LEFT)
 local dayText = write(make("TextLabel", "Day", bar, Vector2.new(1, 0), at(1, -16, 0, 4), at(0.4, 0, 0, 26)), "", 21, C.berry, RIGHT)
-local track = make("Frame", "Track", bar, zero, at(0, 14, 0, 31), at(1, -28, 0, 16), Color3.fromRGB(232, 224, 240), 8)
+local track = make("Frame", "Track", bar, zero, at(0, 74, 0, 31), at(1, -88, 0, 17), Color3.fromRGB(226, 214, 238), 8)
+outline(track, C.ink, 2)
 local fill = make("Frame", "Fill", track, zero, at(0, 0, 0, 0), at(0, 0, 1, 0), C.leaf, 8)
-local goalText = write(make("TextLabel", "Goal", bar, zero, at(0, 14, 0, 50), at(1, -28, 0, 24)), "", 18, C.ink)
+shine(fill, 0.2)
+icon("hamster", bar, 8, 8, 60)
+local goalText = write(make("TextLabel", "Goal", bar, zero, at(0, 70, 0, 51), at(1, -78, 0, 24)), "", 17, C.ink)
 
 -- Pénz, hátizsák, bolt gomb
 local coinPill = make("Frame", "Coins", gui, zero, at(0, 14, 0, 14), at(0, 128, 0, 40), C.sun, 20)
 outline(coinPill, C.ink, 3)
+shine(coinPill, 0.12)
 local coinScale = scaler(coinPill)
-local coinIcon = make("Frame", "Icon", coinPill, Vector2.new(0, 0.5), at(0, 7, 0.5, 0), at(0, 26, 0, 26), Color3.fromRGB(255, 240, 160), 13)
-outline(coinIcon, Color3.fromRGB(214, 142, 40), 2)
-local coinText = write(make("TextLabel", "Amount", coinPill, zero, at(0, 40, 0, 0), at(1, -48, 1, 0)), "0", 22, C.ink, LEFT)
+icon("coin", coinPill, 4, 4, 32)
+local coinText = write(make("TextLabel", "Amount", coinPill, zero, at(0, 42, 0, 0), at(1, -50, 1, 0)), "0", 22, C.ink, LEFT)
 
 local bagPill = make("Frame", "Bag", gui, zero, at(0, 14, 0, 62), at(0, 128, 0, 40), WHITE, 20)
 outline(bagPill, C.ink, 3)
 local bagScale = scaler(bagPill)
 local bagFill = make("Frame", "Fill", bagPill, zero, at(0, 0, 0, 0), at(0, 0, 1, 0), C.sky, 20)
 bagFill.BackgroundTransparency = 0.35
-local bagText = write(make("TextLabel", "Amount", bagPill, zero, at(0, 0, 0, 0), at(1, 0, 1, 0)), "", 19, C.ink)
+icon("bag", bagPill, 5, 4, 31).ZIndex = 2
+local bagText = write(make("TextLabel", "Amount", bagPill, zero, at(0, 42, 0, 0), at(1, -48, 1, 0)), "", 21, C.ink, LEFT)
 bagText.ZIndex = 2
 
 local starText = write(make("TextLabel", "Stars", gui, zero, at(0, 18, 0, 108), at(0, 200, 0, 24)), "", 18, WHITE, LEFT)
@@ -110,6 +155,8 @@ outline(starText, C.ink, 2.5, true)
 
 local shopButton = write(make("TextButton", "Shop", gui, Vector2.new(1, 0), at(1, -14, 0, 14), at(0, 112, 0, 48), C.leaf, 24), "SHOP", 24, WHITE)
 outline(shopButton, C.ink, 3)
+shine(shopButton, 0.2)
+outline(shopButton, Color3.fromRGB(44, 120, 60), 2, true)
 local shopScale = scaler(shopButton)
 local shopLabel = make("Frame", "Badge", shopButton, Vector2.new(0.5, 0.5), at(1, -8, 0, 6), at(0, 26, 0, 26), C.berry, 13)
 outline(shopLabel, C.ink, 2)
@@ -152,21 +199,31 @@ local panel = make("Frame", "Panel", gui, Vector2.new(0.5, 0.5), at(0.5, 0, 0.5,
 outline(panel, C.ink, 4)
 panel.Visible = false
 panel.ZIndex = 6
-local panelTitle = write(make("TextLabel", "Title", panel, zero, at(0, 18, 0, 0), at(1, -80, 0, 54)), "", 25, C.ink, LEFT)
-local close = write(make("TextButton", "Close", panel, Vector2.new(1, 0), at(1, -10, 0, 8), at(0, 40, 0, 40), C.berry, 14), "X", 22, WHITE)
-local rows = make("ScrollingFrame", "Rows", panel, zero, at(0, 12, 0, 56), at(1, -24, 1, -66))
+local header = make("Frame", "Header", panel, zero, at(0, 0, 0, 0), at(1, 0, 0, 54), C.leaf, 20)
+shine(header, 0.15)
+make("Frame", "HeaderFoot", panel, zero, at(0, 0, 0, 51), at(1, 0, 0, 3), C.ink)
+local panelTitle = write(make("TextLabel", "Title", panel, zero, at(0, 18, 0, 0), at(1, -80, 0, 52)), "", 25, WHITE, LEFT)
+outline(panelTitle, C.ink, 2.5, true)
+local close = write(make("TextButton", "Close", panel, Vector2.new(1, 0), at(1, -10, 0, 8), at(0, 36, 0, 36), C.berry, 12), "X", 22, WHITE)
+outline(close, C.ink, 2)
+local rows = make("ScrollingFrame", "Rows", panel, zero, at(0, 12, 0, 62), at(1, -24, 1, -72))
 rows.CanvasSize = at(0, 0, 0, #Config.Upgrades * ROW)
 rows.ScrollBarThickness = 5
 local ROW_COLORS = { C.berry, C.sky, Color3.fromRGB(255, 160, 80), Color3.fromRGB(176, 140, 255), C.leaf }
 local lines = {}
 for index, upgrade in Config.Upgrades do
 	local row = make("Frame", upgrade.Id, rows, zero, at(0, 0, 0, (index - 1) * ROW), at(1, -10, 0, ROW - 6), WHITE, 14)
-	local badge = make("Frame", "Badge", row, Vector2.new(0, 0.5), at(0, 8, 0.5, 0), at(0, 40, 0, 40), ROW_COLORS[index], 12)
-	local level = write(make("TextLabel", "Level", badge, zero, at(0, 0, 0, 0), at(1, 0, 1, 0)), "", 20, WHITE)
+	local badge = make("Frame", "Badge", row, Vector2.new(0, 0.5), at(0, 7, 0.5, 0), at(0, 44, 0, 44), ROW_COLORS[index], 12)
+	shine(badge, 0.15)
+	icon(upgrade.Id, badge, 6, 5, 32)
+	local level = write(make("TextLabel", "Level", badge, Vector2.new(1, 1), at(1, 5, 1, 5), at(0, 24, 0, 18), C.ink, 9), "", 14, WHITE)
+	level.ZIndex = 20
 	write(make("TextLabel", "ItemName", row, zero, at(0, 58, 0, 5), at(1, -164, 0, 24)), upgrade.Name, 18, C.ink, LEFT)
 	local effect = write(make("TextLabel", "Effect", row, zero, at(0, 58, 0, 29), at(1, -164, 0, 20)), "", 14, Color3.fromRGB(128, 108, 150), LEFT)
 	local button = write(make("TextButton", "Buy", row, Vector2.new(1, 0.5), at(1, -8, 0.5, 0), at(0, 92, 0, 40), C.leaf, 14), "", 19, WHITE)
 	outline(button, C.ink, 2)
+	outline(button, Color3.fromRGB(70, 60, 90), 1.5, true)
+	shine(button, 0.18)
 	button.Activated:Connect(function()
 		event:FireServer("Buy", upgrade.Id)
 	end)
@@ -223,7 +280,7 @@ local function layout()
 	card.Position = at(0.5, 0, 0, cardY)
 	gain.TextSize = math.floor(44 * scale)
 	local space = screen.Y - inset - 16
-	panel.Size = at(0, math.min(430, screen.X - 20), 0, math.min(66 + #Config.Upgrades * ROW, space))
+	panel.Size = at(0, math.min(430, screen.X - 20), 0, math.min(72 + #Config.Upgrades * ROW, space))
 	panel.Position = at(0.5, 0, 0, inset + 8 + space / 2)
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
@@ -294,7 +351,7 @@ local function update()
 	goalText.TextColor3 = color
 
 	coinText.Text = Config.short(coins)
-	bagText.Text = "BAG " .. bag .. "/" .. capacity
+	bagText.Text = bag .. "/" .. capacity
 	bagFill.Size = at(math.min(1, bag / capacity), 0, 1, 0)
 	bagFill.BackgroundColor3 = if bag >= capacity then C.berry else C.sky
 	local stars = get("Stars", 0)

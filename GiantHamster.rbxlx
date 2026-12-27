@@ -198,6 +198,8 @@ local PIECES = {
 	carrot = {
 		{ "egg", Vector3.new(1, 1.5, 1), cf(0, 0.25, 0), rgb(255, 136, 44) },
 		{ "egg", Vector3.new(0.6, 1.7, 0.6), cf(0, -0.35, 0), rgb(255, 136, 44) },
+		{ "egg", Vector3.new(1.03, 0.12, 1.03), cf(0, 0.25, 0), rgb(232, 104, 24) },
+		{ "egg", Vector3.new(0.72, 0.1, 0.72), cf(0, -0.3, 0), rgb(232, 104, 24) },
 		{ "egg", Vector3.new(0.35, 1.1, 0.35), cf(-0.25, 1.2, 0) * turn(0, 0, 0.4), rgb(92, 194, 84) },
 		{ "egg", Vector3.new(0.35, 1.1, 0.35), cf(0.25, 1.2, 0) * turn(0, 0, -0.4), rgb(112, 214, 96) },
 	},
@@ -216,13 +218,13 @@ local PIECES = {
 		{ "rod", Vector3.new(0.4, 0.42, 0.42), cf(0, -0.3, 0) * FACE, rgb(226, 74, 58) },
 	},
 	donut = {
-		{ "rod", Vector3.new(0.6, 2, 2), cf(0, 0, 0) * FACE, rgb(232, 176, 104) },
-		{ "rod", Vector3.new(0.72, 1.78, 1.78), cf(0, 0, 0) * FACE, rgb(255, 128, 180) },
-		{ "rod", Vector3.new(0.78, 0.62, 0.62), cf(0, 0, 0) * FACE, rgb(150, 92, 52) },
-		{ "box", Vector3.new(0.3, 0.1, 0.8), cf(0.55, 0.35, 0) * turn(0, 0, 0.6), rgb(255, 236, 110) },
-		{ "box", Vector3.new(0.3, 0.1, 0.8), cf(-0.5, 0.4, 0) * turn(0, 0, -0.7), rgb(120, 220, 255) },
-		{ "box", Vector3.new(0.3, 0.1, 0.8), cf(-0.35, -0.55, 0) * turn(0, 0, 0.5), rgb(255, 255, 255) },
-		{ "box", Vector3.new(0.3, 0.1, 0.8), cf(0.5, -0.4, 0) * turn(0, 0, -0.5), rgb(150, 240, 140) },
+		{ "egg", Vector3.new(2.1, 2.1, 1), cf(0, 0, 0), rgb(240, 180, 104) },
+		{ "egg", Vector3.new(1.9, 1.9, 1.26), cf(0, 0.02, 0), rgb(255, 122, 180) },
+		{ "rod", Vector3.new(1.3, 0.62, 0.62), cf(0, 0, 0) * FACE, rgb(150, 92, 52) },
+		{ "box", Vector3.new(0.34, 0.12, 1.12), cf(0.55, 0.35, 0) * turn(0, 0, 0.6), rgb(255, 236, 110) },
+		{ "box", Vector3.new(0.34, 0.12, 1.12), cf(-0.5, 0.4, 0) * turn(0, 0, -0.7), rgb(120, 220, 255) },
+		{ "box", Vector3.new(0.34, 0.12, 1.12), cf(-0.35, -0.55, 0) * turn(0, 0, 0.5), rgb(255, 255, 255) },
+		{ "box", Vector3.new(0.34, 0.12, 1.12), cf(0.5, -0.4, 0) * turn(0, 0, -0.5), rgb(150, 240, 140) },
 	},
 	nut = {
 		{ "egg", Vector3.new(1.7, 2, 1.7), cf(0, -0.1, 0), rgb(255, 214, 64), Enum.Material.Neon },
@@ -331,83 +333,161 @@ local BLACK, WHITE = rgb(38, 30, 44), rgb(255, 255, 255)
 
 -- fur: bunda, belly: has, patch: folt, skin: fül, orr, tappancs
 Rig.Palettes = {
-	classic = { fur = rgb(246, 176, 92), belly = rgb(255, 246, 226), patch = rgb(206, 124, 58), skin = rgb(255, 158, 168) },
+	classic = { fur = rgb(255, 178, 84), belly = rgb(255, 248, 232), patch = rgb(222, 128, 56), skin = rgb(255, 156, 170) },
 	golden = { fur = rgb(255, 206, 40), belly = rgb(255, 244, 176), patch = rgb(232, 158, 12), skin = rgb(255, 176, 120), sparkle = rgb(255, 240, 150) },
-	berry = { fur = rgb(255, 122, 150), belly = rgb(255, 238, 240), patch = rgb(104, 196, 92), skin = rgb(255, 88, 120), sparkle = rgb(255, 210, 220) },
+	berry = { fur = rgb(255, 122, 150), belly = rgb(255, 238, 240), patch = rgb(232, 74, 112), skin = rgb(255, 176, 190), sparkle = rgb(255, 210, 220) },
 	rainbow = { fur = rgb(255, 120, 120), belly = rgb(255, 255, 255), patch = rgb(120, 200, 255), skin = rgb(255, 170, 210), sparkle = rgb(255, 255, 255), rainbow = true },
 	robot = { fur = rgb(164, 176, 196), belly = rgb(216, 226, 240), patch = rgb(92, 106, 134), skin = rgb(255, 150, 60), eye = rgb(60, 230, 255), metal = true },
 	galaxy = { fur = rgb(74, 52, 142), belly = rgb(176, 146, 255), patch = rgb(42, 28, 92), skin = rgb(255, 120, 220), sparkle = rgb(190, 220, 255), stars = true },
 }
 
--- { név, méret, hely, szín, mozgás, kicsiben is kell-e }
+local cf, turn = CFrame.new, CFrame.Angles
+
+-- { név, méret, hely, szín, mozgás, kicsiben is kell-e, forgatás }
 local PIECES = {
-	{ "Body", v(0.9, 0.8, 0.84), v(0, 0.41, 0.02), "fur", nil, true },
-	{ "Head", v(0.76, 0.58, 0.64), v(0, 0.7, -0.07), "fur", nil, true },
-	{ "Belly", v(0.64, 0.62, 0.4), v(0, 0.36, -0.25), "belly", nil, true },
-	{ "Patch", v(0.3, 0.36, 0.5), v(0, 0.86, 0), "patch" },
-	{ "BackPatch", v(0.6, 0.5, 0.3), v(0, 0.5, 0.33), "patch" },
-	{ "EarL", v(0.22, 0.24, 0.09), v(-0.27, 0.95, 0), "fur", nil, true },
-	{ "EarR", v(0.22, 0.24, 0.09), v(0.27, 0.95, 0), "fur", nil, true },
-	{ "InnerL", v(0.14, 0.15, 0.06), v(-0.27, 0.94, -0.035), "skin" },
-	{ "InnerR", v(0.14, 0.15, 0.06), v(0.27, 0.94, -0.035), "skin" },
-	{ "CheekL", v(0.32, 0.28, 0.28), v(-0.19, 0.6, -0.26), "belly", "cheek" },
-	{ "CheekR", v(0.32, 0.28, 0.28), v(0.19, 0.6, -0.26), "belly", "cheek" },
-	{ "Muzzle", v(0.24, 0.17, 0.16), v(0, 0.655, -0.345), "belly" },
-	{ "Nose", v(0.08, 0.055, 0.05), v(0, 0.7, -0.425), "skin", nil, true },
-	{ "Mouth", v(0.15, 0.16, 0.08), v(0, 0.565, -0.375), "mouth", "mouth" },
-	{ "Tongue", v(0.1, 0.07, 0.08), v(0, 0.535, -0.39), "tongue", "mouth" },
-	{ "ToothL", v(0.035, 0.055, 0.02), v(-0.02, 0.605, -0.415), "white" },
-	{ "ToothR", v(0.035, 0.055, 0.02), v(0.02, 0.605, -0.415), "white" },
-	{ "EyeL", v(0.11, 0.14, 0.07), v(-0.185, 0.77, -0.325), "eye", "eye", true },
-	{ "EyeR", v(0.11, 0.14, 0.07), v(0.185, 0.77, -0.325), "eye", "eye", true },
-	{ "GlintL", v(0.04, 0.045, 0.02), v(-0.165, 0.8, -0.357), "white", "eye" },
-	{ "GlintR", v(0.04, 0.045, 0.02), v(0.205, 0.8, -0.357), "white", "eye" },
-	{ "BlushL", v(0.11, 0.07, 0.05), v(-0.29, 0.655, -0.33), "blush", "cheek" },
-	{ "BlushR", v(0.11, 0.07, 0.05), v(0.29, 0.655, -0.33), "blush", "cheek" },
-	{ "ArmL", v(0.15, 0.22, 0.2), v(-0.3, 0.44, -0.33), "fur", "arm" },
-	{ "ArmR", v(0.15, 0.22, 0.2), v(0.3, 0.44, -0.33), "fur", "arm" },
-	{ "PawL", v(0.1, 0.09, 0.1), v(-0.25, 0.42, -0.43), "skin", "arm" },
-	{ "PawR", v(0.1, 0.09, 0.1), v(0.25, 0.42, -0.43), "skin", "arm" },
-	{ "FootL", v(0.2, 0.11, 0.3), v(-0.21, 0.055, -0.33), "skin", nil, true },
-	{ "FootR", v(0.2, 0.11, 0.3), v(0.21, 0.055, -0.33), "skin", nil, true },
-	{ "Tail", v(0.12, 0.12, 0.14), v(0, 0.2, 0.44), "skin" },
+	{ "Body", v(0.92, 0.78, 0.84), v(0, 0.4, 0.03), "fur", nil, true },
+	{ "Head", v(0.82, 0.6, 0.68), v(0, 0.7, -0.07), "fur", nil, true },
+	{ "Belly", v(0.68, 0.64, 0.42), v(0, 0.36, -0.245), "belly", nil, true },
+	{ "HipL", v(0.36, 0.42, 0.5), v(-0.3, 0.22, -0.06), "fur" },
+	{ "HipR", v(0.36, 0.42, 0.5), v(0.3, 0.22, -0.06), "fur" },
+	{ "Rump", v(0.5, 0.36, 0.3), v(0, 0.2, 0.31), "belly" },
+	-- hátcsík: a fejétől a farkáig, két oldalt egy-egy pötty
+	{ "StripeHead", v(0.2, 0.2, 0.56), v(0, 0.918, -0.03), "patch" },
+	{ "StripeNeck", v(0.21, 0.46, 0.14), v(0, 0.75, 0.225), "patch", nil, nil, turn(0.35, 0, 0) },
+	{ "StripeBack", v(0.23, 0.58, 0.14), v(0, 0.47, 0.395), "patch", nil, nil, turn(-0.08, 0, 0) },
+	{ "SpotL", v(0.16, 0.24, 0.16), v(-0.29, 0.52, 0.27), "patch", nil, nil, turn(0, -0.7, 0.3) },
+	{ "SpotR", v(0.16, 0.24, 0.16), v(0.29, 0.52, 0.27), "patch", nil, nil, turn(0, 0.7, -0.3) },
+	-- fül
+	{ "EarL", v(0.26, 0.28, 0.1), v(-0.3, 0.955, 0.02), "fur", nil, true, turn(0, 0.25, 0.35) },
+	{ "EarR", v(0.26, 0.28, 0.1), v(0.3, 0.955, 0.02), "fur", nil, true, turn(0, -0.25, -0.35) },
+	{ "InnerL", v(0.17, 0.19, 0.06), v(-0.3, 0.95, -0.022), "skin", nil, nil, turn(0, 0.25, 0.35) },
+	{ "InnerR", v(0.17, 0.19, 0.06), v(0.3, 0.95, -0.022), "skin", nil, nil, turn(0, -0.25, -0.35) },
+	-- üstök
+	{ "TuftM", v(0.07, 0.2, 0.08), v(0, 1.03, -0.1), "fur", nil, nil, turn(-0.3, 0, 0) },
+	{ "TuftL", v(0.06, 0.15, 0.07), v(-0.055, 1.01, -0.09), "fur", nil, nil, turn(-0.2, 0, 0.6) },
+	{ "TuftR", v(0.06, 0.15, 0.07), v(0.055, 1.01, -0.09), "fur", nil, nil, turn(-0.2, 0, -0.6) },
+	-- arc
+	{ "CheekL", v(0.36, 0.31, 0.3), v(-0.2, 0.585, -0.27), "belly", "cheek" },
+	{ "CheekR", v(0.36, 0.31, 0.3), v(0.2, 0.585, -0.27), "belly", "cheek" },
+	{ "Muzzle", v(0.25, 0.18, 0.18), v(0, 0.65, -0.36), "belly" },
+	{ "Nose", v(0.095, 0.065, 0.06), v(0, 0.7, -0.445), "skin", nil, true },
+	{ "Shine", v(0.03, 0.018, 0.02), v(-0.015, 0.718, -0.468), "white" },
+	{ "Mouth", v(0.16, 0.16, 0.08), v(0, 0.56, -0.39), "mouth", "mouth" },
+	{ "Tongue", v(0.11, 0.07, 0.08), v(0, 0.53, -0.405), "tongue", "mouth" },
+	{ "ToothL", v(0.042, 0.065, 0.025), v(-0.021, 0.6, -0.435), "white" },
+	{ "ToothR", v(0.042, 0.065, 0.025), v(0.021, 0.6, -0.435), "white" },
+	{ "EyeL", v(0.135, 0.17, 0.09), v(-0.2, 0.775, -0.335), "eye", "eye", true, turn(0, 0.42, 0) },
+	{ "EyeR", v(0.135, 0.17, 0.09), v(0.2, 0.775, -0.335), "eye", "eye", true, turn(0, -0.42, 0) },
+	{ "GlintL", v(0.055, 0.06, 0.025), v(-0.185, 0.812, -0.378), "white", "eye", nil, turn(0, 0.42, 0) },
+	{ "GlintR", v(0.055, 0.06, 0.025), v(0.215, 0.812, -0.37), "white", "eye", nil, turn(0, -0.42, 0) },
+	{ "SparkL", v(0.028, 0.03, 0.02), v(-0.222, 0.737, -0.368), "white", "eye", nil, turn(0, 0.42, 0) },
+	{ "SparkR", v(0.028, 0.03, 0.02), v(0.18, 0.737, -0.383), "white", "eye", nil, turn(0, -0.42, 0) },
+	{ "BrowL", v(0.09, 0.03, 0.03), v(-0.17, 0.895, -0.3), "patch", "brow", nil, turn(0, 0.4, 0.2) },
+	{ "BrowR", v(0.09, 0.03, 0.03), v(0.17, 0.895, -0.3), "patch", "brow", nil, turn(0, -0.4, -0.2) },
+	{ "BlushL", v(0.13, 0.08, 0.05), v(-0.285, 0.63, -0.375), "blush", "cheek", nil, turn(0, 0.65, 0) },
+	{ "BlushR", v(0.13, 0.08, 0.05), v(0.285, 0.63, -0.375), "blush", "cheek", nil, turn(0, -0.65, 0) },
+	{ "WhiskerL1", v(0.24, 0.009, 0.009), v(-0.43, 0.645, -0.37), "white", "cheek", nil, turn(0, 0.45, -0.18) },
+	{ "WhiskerL2", v(0.24, 0.009, 0.009), v(-0.43, 0.59, -0.37), "white", "cheek", nil, turn(0, 0.45, 0.1) },
+	{ "WhiskerR1", v(0.24, 0.009, 0.009), v(0.43, 0.645, -0.37), "white", "cheek", nil, turn(0, -0.45, 0.18) },
+	{ "WhiskerR2", v(0.24, 0.009, 0.009), v(0.43, 0.59, -0.37), "white", "cheek", nil, turn(0, -0.45, -0.1) },
+	-- kéz, láb, farok
+	{ "ArmL", v(0.17, 0.27, 0.2), v(-0.31, 0.43, -0.32), "fur", "arm", nil, turn(0.5, 0, 0.35) },
+	{ "ArmR", v(0.17, 0.27, 0.2), v(0.31, 0.43, -0.32), "fur", "arm", nil, turn(0.5, 0, -0.35) },
+	{ "PawL", v(0.12, 0.1, 0.12), v(-0.245, 0.38, -0.44), "skin", "arm" },
+	{ "PawR", v(0.12, 0.1, 0.12), v(0.245, 0.38, -0.44), "skin", "arm" },
+	{ "FootL", v(0.21, 0.12, 0.32), v(-0.23, 0.058, -0.32), "skin", nil, true, turn(0, 0.2, 0) },
+	{ "FootR", v(0.21, 0.12, 0.32), v(0.23, 0.058, -0.32), "skin", nil, true, turn(0, -0.2, 0) },
+	{ "ToeL1", v(0.075, 0.08, 0.1), v(-0.325, 0.045, -0.45), "skin" },
+	{ "ToeL2", v(0.08, 0.085, 0.11), v(-0.26, 0.048, -0.478), "skin" },
+	{ "ToeL3", v(0.075, 0.08, 0.1), v(-0.195, 0.045, -0.465), "skin" },
+	{ "ToeR1", v(0.075, 0.08, 0.1), v(0.325, 0.045, -0.45), "skin" },
+	{ "ToeR2", v(0.08, 0.085, 0.11), v(0.26, 0.048, -0.478), "skin" },
+	{ "ToeR3", v(0.075, 0.08, 0.1), v(0.195, 0.045, -0.465), "skin" },
+	{ "Tail", v(0.15, 0.15, 0.17), v(0, 0.2, 0.46), "skin" },
+}
+
+-- A pont magasságában mekkora a test vízszintes sugara (díszek felrakásához).
+local function onBody(angle: number, rise: number): Vector3
+	local wide = math.sqrt(math.max(0.02, 1 - ((rise - 0.4) / 0.39) ^ 2))
+	return v(math.sin(angle) * 0.46 * wide, rise, 0.03 + math.cos(angle) * 0.42 * wide)
+end
+
+-- Fajtánként egy-egy jellegzetes dísz.
+local DRESS = {
+	golden = function(add)
+		local gold, jewel = rgb(255, 196, 30), rgb(255, 80, 120)
+		for k = 0, 9 do
+			local angle = k / 10 * math.pi * 2
+			local x, z = math.sin(angle) * 0.17, math.cos(angle) * 0.17 - 0.04
+			add("Crown", v(0.12, 0.09, 0.12), v(x, 1.0, z), gold)
+			if k % 2 == 0 then
+				add("CrownTip", v(0.075, 0.2, 0.075), v(x, 1.08, z), gold)
+				add("CrownBall", v(0.055, 0.055, 0.055), v(x, 1.18, z), jewel, nil, Enum.Material.Neon)
+			end
+		end
+	end,
+	berry = function(add)
+		local leaf = rgb(96, 204, 92)
+		for k = 0, 5 do
+			local angle = k / 6 * math.pi * 2
+			add("Leaf", v(0.13, 0.05, 0.28), v(math.sin(angle) * 0.13, 0.995, math.cos(angle) * 0.13 - 0.03), leaf, nil, nil, turn(0, angle, 0) * turn(0.3, 0, 0))
+		end
+		add("Stem", v(0.05, 0.16, 0.05), v(0, 1.06, -0.03), rgb(70, 170, 80))
+		for k = 0, 15 do
+			local at = onBody((k * 2.4) % 4.4 - 2.2, 0.16 + k * 0.032)
+			add("Seed", v(0.035, 0.055, 0.035), at, rgb(255, 236, 150))
+		end
+	end,
+	robot = function(add)
+		add("Antenna", v(0.025, 0.24, 0.025), v(0, 1.08, 0), rgb(92, 106, 134))
+		add("Bulb", v(0.09, 0.09, 0.09), v(0, 1.21, 0), rgb(255, 90, 90), nil, Enum.Material.Neon)
+		add("Panel", v(0.34, 0.24, 0.06), v(0, 0.36, -0.44), rgb(60, 72, 100))
+		for k = -1, 1 do
+			add("Light", v(0.06, 0.06, 0.04), v(k * 0.09, 0.36, -0.468), ({ rgb(90, 255, 150), rgb(255, 226, 90), rgb(255, 110, 130) })[k + 2], nil, Enum.Material.Neon)
+			add("Bolt", v(0.06, 0.06, 0.06), onBody(k * 0.9, 0.62), rgb(92, 106, 134))
+		end
+	end,
+	galaxy = function(add)
+		for k = 1, 22 do
+			local size = 0.028 + (k % 3) * 0.014
+			add("Star", v(size, size, size), onBody((k * 2.4) % 4.8 - 2.4, 0.12 + k * 0.026), if k % 4 == 0 then rgb(255, 170, 240) else rgb(224, 244, 255), nil, Enum.Material.Neon)
+		end
+		-- gyűrű, mint a Szaturnuszé
+		for k = 0, 27 do
+			local angle = k / 28 * math.pi * 2
+			add("Ring", v(0.16, 0.03, 0.09), v(math.sin(angle) * 0.68, 0.4 + math.sin(angle) * 0.14, math.cos(angle) * 0.68), rgb(255, 180, 240):Lerp(rgb(130, 210, 255), (1 + math.sin(angle)) / 2), nil, Enum.Material.Neon, turn(0, angle, 0))
+		end
+	end,
 }
 
 function Rig.new(species: string, parent: Instance, mini: boolean?)
 	local palette = Rig.Palettes[species] or Rig.Palettes.classic
 	local model = Instance.new("Model")
 	model.Name = if mini then "Helper" else "Hamster"
-	local rig = { model = model, palette = palette, pieces = {} }
+	local rig = { model = model, palette = palette, pieces = {}, named = {} }
 	local colors = { fur = palette.fur, belly = palette.belly, patch = palette.patch, skin = palette.skin, eye = palette.eye or BLACK, white = WHITE, mouth = rgb(120, 40, 60), tongue = rgb(255, 128, 146), blush = palette.skin:Lerp(palette.belly, 0.35) }
-	local function add(name, size, offset, color, move, material)
+	local function add(name, size, offset, color, move, material, rotation, key)
 		local part = Shapes.egg(model, name, size, offset, color, material)
 		part.CastShadow = name == "Body" or name == "Head"
-		table.insert(rig.pieces, { part = part, size = size, at = offset, move = move, side = if offset.X < 0 then -1 else 1, name = name })
+		table.insert(rig.pieces, { part = part, size = size, at = offset, move = move, side = if offset.X < 0 then -1 else 1, name = name, turn = rotation, fur = key == "fur" })
+		rig.named[name] = part
 		return part
 	end
 	for _, piece in PIECES do
 		if piece[6] or not mini then
 			local key = piece[4]
 			local material = if palette.metal and (key == "fur" or key == "patch") then Enum.Material.Metal elseif palette.eye and key == "eye" then Enum.Material.Neon else nil
-			add(piece[1], piece[2], piece[3], colors[key], piece[5], material)
+			add(piece[1], piece[2], piece[3], colors[key], piece[5], material, piece[7], key)
 		end
 	end
-	if not mini and palette.metal then
-		add("Antenna", v(0.025, 0.24, 0.025), v(0, 1.06, 0), palette.patch)
-		add("Bulb", v(0.08, 0.08, 0.08), v(0, 1.18, 0), rgb(255, 90, 90), nil, Enum.Material.Neon)
-	end
-	if not mini and palette.stars then
-		for index = 1, 14 do
-			local angle, rise = index * 2.4, 0.2 + index * 0.045
-			local wide = math.sqrt(math.max(0.02, 1 - ((rise - 0.41) / 0.4) ^ 2))
-			add("Star", v(0.045, 0.045, 0.045), v(math.sin(angle) * 0.44 * wide, rise, 0.02 + math.abs(math.cos(angle)) * 0.41 * wide), rgb(220, 240, 255), nil, Enum.Material.Neon)
-		end
+	if not mini and DRESS[species] then
+		DRESS[species](add)
 	end
 	model.Parent = parent
 	return rig
 end
 
--- pose: { wide, tall, mouth, eyes, cheeks, wave } - nyújtás, szájnyitás (0-1), szemnyitás (0-1), pofazacskó, karlengés
+-- pose: { wide, tall, mouth, eyes, cheeks, wave, brow } - nyújtás, szájnyitás (0-1), szemnyitás (0-1), pofazacskó, karlengés; brow: szemöldök (-1 szomorú, 1 meglepett)
 function Rig.pose(rig, base: CFrame, height: number, pose)
 	local wide, tall = pose.wide, pose.tall
 	for _, piece in rig.pieces do
@@ -419,6 +499,8 @@ function Rig.pose(rig, base: CFrame, height: number, pose)
 		elseif move == "eye" then
 			size = v(size.X, math.max(0.012, size.Y * pose.eyes), size.Z)
 			at = v(at.X, 0.77 + (at.Y - 0.77) * pose.eyes, at.Z)
+		elseif move == "brow" then
+			at = v(at.X, at.Y + pose.brow * 0.03, at.Z)
 		elseif move == "cheek" then
 			size = size * (1 + 0.35 * pose.cheeks)
 			at = v(at.X * (1 + 0.15 * pose.cheeks), at.Y, at.Z)
@@ -426,14 +508,16 @@ function Rig.pose(rig, base: CFrame, height: number, pose)
 			at = v(at.X, at.Y + pose.wave * (if piece.side < 0 then 1 else -1) * 0.05 + math.abs(pose.wave) * 0.03, at.Z)
 		end
 		piece.part.Size = v(size.X * wide, size.Y * tall, size.Z * wide) * height
-		piece.part.CFrame = base * CFrame.new(at.X * wide * height, at.Y * tall * height, at.Z * wide * height)
+		local frame = base * CFrame.new(at.X * wide * height, at.Y * tall * height, at.Z * wide * height)
+		piece.part.CFrame = if piece.turn then frame * piece.turn else frame
 	end
 end
 
-function Rig.tint(rig, color: Color3)
+-- Szivárvány bunda: minden szőrös darab kicsit más színt kap, és a színek lassan körbejárnak.
+function Rig.rainbow(rig, time: number)
 	for _, piece in rig.pieces do
-		if piece.name == "Body" or piece.name == "Head" or piece.name == "EarL" or piece.name == "EarR" or piece.name == "ArmL" or piece.name == "ArmR" then
-			piece.part.Color = color
+		if piece.fur then
+			piece.part.Color = Color3.fromHSV((time * 0.1 + piece.at.Y * 0.45 + piece.at.X * 0.25) % 1, 0.48, 1)
 		end
 	end
 end
@@ -453,7 +537,7 @@ return Rig
 local Shapes = {}
 
 local PLASTIC = Enum.Material.SmoothPlastic
-local TINY = 0.6 -- ennél kisebb dísz nem vet árnyékot (gyorsabb így)
+local TINY = 2.4 -- ennél kisebb dísz nem vet árnyékot (gyorsabb így)
 
 local function make(className: string, parent: Instance, name: string, size: Vector3, frame: CFrame, color: Color3, material: Enum.Material?, solid: boolean)
 	local part = Instance.new(className)
@@ -577,6 +661,7 @@ local function add(kind: string, spot: Vector3)
 	local frame = CFrame.new(spot + Vector3.new(0, 1.7, 0)) * CFrame.Angles(0, math.random() * 6.28, 0)
 	local food = FoodLook.build(kind, frame, 1, map.foods)
 	food.model:SetAttribute("Kind", kind)
+	food.model:SetAttribute("At", frame.Position) -- a kliens e körül lebegteti
 	table.insert(Field.items, { kind = kind, x = spot.X, z = spot.Z, model = food.model })
 	counts[kind] = (counts[kind] or 0) + 1
 end
@@ -1314,6 +1399,7 @@ local Lighting = game:GetService("Lighting")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local FoodLook = require(Shared:WaitForChild("FoodLook"))
 local Shapes = require(Shared:WaitForChild("Shapes"))
 
 local Map = {}
@@ -1322,7 +1408,8 @@ local rgb = Color3.fromRGB
 local cf = CFrame.new
 local WHITE = rgb(255, 255, 255)
 local WOOD = rgb(176, 122, 78)
-local HEDGE = rgb(86, 178, 92)
+local STONE = rgb(232, 220, 206)
+local HEDGE = rgb(92, 190, 92)
 local INNER, OUTER, HALF = 56, 106, 32 -- egy környék: a kapuja, a vége és a fél szélessége
 local GATE = 16
 
@@ -1371,28 +1458,174 @@ local function sign(name: string, text: string, size: Vector3, frame: CFrame, co
 	return board
 end
 
-local function tree(x: number, z: number, size: number, color: Color3)
-	Shapes.rod(folder, "Trunk", "y", 6 * size, 1.6 * size, Vector3.new(x, 3 * size, z), WOOD)
-	Shapes.egg(folder, "Leaves", Vector3.new(9, 8, 9) * size, Vector3.new(x, 8 * size, z), color)
-	Shapes.egg(folder, "Leaves", Vector3.new(6, 5, 6) * size, Vector3.new(x + 1.5 * size, 11.5 * size, z), color:Lerp(WHITE, 0.15))
+local PETALS = { rgb(255, 120, 160), rgb(255, 255, 255), rgb(255, 214, 80), rgb(190, 140, 255), rgb(255, 150, 90) }
+local GREENS = { rgb(104, 206, 98), rgb(124, 220, 104), rgb(88, 190, 106) }
+
+-- Lapos korong a földön.
+local function disc(name: string, frame: CFrame, across: number, height: number, color: Color3, material: Enum.Material?)
+	local part = box(name, Vector3.new(0.1, across, across), CFrame.new(frame.Position.X, height, frame.Position.Z) * CFrame.Angles(0, 0, math.rad(90)), color, material)
+	part.Shape = Enum.PartType.Cylinder
+	part.CastShadow = false
+	return part
+end
+
+local function flower(x: number, z: number, size: number, color: Color3)
+	Shapes.egg(folder, "Petals", Vector3.new(1.1, 0.4, 1.1) * size, Vector3.new(x, 0.35 * size, z), color)
+	Shapes.egg(folder, "Center", Vector3.new(0.45, 0.4, 0.45) * size, Vector3.new(x, 0.5 * size, z), if color == PETALS[3] then rgb(200, 120, 60) else PETALS[3])
+end
+
+local function tuft(x: number, z: number, size: number)
+	for k = -1, 1 do
+		egg("Grass", Vector3.new(0.3, 1.5 - math.abs(k) * 0.4, 0.3) * size, cf(x + k * 0.3 * size, 0.45 * size, z) * CFrame.Angles(0, 0, -k * 0.45), GREENS[k + 2])
+	end
+end
+
+local function bush(x: number, z: number, size: number, bloom: boolean?)
+	for k = -1, 1 do
+		local wide = (3.6 - math.abs(k)) * size
+		Shapes.egg(folder, "Bush", Vector3.new(wide, wide * 0.85, wide), Vector3.new(x + k * 1.7 * size, wide * 0.32, z + (k % 2) * 0.5), GREENS[k + 2])
+		if bloom then
+			Shapes.egg(folder, "Bloom", Vector3.new(0.7, 0.7, 0.7) * size, Vector3.new(x + k * 1.7 * size, wide * 0.72, z - 0.5), PETALS[1])
+		end
+	end
+end
+
+-- Fa: gömbölyű lombú (zöld vagy virágzó) vagy fenyő.
+local function tree(x: number, z: number, size: number, kind: string)
+	Shapes.rod(folder, "Trunk", "y", 7 * size, 1.5 * size, Vector3.new(x, 3.5 * size, z), WOOD)
+	if kind == "pine" then
+		for k = 0, 4 do
+			local wide = (9 - k * 1.7) * size
+			Shapes.egg(folder, "Needles", Vector3.new(wide, 4.6 * size, wide), Vector3.new(x, (4.4 + k * 2.3) * size, z), rgb(62 + k * 12, 160 + k * 10, 112))
+		end
+	else
+		local color = if kind == "blossom" then rgb(255, 166, 202) else GREENS[1]
+		for k = 0, 4 do
+			local angle = k * 1.257
+			Shapes.egg(folder, "Leaves", Vector3.new(6, 5.4, 6) * size, Vector3.new(x + math.cos(angle) * 2.7 * size, (7.6 + (k % 2) * 0.9) * size, z + math.sin(angle) * 2.7 * size), color:Lerp(WHITE, (k % 3) * 0.07))
+		end
+		Shapes.egg(folder, "LeavesTop", Vector3.new(6.6, 5.6, 6.6) * size, Vector3.new(x, 10.6 * size, z), color:Lerp(WHITE, 0.2))
+		for k = 0, 5 do
+			local angle = k * 1.05 + 0.4
+			Shapes.egg(folder, "Fruit", Vector3.new(0.9, 0.9, 0.9) * size, Vector3.new(x + math.cos(angle) * 4.9 * size, (7.4 + (k % 3)) * size, z + math.sin(angle) * 4.9 * size), if kind == "blossom" then WHITE else rgb(255, 92, 84))
+		end
+	end
 	solid("TreeHull", Vector3.new(2, 14, 2) * size, cf(x, 7 * size, z))
 end
 
-local HOUSE_COLORS = { rgb(255, 176, 160), rgb(255, 226, 140), rgb(160, 220, 255), rgb(196, 176, 255), rgb(170, 236, 190), rgb(255, 190, 224) }
-local ROOFS = { rgb(224, 92, 88), rgb(84, 134, 214), rgb(240, 146, 66), rgb(126, 98, 190) }
+-- Sövény: tömör alap, a tetején gömbölyű bokrokkal.
+local function hedge(name: string, size: Vector3, frame: CFrame, step: number)
+	local along = size.X > size.Z
+	local length = math.max(size.X, size.Z)
+	local depth = math.min(size.X, size.Z)
+	box(name, size, frame * cf(0, size.Y / 2, 0), HEDGE:Lerp(rgb(40, 110, 70), 0.25), Enum.Material.LeafyGrass)
+	local count = math.max(1, math.floor(length / step))
+	for index = 1, count do
+		local at = (index - 0.5) / count * length - length / 2
+		local wide = step * (1.15 + (index % 3) * 0.08)
+		local lump = egg("HedgeTop", if along then Vector3.new(wide, wide * 0.75, depth * 1.5) else Vector3.new(depth * 1.5, wide * 0.75, wide), frame * cf(if along then at else 0, size.Y, if along then 0 else at), GREENS[index % 3 + 1])
+		lump.CastShadow = false
+	end
+end
+
+local HOUSE_COLORS = { rgb(255, 170, 152), rgb(255, 224, 128), rgb(140, 212, 255), rgb(192, 168, 255), rgb(158, 236, 184), rgb(255, 184, 220) }
+local ROOFS = { rgb(238, 92, 86), rgb(82, 138, 232), rgb(255, 148, 62), rgb(134, 100, 210) }
 
 local function house(index: number, frame: CFrame, tall: number)
 	local wall, roof = HOUSE_COLORS[(index - 1) % #HOUSE_COLORS + 1], ROOFS[(index - 1) % #ROOFS + 1]
+	box("Base", Vector3.new(17, 1.2, 14), frame * cf(0, 0.6, 0), STONE, Enum.Material.Cobblestone)
 	box("Wall", Vector3.new(16, tall, 13), frame * cf(0, tall / 2, 0), wall)
+	box("Band", Vector3.new(16.5, 0.7, 13.5), frame * cf(0, tall - 0.35, 0), WHITE)
+	local slope = math.atan2(6, 8)
 	for side = -1, 1, 2 do
-		Shapes.wedge(folder, "Roof", Vector3.new(18, 6, 8), frame * cf(0, tall + 3, side * 4) * CFrame.Angles(0, if side == 1 then math.rad(180) else 0, 0), roof)
-		box("Window", Vector3.new(3.4, 3.4, 0.4), frame * cf(side * 4.8, tall * 0.55, -6.6), rgb(206, 240, 255))
-		box("Sill", Vector3.new(4, 0.5, 0.9), frame * cf(side * 4.8, tall * 0.55 - 1.9, -6.7), WHITE)
+		-- nyeregtető: két ferde lap, alatta falszínű oromzat
+		Shapes.wedge(folder, "Gable", Vector3.new(16, 5.2, 6.8), frame * cf(0, tall + 2.6, side * 3.4) * CFrame.Angles(0, if side == 1 then math.rad(180) else 0, 0), wall)
+		box("Roof", Vector3.new(18.6, 0.9, 10.4), frame * cf(0, tall + 2.8, side * 4.1) * CFrame.Angles(side * slope, 0, 0), roof, Enum.Material.RoofShingles)
+		box("RoofEdge", Vector3.new(18.9, 1.1, 0.7), frame * cf(0, tall - 0.3, side * 8.2) * CFrame.Angles(side * slope, 0, 0), WHITE)
+		local round = box("Attic", Vector3.new(0.4, 2.8, 2.8), frame * cf(side * 8, tall + 2, 0), WHITE)
+		round.Shape = Enum.PartType.Cylinder
+		local pane = box("AtticGlass", Vector3.new(0.5, 2.1, 2.1), frame * cf(side * 8.02, tall + 2, 0), rgb(150, 220, 255))
+		pane.Shape = Enum.PartType.Cylinder
+		for depth = -1, 1, 2 do
+			box("Corner", Vector3.new(1, tall, 1), frame * cf(side * 7.8, tall / 2, depth * 6.3), WHITE)
+		end
+		-- ablak kerettel, spalettával és virágládával
+		local window = frame * cf(side * 4.7, tall * 0.55, -6.6)
+		box("Frame", Vector3.new(4, 4.2, 0.4), window, WHITE)
+		box("Glass", Vector3.new(3.3, 3.5, 0.5), window, rgb(150, 220, 255))
+		box("BarX", Vector3.new(3.4, 0.3, 0.6), window, WHITE)
+		box("BarY", Vector3.new(0.3, 3.6, 0.6), window, WHITE)
+		for wing = -1, 1, 2 do
+			box("Shutter", Vector3.new(0.9, 4.2, 0.5), window * cf(wing * 2.45, 0, 0), roof)
+		end
+		box("FlowerBox", Vector3.new(4.2, 1, 1.1), window * cf(0, -2.7, -0.6), WOOD)
+		for k = -1, 1 do
+			egg("Bloom", Vector3.new(1.4, 1.2, 1.2), window * cf(k * 1.25, -2, -0.6), PETALS[(index + k) % #PETALS + 1])
+		end
 	end
-	box("Door", Vector3.new(3.2, 5.4, 0.4), frame * cf(0, 2.7, -6.6), roof)
-	egg("Knob", Vector3.new(0.5, 0.5, 0.5), frame * cf(1, 2.7, -7), rgb(255, 222, 110))
-	box("Chimney", Vector3.new(2, 5, 2), frame * cf(4.6, tall + 5, 2), roof:Lerp(WHITE, 0.3))
+	local ridge = box("Ridge", Vector3.new(19, 1.3, 1.3), frame * cf(0, tall + 6.1, 0), roof:Lerp(WHITE, 0.35))
+	ridge.Shape = Enum.PartType.Cylinder
+	-- ajtó íves tetővel és lépcsővel
+	box("DoorFrame", Vector3.new(4, 5.8, 0.5), frame * cf(0, 2.9, -6.6), WHITE)
+	box("Door", Vector3.new(3.2, 5.4, 0.7), frame * cf(0, 2.7, -6.65), roof)
+	for layer, wide in { 4, 3.2 } do
+		local arch = box("Arch", Vector3.new(0.4 + layer * 0.12, wide, wide), frame * cf(0, 5.5, -6.6) * CFrame.Angles(0, math.rad(90), 0), if layer == 1 then WHITE else rgb(255, 236, 150))
+		arch.Shape = Enum.PartType.Cylinder
+	end
+	egg("Knob", Vector3.new(0.5, 0.5, 0.5), frame * cf(1, 2.7, -7.1), rgb(255, 222, 110))
+	box("Step", Vector3.new(5, 0.7, 2.4), frame * cf(0, 0.35, -7.9), STONE)
+	for k = 1, 3 do
+		disc("PathStone", frame * cf(math.sin(k * 2) * 0.6, 0, -8.6 - k * 2.4), 2.2, 0.08, STONE)
+	end
+	box("Chimney", Vector3.new(2, 5.4, 2), frame * cf(4.6, tall + 5, 2), rgb(214, 120, 96), Enum.Material.Brick)
+	box("ChimneyTop", Vector3.new(2.6, 0.7, 2.6), frame * cf(4.6, tall + 7.8, 2), WHITE)
+	for side = -1, 1, 2 do
+		local spot = (frame * cf(side * 6, 0, -8.6)).Position
+		bush(spot.X, spot.Z, 0.7, index % 2 == 0)
+	end
 	solid("HouseHull", Vector3.new(16, 24, 13), frame * cf(0, 12, 0))
+end
+
+-- Utcai lámpa.
+local function lamp(frame: CFrame)
+	local at = frame.Position
+	Shapes.rod(folder, "LampPole", "y", 9, 0.5, at + Vector3.new(0, 4.5, 0), Config.Colors.ink)
+	Shapes.egg(folder, "LampFoot", Vector3.new(1.8, 1, 1.8), at + Vector3.new(0, 0.2, 0), Config.Colors.ink)
+	Shapes.egg(folder, "LampGlobe", Vector3.new(2, 2.2, 2), at + Vector3.new(0, 9.8, 0), rgb(255, 244, 196), Enum.Material.Neon)
+	Shapes.egg(folder, "LampCap", Vector3.new(2.2, 0.7, 2.2), at + Vector3.new(0, 10.9, 0), Config.Colors.ink)
+end
+
+local function cloud(x: number, y: number, z: number, size: number)
+	for _, puff in { { 0, 0, 0, 20 }, { -11, -2, 2, 14 }, { 11, -2, 1, 15 }, { 4, 5, 2, 13 }, { -6, 4, -2, 12 } } do
+		local part = Shapes.egg(folder, "Cloud", Vector3.new(puff[4], puff[4] * 0.62, puff[4] * 0.8) * size, Vector3.new(x + puff[1] * size, y + puff[2] * size, z + puff[3] * size), WHITE)
+		part.CastShadow = false
+	end
+end
+
+local function balloon(x: number, y: number, z: number, first: Color3, second: Color3)
+	for k = 0, 3 do
+		local stripe = egg("Balloon", Vector3.new(24.4 - k * 0.1, 27, 11), cf(x, y, z) * CFrame.Angles(0, k * math.pi / 4, 0), if k % 2 == 0 then first else second)
+		stripe.CastShadow = false
+	end
+	Shapes.rod(folder, "Skirt", "y", 3, 7, Vector3.new(x, y - 13, z), second)
+	for sx = -1, 1, 2 do
+		for sz = -1, 1, 2 do
+			Shapes.rod(folder, "Rope", "y", 6, 0.3, Vector3.new(x + sx * 2, y - 16.5, z + sz * 2), WHITE)
+		end
+	end
+	Shapes.deco(folder, "Basket", Vector3.new(5.4, 4, 5.4), Vector3.new(x, y - 21, z), WOOD, Enum.Material.WoodPlanks)
+end
+
+-- Mancsnyom az úton.
+local function paw(frame: CFrame, size: number, color: Color3)
+	local function print(x: number, z: number, wide: number, long: number)
+		local part = egg("Paw", Vector3.new(wide, 0.12, long) * size, frame * cf(x * size, 0, z * size), color)
+		part.CastShadow = false
+	end
+	print(0, 0.5, 2.2, 1.8)
+	for k = 0, 3 do
+		print(-1.35 + k * 0.9, -1 - math.sin((k + 0.5) / 4 * math.pi) * 0.5, 0.8, 1.1)
+	end
 end
 
 -------------------------------------------------------------------------------
@@ -1402,7 +1635,24 @@ end
 local DECOR = {
 	carrot = function(frame)
 		for row = -3, 3 do
-			box("Row", Vector3.new(3, 0.35, 38), frame * cf(row * 8, 0.18, -2), rgb(150, 98, 62))
+			box("Row", Vector3.new(3, 0.35, 38), frame * cf(row * 8, 0.18, -2), rgb(150, 98, 62), Enum.Material.Ground)
+			for k = 0, 3 do
+				egg("Clod", Vector3.new(2.6, 0.9, 5.4), frame * cf(row * 8, 0.3, -17 + k * 10), rgb(170, 114, 74))
+			end
+		end
+		-- szalmabálák és madárijesztő
+		for _, bale in { { 6, 20 }, { 9.4, 20.6 } } do
+			Shapes.rod(folder, "Hay", "y", 2.6, 3.2, (frame * cf(bale[1], 1.3, bale[2])).Position, rgb(255, 214, 104), Enum.Material.Grass)
+		end
+		local crow = frame * cf(-6, 0, 20)
+		box("Pole", Vector3.new(0.6, 8, 0.6), crow * cf(0, 4, 0), WOOD)
+		box("Arms", Vector3.new(7, 1.6, 1.4), crow * cf(0, 5.6, 0), rgb(92, 150, 230))
+		egg("Shirt", Vector3.new(3, 4, 2), crow * cf(0, 4.6, 0), rgb(92, 150, 230))
+		egg("Face", Vector3.new(2.6, 2.6, 2.6), crow * cf(0, 8, 0), rgb(255, 226, 164))
+		Shapes.rod(folder, "Brim", "y", 0.4, 4.4, (crow * cf(0, 9, 0)).Position, rgb(214, 150, 74))
+		Shapes.rod(folder, "Hat", "y", 1.8, 2.4, (crow * cf(0, 9.9, 0)).Position, rgb(214, 150, 74))
+		for eye = -1, 1, 2 do
+			egg("Eye", Vector3.new(0.4, 0.5, 0.3), crow * cf(eye * 0.5, 8.2, -1.2), Config.Colors.ink)
 		end
 		-- pajta
 		local barn = frame * cf(18, 0, 20)
@@ -1467,6 +1717,11 @@ local DECOR = {
 			egg("Icing", Vector3.new(5, 5, 4.6), spot * cf(0, 0, -0.8), rgb(255, 128, 180))
 			box("Sprinkle", Vector3.new(0.5, 1.5, 0.4), spot * cf(0, 0, -3.1) * CFrame.Angles(0, 0, k * 1.9), HOUSE_COLORS[k % 6 + 1])
 		end
+		for k = 1, 40 do
+			local spot = frame * cf(math.random() * 56 - 28, 0.12, math.random() * 42 - 21) * CFrame.Angles(0, k * 1.7, 0)
+			local bit = box("GroundSprinkle", Vector3.new(1.6, 0.1, 0.45), spot, HOUSE_COLORS[k % 6 + 1]:Lerp(WHITE, 0.15))
+			bit.CastShadow = false
+		end
 		solid("DonutHull", Vector3.new(18, 20, 5), frame * cf(0, 10, 20))
 		for index, spot in { { -22, 14 }, { 22, 14 }, { -25, -14 }, { 25, -14 } } do
 			local base = frame * cf(spot[1], 0, spot[2])
@@ -1480,6 +1735,7 @@ local DECOR = {
 	end,
 }
 
+local TRIMS = { carrot = rgb(255, 138, 52), cheese = rgb(244, 172, 32), pizza = rgb(236, 82, 66), donut = rgb(255, 112, 172) }
 local GROUNDS = { carrot = rgb(196, 146, 98), cheese = rgb(255, 232, 150), pizza = rgb(255, 244, 226), donut = rgb(255, 206, 228) }
 
 local function area(food)
@@ -1487,6 +1743,7 @@ local function area(food)
 	local middle, depth = (INNER + OUTER) / 2, OUTER - INNER
 	local center = side * cf(0, 0, middle)
 	box("Ground", Vector3.new(HALF * 2, 0.1, depth), center * cf(0, 0.05, 0), GROUNDS[food.Id])
+	box("GroundRim", Vector3.new(HALF * 2 - 3, 0.12, 1), center * cf(0, 0.07, -depth / 2 + 2.4), WHITE)
 	box("Path", Vector3.new(12, 0.12, INNER - Config.Plaza + 4), side * cf(0, 0.06, (INNER + Config.Plaza) / 2 - 1), rgb(255, 236, 196))
 	-- sövény körben, elöl kapuval
 	local front = HALF - GATE / 2
@@ -1495,13 +1752,24 @@ local function area(food)
 			{ Vector3.new(front, 5, 3), cf(sign2 * (GATE / 2 + front / 2), 0, INNER) },
 			{ Vector3.new(3, 5, depth), cf(sign2 * HALF, 0, middle) },
 		} do
-			box("Hedge", wall[1], side * wall[2] * cf(0, 2.5, 0), HEDGE)
+			hedge("Hedge", wall[1], side * wall[2], 5.4)
 			Shapes.block(folder, "HedgeHull", wall[1] + Vector3.new(0, 35, 0), side * wall[2] * cf(0, 20, 0), WHITE, nil, true)
 		end
-		box("Post", Vector3.new(2, 12, 2), side * cf(sign2 * (GATE / 2 + 1), 6, INNER), GROUNDS[food.Id])
-		egg("PostTop", Vector3.new(3, 3, 3), side * cf(sign2 * (GATE / 2 + 1), 13, INNER), Config.Colors.sun)
+		local post = side * cf(sign2 * (GATE / 2 + 1), 0, INNER)
+		for k = 0, 5 do
+			Shapes.rod(folder, "Post", "y", 2.1, 2.2, (post * cf(0, 1.05 + k * 2.1, 0)).Position, if k % 2 == 0 then WHITE else TRIMS[food.Id])
+		end
+		egg("PostTop", Vector3.new(3, 3, 3), post * cf(0, 13.6, 0), Config.Colors.sun)
 	end
-	sign("Name", string.upper(food.Place), Vector3.new(GATE + 2, 3.4, 0.8), side * cf(0, 11.4, INNER - 0.8), Config.Colors.berry, 62)
+	box("NameFrame", Vector3.new(GATE + 3, 4.6, 0.7), side * cf(0, 11.4, INNER - 0.7), WHITE)
+	sign("Name", string.upper(food.Place), Vector3.new(GATE + 2, 3.7, 0.8), side * cf(0, 11.4, INNER - 0.8), TRIMS[food.Id], 66)
+	FoodLook.build(food.Id, side * cf(0, 16.6, INNER) * CFrame.Angles(0, 0, 0.12), 2.6, folder)
+	for k = 1, 3 do
+		paw(side * cf(if k % 2 == 0 then 1.6 else -1.6, 0.19, Config.Plaza + 1 + k * 6.5) * CFrame.Angles(0, math.rad(180), 0), 1.1, rgb(240, 200, 146))
+	end
+	for edge = -1, 1, 2 do
+		box("Curb", Vector3.new(0.7, 0.35, INNER - Config.Plaza - 2), side * cf(edge * 6.2, 0.15, (INNER + Config.Plaza) / 2 + 0.6), STONE)
+	end
 	DECOR[food.Id](center)
 
 	-- A zárt kapu: eltűnik, ha elég nagy a hörcsög.
@@ -1525,28 +1793,86 @@ function Map.build()
 	folder.Name = "Map"
 	blocks = {}
 
-	Lighting.ClockTime = 13.5
-	Lighting.Brightness = 2.4
-	Lighting.ExposureCompensation = 0
-	Lighting.Ambient = rgb(120, 116, 136)
-	Lighting.OutdoorAmbient = rgb(160, 160, 176)
-	Lighting.FogColor = rgb(176, 224, 255)
-	Lighting.FogStart = 260
-	Lighting.FogEnd = 900
+	-- Napos délután: meleg napfény, kékes árnyék, puha felhők.
+	Lighting.ClockTime = 14.6
+	Lighting.GeographicLatitude = 28
+	Lighting.Brightness = 3
+	Lighting.ExposureCompensation = 0.1
+	Lighting.LightingStyle = Enum.LightingStyle.Realistic
+	Lighting.PrioritizeLightingQuality = true
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.35
+	Lighting.Ambient = rgb(96, 92, 118)
+	Lighting.OutdoorAmbient = rgb(146, 150, 180)
+	Lighting.ColorShift_Top = rgb(255, 236, 200)
+	Lighting.EnvironmentDiffuseScale = 0.7
+	Lighting.EnvironmentSpecularScale = 0.5
+	local function effect(class: string, parent: Instance, settings)
+		local item = Instance.new(class)
+		item.Name = "Hamster" .. class
+		for key, value in settings do
+			item[key] = value
+		end
+		item.Parent = parent
+	end
+	effect("Atmosphere", Lighting, { Density = 0.24, Offset = 0.1, Color = rgb(206, 230, 255), Decay = rgb(255, 214, 190), Glare = 0.2, Haze = 0.8 })
+	effect("BloomEffect", Lighting, { Intensity = 0.35, Size = 20, Threshold = 1.6 })
+	effect("SunRaysEffect", Lighting, { Intensity = 0.05, Spread = 0.6 })
+	effect("ColorCorrectionEffect", Lighting, { Saturation = 0.14, Contrast = 0.06, TintColor = rgb(255, 252, 244) })
 
 	local size = Config.Edge * 2
-	Shapes.box(folder, "Floor", Vector3.new(size + 120, 4, size + 120), Vector3.new(0, -2, 0), rgb(134, 214, 116))
+	Shapes.box(folder, "Floor", Vector3.new(size + 120, 4, size + 120), Vector3.new(0, -2, 0), rgb(126, 208, 104), Enum.Material.Grass)
 	Shapes.rod(folder, "Plaza", "y", 0.2, Config.Plaza * 2, Vector3.new(0, 0.08, 0), rgb(255, 224, 178))
-	Shapes.rod(folder, "PlazaRing", "y", 0.2, Config.Plaza * 2 + 3, Vector3.new(0, 0.02, 0), rgb(240, 176, 128))
+	Shapes.rod(folder, "PlazaRing", "y", 0.2, Config.Plaza * 2 + 3, Vector3.new(0, 0.02, 0), rgb(240, 150, 118))
 	Shapes.rod(folder, "PlazaInner", "y", 0.2, 22, Vector3.new(0, 0.12, 0), rgb(255, 240, 210))
+
+	-- tér: csíkos szegély, sugarasan kirakott kövek
+	for k = 1, 48 do
+		local angle = k / 48 * math.pi * 2
+		local spoke = CFrame.Angles(0, angle, 0)
+		box("PlazaEdge", Vector3.new(3.5, 0.5, 1.6), spoke * cf(0, 0.12, Config.Plaza + 0.6), if k % 2 == 0 then WHITE else Config.Colors.berry)
+		if k % 3 == 0 then
+			local tile = egg("PlazaTile", Vector3.new(2.2, 0.12, 6), spoke * cf(0, 0.2, 16), if k % 2 == 0 then rgb(255, 196, 140) else rgb(255, 214, 120))
+			tile.CastShadow = false
+		end
+	end
+	paw(cf(0, 0.24, 0), 3.4, rgb(255, 206, 150))
+
+	-- élet a füvön: világosabb foltok, virágok, fűcsomók
+	for k = 1, 46 do
+		local angle, far = k * 2.4, 32 + (k * 7.3) % 22
+		local x, z = math.cos(angle) * far, math.sin(angle) * far
+		if math.abs(x) > 9 and math.abs(z) > 9 then
+			if k % 5 == 0 then
+				disc("Lawn", cf(x, 0, z), 9 + k % 7, 0.02 + k * 0.0005, rgb(150, 224, 116), Enum.Material.Grass)
+			elseif k % 2 == 0 then
+				tuft(x, z, 0.9)
+			else
+				for petal = 0, 2 do
+					flower(x + math.cos(petal * 2.1) * 1.3, z + math.sin(petal * 2.1) * 1.3, 0.8, PETALS[k % #PETALS + 1])
+				end
+			end
+		end
+	end
+	for index, spot in { { 150, 118, -190, 1.5 }, { -170, 104, -160, 1.2 }, { -60, 136, -230, 1.7 }, { 210, 110, 40, 1.4 }, { -220, 124, 70, 1.6 }, { 70, 128, 220, 1.5 }, { -120, 108, 200, 1.2 } } do
+		cloud(spot[1], spot[2], spot[3], spot[4])
+	end
+	balloon(-88, 78, -112, Config.Colors.berry, WHITE)
+	balloon(118, 92, -84, Config.Colors.sun, rgb(255, 146, 70))
+	balloon(104, 74, 116, Config.Colors.sky, WHITE)
 
 	for turn = 0, 3 do
 		local side = CFrame.Angles(0, math.rad(turn * 90), 0)
 		Shapes.block(folder, "EdgeHull", Vector3.new(size + 8, 60, 4), side * cf(0, 30, Config.Edge + 2), WHITE, nil, true)
-		box("EdgeHedge", Vector3.new(size + 4, 7, 4), side * cf(0, 3.5, Config.Edge + 2), HEDGE)
+		hedge("EdgeHedge", Vector3.new(size + 4, 7, 4), side * cf(0, 0, Config.Edge + 2), 9)
 		-- dombok a háttérben
 		for k = -1, 1 do
-			egg("Hill", Vector3.new(110, 46, 60), side * cf(k * 80, -4, Config.Edge + 42), rgb(150 + k * 10, 222, 134))
+			egg("Hill", Vector3.new(110, 46, 60), side * cf(k * 80, -4, Config.Edge + 42), rgb(146 + k * 10, 220, 118), Enum.Material.Grass)
+			for pine = -1, 1 do
+				local top = (side * cf(k * 80 + pine * 17, 0, Config.Edge + 36 + math.abs(pine) * 4)).Position
+				Shapes.egg(folder, "FarPine", Vector3.new(9, 15, 9), top + Vector3.new(0, 23 - math.abs(pine) * 2, 0), rgb(76, 172, 112))
+				Shapes.egg(folder, "FarPine", Vector3.new(6, 11, 6), top + Vector3.new(0, 30 - math.abs(pine) * 2, 0), rgb(98, 190, 122))
+			end
 		end
 		-- a sarok házai és fái
 		house(turn * 3 + 1, side * cf(58, 0, 58) * CFrame.Angles(0, math.rad(45), 0), 11)
@@ -1554,7 +1880,28 @@ function Map.build()
 		house(turn * 3 + 3, side * cf(56, 0, 92) * CFrame.Angles(0, math.rad(90), 0), 12)
 		for index, spot in { { 88, 84, 1.3 }, { 40, 72, 0.9 }, { 74, 40, 0.9 }, { 74, 98, 1 }, { 100, 70, 0.9 } } do
 			local place = (side * cf(spot[1], 0, spot[2])).Position
-			tree(place.X, place.Z, spot[3], if index % 2 == 0 then rgb(108, 202, 104) else rgb(255, 170, 200))
+			tree(place.X, place.Z, spot[3], if index == 1 or index == 4 then "pine" elseif index % 2 == 0 then "leafy" else "blossom")
+		end
+		for index, spot in { { 70, 70 }, { 77, 62 }, { 62, 78 }, { 98, 98 }, { 46, 100 }, { 100, 44 }, { 80, 96 }, { 44, 60 }, { 60, 44 } } do
+			local place = (side * cf(spot[1], 0, spot[2])).Position
+			if index % 2 == 0 then
+				bush(place.X, place.Z, 1.1, true)
+			else
+				for petal = 0, 4 do
+					flower(place.X + math.cos(petal * 1.26) * 1.8, place.Z + math.sin(petal * 1.26) * 1.8, 1, PETALS[(index + petal % 2) % #PETALS + 1])
+				end
+				tuft(place.X, place.Z, 1.2)
+			end
+		end
+		-- lámpák, köztük zászlófüzér
+		local from, to = side * cf(35, 0, 51), side * cf(51, 0, 35)
+		lamp(from)
+		lamp(to)
+		for k = 1, 9 do
+			local share = k / 10
+			local spot = from.Position + (to.Position - from.Position) * share + Vector3.new(0, 9 - math.sin(share * math.pi) * 2.2, 0)
+			local flag = Shapes.wedge(folder, "Flag", Vector3.new(0.12, 1.5, 1.3), CFrame.new(spot) * side * CFrame.Angles(0, math.rad(135), 0) * CFrame.Angles(math.rad(180), 0, 0), PETALS[k % #PETALS + 1])
+			flag.CastShadow = false
 		end
 	end
 
@@ -1567,6 +1914,7 @@ function Map.build()
 	spawn.CFrame = cf(0, 0.1, 30)
 	spawn.Color = Config.Colors.sky
 	spawn.Material = Enum.Material.SmoothPlastic
+	paw(cf(0, 0.36, 30), 1.2, WHITE)
 	spawn.TopSurface = Enum.SurfaceType.Smooth
 	spawn.Parent = folder
 
@@ -2122,10 +2470,10 @@ local function rebuild(species: string)
 	end
 	shownSpecies = species
 	rig = Rig.new(species, view)
-	rig.crumbs = particles(rig.pieces[14].part, "Crumbs", 0, Color3.fromRGB(255, 224, 150), 0.6, 9)
-	rig.smoke = particles(rig.pieces[1].part, "Smoke", 0, Color3.fromRGB(255, 255, 255), 9, 14, "rbxasset://textures/particles/smoke_main.dds")
+	rig.crumbs = particles(rig.named.Mouth, "Crumbs", 0, Color3.fromRGB(255, 224, 150), 0.6, 9)
+	rig.smoke = particles(rig.named.Body, "Smoke", 0, Color3.fromRGB(255, 255, 255), 9, 14, "rbxasset://textures/particles/smoke_main.dds")
 	if rig.palette.sparkle then
-		particles(rig.pieces[1].part, "Sparkle", 14, rig.palette.sparkle, 0.9, 3)
+		particles(rig.named.Body, "Sparkle", 14, rig.palette.sparkle, 0.9, 3)
 	end
 end
 
@@ -2174,6 +2522,125 @@ local function moveFood(now: number)
 end
 
 -------------------------------------------------------------------------------
+-- Látványos pillanatok: konfetti, lökéshullám, por
+-------------------------------------------------------------------------------
+
+local party = Shapes.deco(view, "Party", Vector3.new(1, 1, 1), Vector3.new(0, 3, 0), Color3.fromRGB(255, 255, 255))
+party.Transparency = 1
+local confetti = {}
+for index, color in { Config.Colors.berry, Config.Colors.sun, Config.Colors.sky, Config.Colors.leaf } do
+	local emitter = particles(party, "Confetti", 0, color, 1.1, 60)
+	emitter.Lifetime = NumberRange.new(1.4, 2.6)
+	emitter.Acceleration = Vector3.new(0, -34, 0)
+	emitter.LightEmission = 0.2
+	confetti[index] = emitter
+end
+local dust = particles(party, "Dust", 0, Color3.fromRGB(255, 244, 220), 5, 16, "rbxasset://textures/particles/smoke_main.dds")
+dust.LightEmission = 0.1
+
+local waves = {}
+local function shockwave(color: Color3, reach: number)
+	local part = Shapes.rod(view, "Wave", "y", 0.3, 1, Vector3.new(0, 0.5, 0), color, Enum.Material.Neon)
+	table.insert(waves, { part = part, at = os.clock(), reach = reach })
+end
+
+local function moveWaves(now: number)
+	for index = #waves, 1, -1 do
+		local wave = waves[index]
+		local share = (now - wave.at) / 0.8
+		if share >= 1 then
+			wave.part:Destroy()
+			table.remove(waves, index)
+		else
+			local across = wave.reach * 2 * math.sqrt(share)
+			wave.part.Size = Vector3.new(0.3, across, across)
+			wave.part.Transparency = 0.45 + 0.55 * share
+		end
+	end
+end
+
+local function celebrate(count: number)
+	party.CFrame = CFrame.new(0, height * 0.8 + 2, 0)
+	for _, emitter in confetti do
+		emitter:Emit(count)
+	end
+end
+
+local lastStage = workspace:GetAttribute("Stage") or 1
+workspace:GetAttributeChangedSignal("Stage"):Connect(function()
+	local stage = workspace:GetAttribute("Stage") or 1
+	if stage > lastStage then
+		celebrate(28)
+		shockwave(Config.Colors.sun, 34)
+		bounceSpeed = 4
+	end
+	lastStage = stage
+end)
+
+local blown, landed = 0, 0 -- melyik eseménynél volt már hullám
+local function flourish(mode: string, elapsed: number, spot: Vector3)
+	local started = workspace:GetAttribute("ModeAt") or 0
+	if (mode == "Burp" or mode == "Yawn") and elapsed > Motion.BlowAt and blown ~= started then
+		blown = started
+		shockwave(if mode == "Burp" then Config.Colors.leaf else Config.Colors.sky, Motion.radius(height) + 24)
+	elseif mode == "Arrive" and elapsed > 0.9 and landed ~= started then
+		landed = started
+		celebrate(20)
+		shockwave(Config.Colors.sun, 24)
+	end
+	local rolling = mode == "Roll" and elapsed > Motion.RollWarn
+	dust.Rate = if rolling then 40 else 0
+	if rolling then
+		party.CFrame = CFrame.new(spot.X, 1, spot.Z)
+	end
+end
+
+-- A közeli ételek lebegnek és forognak. Csak ezen a gépen mozognak, a szerver nem tud róla.
+local foodFolder = map:WaitForChild("Foods", 60)
+local known, floating = {}, {} -- modell -> { pieces, center, phase }; a known minden eddig látottat megjegyez
+local function refreshFloating()
+	local root = rootOf(me)
+	local here = if root then root.Position else Vector3.new(0, 0, 0)
+	local kept, count = {}, 0
+	for model in table.clone(known) do
+		if not model.Parent then
+			known[model] = nil
+		end
+	end
+	for _, model in foodFolder:GetChildren() do
+		local parts = model:GetChildren()
+		local center = model:GetAttribute("At")
+		if count < 26 and center and (center - here).Magnitude < 50 then
+			local item = known[model]
+			if not item then
+				item = { pieces = {}, center = center, phase = math.random() * 6 }
+				for index, part in parts do
+					item.pieces[index] = { part = part, offset = CFrame.new(-center) * part.CFrame }
+				end
+				known[model] = item
+			end
+			kept[model] = item
+			count += 1
+		end
+	end
+	floating = kept
+end
+task.spawn(function()
+	while true do
+		refreshFloating()
+		task.wait(0.4)
+	end
+end)
+
+local function moveFloating(now: number)
+	for model, item in floating do
+		if model.Parent then
+			FoodLook.move(item, CFrame.new(item.center + Vector3.new(0, 0.3 + math.sin(now * 3 + item.phase) * 0.3, 0)) * CFrame.Angles(0, now * 1.6 + item.phase, 0))
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
 -- Kis segítők: a gazdájuk mögött futnak
 -------------------------------------------------------------------------------
 
@@ -2209,7 +2676,7 @@ local function moveHelpers(now: number, dt: number)
 					helper.yaw = math.atan2(-away.X, -away.Z)
 					hop = math.abs(math.sin(now * 13 + index)) * 0.5
 				end
-				Rig.pose(helper.rig, CFrame.new(helper.spot.X, hop, helper.spot.Z) * CFrame.Angles(0, helper.yaw, 0), 1.7, { wide = 1, tall = 1, mouth = 0, eyes = 1, cheeks = 0, wave = 0 })
+				Rig.pose(helper.rig, CFrame.new(helper.spot.X, hop, helper.spot.Z) * CFrame.Angles(0, helper.yaw, 0), 1.7, { wide = 1, tall = 1, mouth = 0, eyes = 1, cheeks = 0, wave = 0, brow = 0 })
 			end
 		end
 	end
@@ -2234,7 +2701,7 @@ RunService.Heartbeat:Connect(function(dt)
 		height = goal
 	end
 	if rig.palette.rainbow then
-		Rig.tint(rig, Color3.fromHSV(now * 0.12 % 1, 0.5, 1))
+		Rig.rainbow(rig, now)
 	end
 	height = near(height, goal, dt * 5)
 
@@ -2247,6 +2714,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local hungry = workspace:GetAttribute("Hungry") == true
 	local tall = 1 + math.sin(now * 2.2) * 0.015 + bounce
 	local open, puff, wave, eyes = 0, 0, 0, 1
+	local brow = if hungry then -1 elseif #flying > 0 then 1 else math.sin(now * 0.9) * 0.3
 	if now > blinkAt then
 		eyes = 0.08
 		if now > blinkAt + 0.13 then
@@ -2329,7 +2797,7 @@ RunService.Heartbeat:Connect(function(dt)
 	-- a gurulás a test közepe körül forgat
 	local middle = CFrame.new(0, height * 0.43, 0)
 	local frame = base * CFrame.Angles(0, yaw, 0) * middle * CFrame.Angles(spin, 0, 0) * CFrame.new(0, -height * 0.43, 0)
-	Rig.pose(rig, frame, height, { wide = 1 - (tall - 1) * 0.6, tall = tall, mouth = mouth, eyes = eyes, cheeks = cheeks, wave = wave })
+	Rig.pose(rig, frame, height, { wide = 1 - (tall - 1) * 0.6, tall = tall, mouth = mouth, eyes = eyes, cheeks = cheeks, wave = wave, brow = brow })
 
 	-- tábla és buborék
 	local top = base.Position + Vector3.new(0, height * 1.12 + 2, 0)
@@ -2356,6 +2824,9 @@ RunService.Heartbeat:Connect(function(dt)
 		FoodLook.move(bubble.food, side)
 	end
 
+	flourish(mode, elapsed, base.Position)
+	moveWaves(now)
+	moveFloating(now)
 	moveFood(now)
 	moveHelpers(now, dt)
 end)
@@ -2451,6 +2922,47 @@ local function scaler(parent: Instance): UIScale
 	return scale
 end
 
+-- Színátmenet felülről lefelé, hogy a gombok domborúnak látsszanak.
+local function shine(parent: Instance, amount: number)
+	local gradient = Instance.new("UIGradient")
+	local dark = math.floor(255 * (1 - amount))
+	gradient.Color = ColorSequence.new(WHITE, Color3.fromRGB(dark, dark, dark))
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
+-- Rajzolt ikonok: lekerekített téglalapok { x, y, szélesség, magasság, sarok, szín } egy 40-es négyzetben.
+local INK, CREAM = C.ink, Color3.fromRGB(255, 244, 220)
+local FUR, PINK = Color3.fromRGB(255, 178, 84), Color3.fromRGB(255, 156, 170)
+local RED, BRONZE = Color3.fromRGB(232, 66, 56), Color3.fromRGB(222, 146, 28)
+local ICONS = {
+	hamster = {
+		{ 2, 3, 12, 12, 6, FUR }, { 26, 3, 12, 12, 6, FUR }, { 5, 6, 6, 6, 3, PINK }, { 29, 6, 6, 6, 3, PINK },
+		{ 3, 6, 34, 31, 15, FUR }, { 7, 20, 14, 13, 6, CREAM }, { 19, 20, 14, 13, 6, CREAM },
+		{ 9, 13, 6, 8, 3, INK }, { 25, 13, 6, 8, 3, INK }, { 10, 14, 2, 3, 1, WHITE }, { 26, 14, 2, 3, 1, WHITE },
+		{ 17, 20, 6, 4, 2, PINK }, { 17, 26, 3, 4, 1, WHITE }, { 20, 26, 3, 4, 1, WHITE },
+	},
+	coin = {
+		{ 2, 2, 36, 36, 18, BRONZE }, { 4, 3, 32, 32, 16, Color3.fromRGB(255, 226, 92) }, { 15, 18, 10, 9, 5, BRONZE },
+		{ 10, 12, 5, 6, 2, BRONZE }, { 17, 9, 6, 7, 3, BRONZE }, { 25, 12, 5, 6, 2, BRONZE },
+	},
+	bag = { { 13, 2, 14, 12, 6, INK }, { 16, 5, 8, 8, 4, WHITE }, { 6, 8, 28, 29, 9, C.berry }, { 6, 8, 28, 9, 5, C.sky }, { 11, 23, 18, 11, 4, C.sun }, { 18, 21, 4, 6, 2, INK } },
+	speed = { { 3, 10, 12, 4, 2, WHITE }, { 1, 18, 11, 4, 2, WHITE }, { 14, 6, 13, 22, 5, C.berry }, { 14, 18, 23, 12, 6, C.berry }, { 13, 29, 25, 5, 2, WHITE }, { 21, 14, 7, 3, 1, WHITE }, { 24, 19, 7, 3, 1, WHITE } },
+	sauce = { { 16, 1, 8, 8, 3, C.leaf }, { 13, 8, 14, 7, 3, WHITE }, { 9, 12, 22, 27, 7, RED }, { 11, 20, 18, 11, 3, CREAM }, { 17, 22, 6, 7, 3, RED } },
+	magnet = { { 5, 4, 30, 34, 15, RED }, { 14, 0, 12, 27, 6, Color3.fromRGB(176, 140, 255) }, { 5, 3, 9, 9, 1, WHITE }, { 26, 3, 9, 9, 1, WHITE } },
+}
+ICONS.helper = ICONS.hamster
+
+local function icon(id: string, parent: Instance, x: number, y: number, size: number)
+	local holder = make("Frame", "Picture", parent, Vector2.new(0, 0), UDim2.new(0, x, 0, y), UDim2.new(0, size, 0, size))
+	local k = size / 40
+	for index, piece in ICONS[id] do
+		local part = make("Frame", "Bit", holder, Vector2.new(0, 0), UDim2.new(0, piece[1] * k, 0, piece[2] * k), UDim2.new(0, piece[3] * k, 0, piece[4] * k), piece[6], math.max(1, piece[5] * k))
+		part.ZIndex = 1 + index
+	end
+	return holder
+end
+
 local LEFT, RIGHT = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
 local at, zero = UDim2.new, Vector2.new(0, 0)
 
@@ -2458,26 +2970,30 @@ local at, zero = UDim2.new, Vector2.new(0, 0)
 local bar = make("Frame", "Bar", gui, Vector2.new(0.5, 0), at(0.5, 0, 0, 14), at(0, 400, 0, 78), WHITE, 18)
 outline(bar, C.ink, 3)
 local barScale = scaler(bar)
-local sizeText = write(make("TextLabel", "Size", bar, zero, at(0, 16, 0, 4), at(0.6, 0, 0, 26)), "", 21, C.ink, LEFT)
+local sizeText = write(make("TextLabel", "Size", bar, zero, at(0, 74, 0, 4), at(0.65, -30, 0, 26)), "", 21, C.ink, LEFT)
 local dayText = write(make("TextLabel", "Day", bar, Vector2.new(1, 0), at(1, -16, 0, 4), at(0.4, 0, 0, 26)), "", 21, C.berry, RIGHT)
-local track = make("Frame", "Track", bar, zero, at(0, 14, 0, 31), at(1, -28, 0, 16), Color3.fromRGB(232, 224, 240), 8)
+local track = make("Frame", "Track", bar, zero, at(0, 74, 0, 31), at(1, -88, 0, 17), Color3.fromRGB(226, 214, 238), 8)
+outline(track, C.ink, 2)
 local fill = make("Frame", "Fill", track, zero, at(0, 0, 0, 0), at(0, 0, 1, 0), C.leaf, 8)
-local goalText = write(make("TextLabel", "Goal", bar, zero, at(0, 14, 0, 50), at(1, -28, 0, 24)), "", 18, C.ink)
+shine(fill, 0.2)
+icon("hamster", bar, 8, 8, 60)
+local goalText = write(make("TextLabel", "Goal", bar, zero, at(0, 70, 0, 51), at(1, -78, 0, 24)), "", 17, C.ink)
 
 -- Pénz, hátizsák, bolt gomb
 local coinPill = make("Frame", "Coins", gui, zero, at(0, 14, 0, 14), at(0, 128, 0, 40), C.sun, 20)
 outline(coinPill, C.ink, 3)
+shine(coinPill, 0.12)
 local coinScale = scaler(coinPill)
-local coinIcon = make("Frame", "Icon", coinPill, Vector2.new(0, 0.5), at(0, 7, 0.5, 0), at(0, 26, 0, 26), Color3.fromRGB(255, 240, 160), 13)
-outline(coinIcon, Color3.fromRGB(214, 142, 40), 2)
-local coinText = write(make("TextLabel", "Amount", coinPill, zero, at(0, 40, 0, 0), at(1, -48, 1, 0)), "0", 22, C.ink, LEFT)
+icon("coin", coinPill, 4, 4, 32)
+local coinText = write(make("TextLabel", "Amount", coinPill, zero, at(0, 42, 0, 0), at(1, -50, 1, 0)), "0", 22, C.ink, LEFT)
 
 local bagPill = make("Frame", "Bag", gui, zero, at(0, 14, 0, 62), at(0, 128, 0, 40), WHITE, 20)
 outline(bagPill, C.ink, 3)
 local bagScale = scaler(bagPill)
 local bagFill = make("Frame", "Fill", bagPill, zero, at(0, 0, 0, 0), at(0, 0, 1, 0), C.sky, 20)
 bagFill.BackgroundTransparency = 0.35
-local bagText = write(make("TextLabel", "Amount", bagPill, zero, at(0, 0, 0, 0), at(1, 0, 1, 0)), "", 19, C.ink)
+icon("bag", bagPill, 5, 4, 31).ZIndex = 2
+local bagText = write(make("TextLabel", "Amount", bagPill, zero, at(0, 42, 0, 0), at(1, -48, 1, 0)), "", 21, C.ink, LEFT)
 bagText.ZIndex = 2
 
 local starText = write(make("TextLabel", "Stars", gui, zero, at(0, 18, 0, 108), at(0, 200, 0, 24)), "", 18, WHITE, LEFT)
@@ -2485,6 +3001,8 @@ outline(starText, C.ink, 2.5, true)
 
 local shopButton = write(make("TextButton", "Shop", gui, Vector2.new(1, 0), at(1, -14, 0, 14), at(0, 112, 0, 48), C.leaf, 24), "SHOP", 24, WHITE)
 outline(shopButton, C.ink, 3)
+shine(shopButton, 0.2)
+outline(shopButton, Color3.fromRGB(44, 120, 60), 2, true)
 local shopScale = scaler(shopButton)
 local shopLabel = make("Frame", "Badge", shopButton, Vector2.new(0.5, 0.5), at(1, -8, 0, 6), at(0, 26, 0, 26), C.berry, 13)
 outline(shopLabel, C.ink, 2)
@@ -2527,21 +3045,31 @@ local panel = make("Frame", "Panel", gui, Vector2.new(0.5, 0.5), at(0.5, 0, 0.5,
 outline(panel, C.ink, 4)
 panel.Visible = false
 panel.ZIndex = 6
-local panelTitle = write(make("TextLabel", "Title", panel, zero, at(0, 18, 0, 0), at(1, -80, 0, 54)), "", 25, C.ink, LEFT)
-local close = write(make("TextButton", "Close", panel, Vector2.new(1, 0), at(1, -10, 0, 8), at(0, 40, 0, 40), C.berry, 14), "X", 22, WHITE)
-local rows = make("ScrollingFrame", "Rows", panel, zero, at(0, 12, 0, 56), at(1, -24, 1, -66))
+local header = make("Frame", "Header", panel, zero, at(0, 0, 0, 0), at(1, 0, 0, 54), C.leaf, 20)
+shine(header, 0.15)
+make("Frame", "HeaderFoot", panel, zero, at(0, 0, 0, 51), at(1, 0, 0, 3), C.ink)
+local panelTitle = write(make("TextLabel", "Title", panel, zero, at(0, 18, 0, 0), at(1, -80, 0, 52)), "", 25, WHITE, LEFT)
+outline(panelTitle, C.ink, 2.5, true)
+local close = write(make("TextButton", "Close", panel, Vector2.new(1, 0), at(1, -10, 0, 8), at(0, 36, 0, 36), C.berry, 12), "X", 22, WHITE)
+outline(close, C.ink, 2)
+local rows = make("ScrollingFrame", "Rows", panel, zero, at(0, 12, 0, 62), at(1, -24, 1, -72))
 rows.CanvasSize = at(0, 0, 0, #Config.Upgrades * ROW)
 rows.ScrollBarThickness = 5
 local ROW_COLORS = { C.berry, C.sky, Color3.fromRGB(255, 160, 80), Color3.fromRGB(176, 140, 255), C.leaf }
 local lines = {}
 for index, upgrade in Config.Upgrades do
 	local row = make("Frame", upgrade.Id, rows, zero, at(0, 0, 0, (index - 1) * ROW), at(1, -10, 0, ROW - 6), WHITE, 14)
-	local badge = make("Frame", "Badge", row, Vector2.new(0, 0.5), at(0, 8, 0.5, 0), at(0, 40, 0, 40), ROW_COLORS[index], 12)
-	local level = write(make("TextLabel", "Level", badge, zero, at(0, 0, 0, 0), at(1, 0, 1, 0)), "", 20, WHITE)
+	local badge = make("Frame", "Badge", row, Vector2.new(0, 0.5), at(0, 7, 0.5, 0), at(0, 44, 0, 44), ROW_COLORS[index], 12)
+	shine(badge, 0.15)
+	icon(upgrade.Id, badge, 6, 5, 32)
+	local level = write(make("TextLabel", "Level", badge, Vector2.new(1, 1), at(1, 5, 1, 5), at(0, 24, 0, 18), C.ink, 9), "", 14, WHITE)
+	level.ZIndex = 20
 	write(make("TextLabel", "ItemName", row, zero, at(0, 58, 0, 5), at(1, -164, 0, 24)), upgrade.Name, 18, C.ink, LEFT)
 	local effect = write(make("TextLabel", "Effect", row, zero, at(0, 58, 0, 29), at(1, -164, 0, 20)), "", 14, Color3.fromRGB(128, 108, 150), LEFT)
 	local button = write(make("TextButton", "Buy", row, Vector2.new(1, 0.5), at(1, -8, 0.5, 0), at(0, 92, 0, 40), C.leaf, 14), "", 19, WHITE)
 	outline(button, C.ink, 2)
+	outline(button, Color3.fromRGB(70, 60, 90), 1.5, true)
+	shine(button, 0.18)
 	button.Activated:Connect(function()
 		event:FireServer("Buy", upgrade.Id)
 	end)
@@ -2598,7 +3126,7 @@ local function layout()
 	card.Position = at(0.5, 0, 0, cardY)
 	gain.TextSize = math.floor(44 * scale)
 	local space = screen.Y - inset - 16
-	panel.Size = at(0, math.min(430, screen.X - 20), 0, math.min(66 + #Config.Upgrades * ROW, space))
+	panel.Size = at(0, math.min(430, screen.X - 20), 0, math.min(72 + #Config.Upgrades * ROW, space))
 	panel.Position = at(0.5, 0, 0, inset + 8 + space / 2)
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
@@ -2669,7 +3197,7 @@ local function update()
 	goalText.TextColor3 = color
 
 	coinText.Text = Config.short(coins)
-	bagText.Text = "BAG " .. bag .. "/" .. capacity
+	bagText.Text = bag .. "/" .. capacity
 	bagFill.Size = at(math.min(1, bag / capacity), 0, 1, 0)
 	bagFill.BackgroundColor3 = if bag >= capacity then C.berry else C.sky
 	local stars = get("Stars", 0)

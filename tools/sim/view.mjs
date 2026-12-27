@@ -19,13 +19,17 @@ function draw(S, W, H) {
   const sky = L.ClockTime > 5 ? [235, 170, 165] : [10, 12, 30]; world.background = C(sky);
   if (L.FogEnd < 1000) { world.fog = new T.Fog(C(L.FogColor), L.FogStart, L.FogEnd); world.background = C(L.FogColor); }
   world.add(new T.AmbientLight(C(L.Ambient), 9 * gain));
-  if (S.people) { world.add(new T.HemisphereLight(C(L.OutdoorAmbient), C(L.Ambient), 3.2 * gain)); const sun = new T.DirectionalLight(L.ClockTime > 19 ? 0x8fa4ff : L.ClockTime > 10 && L.ClockTime < 16 ? 0xfff4e0 : 0xffb27a, L.Brightness * 1.1 * gain); sun.position.set(-90, L.ClockTime > 19 ? 90 : 42, 50); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, far: 320 }); sun.shadow.normalBias = .12; world.add(sun); }
+  // Nappali pálya (van Atmosphere): égbolt színátmenettel, erős nap, világos árnyék.
+  const day = L.kids.find((k) => k.c === "Atmosphere");
+  if (day) { world.children.forEach((x) => x.isAmbientLight && (x.intensity = .35)); const c = document.createElement("canvas"); c.width = 4; c.height = 256; const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, "#4aa3f0"); g.addColorStop(.55, "#a9dcff"); g.addColorStop(1, "#eaf7ff"); x.fillStyle = g; x.fillRect(0, 0, 4, 256); world.background = new T.CanvasTexture(c); world.background.colorSpace = T.SRGBColorSpace; world.fog = new T.Fog(0xcfeaff, 150, 700);
+    world.add(new T.HemisphereLight(0xdcebff, 0xb7c79a, 1.75)); const sun = new T.DirectionalLight(0xfff0d2, 2.5); sun.position.set(-80, 130, 90); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, far: 420 }); sun.shadow.normalBias = .15; sun.shadow.radius = 3; world.add(sun); }
+  else if (S.people) { world.add(new T.HemisphereLight(C(L.OutdoorAmbient), C(L.Ambient), 3.2 * gain)); const sun = new T.DirectionalLight(L.ClockTime > 19 ? 0x8fa4ff : L.ClockTime > 10 && L.ClockTime < 16 ? 0xfff4e0 : 0xffb27a, L.Brightness * 1.1 * gain); sun.position.set(-90, L.ClockTime > 19 ? 90 : 42, 50); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, far: 320 }); sun.shadow.normalBias = .12; world.add(sun); }
   const lights = [], textures = {};
   const grain = (m) => textures[m] ??= (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 128, 128); let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
     for (let i = 0; i < 500; i++) { x.fillStyle = `rgba(0,0,0,${rnd() * 0.09})`; if (/Wood/.test(m)) x.fillRect(rnd() * 128, rnd() * 128, 30 + rnd() * 60, 1); else x.fillRect(rnd() * 128, rnd() * 128, 2, 2); }
     if (m === "WoodPlanks") { x.fillStyle = "rgba(0,0,0,.3)"; for (let i = 0; i < 4; i++) x.fillRect(0, i * 32, 128, 1.5); } const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t; })();
   const wedge = () => { const s = new T.Shape([[-.5, -.5], [.5, -.5], [.5, .5]].map((p) => new T.Vector2(...p))); const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -.5); g.rotateY(-Math.PI / 2); return g; };
-  const G = { box: new T.BoxGeometry(), ball: new T.SphereGeometry(.5, 24, 16), cyl: new T.CylinderGeometry(.5, .5, 1, 28).rotateZ(Math.PI / 2), wedge: wedge(), headcyl: new T.CylinderGeometry(.5, .5, 1, 28) };
+  const G = { box: new T.BoxGeometry(), ball: new T.SphereGeometry(.5, day ? 32 : 24, day ? 22 : 16), cyl: new T.CylinderGeometry(.5, .5, 1, 28).rotateZ(Math.PI / 2), wedge: wedge(), headcyl: new T.CylinderGeometry(.5, .5, 1, 28) };
   let parts = 0;
   const add = (function add(i, up) {
     if (i.c === "BillboardGui") { const t = i.kids.find((k) => k.Text); if (!t) return; const c = document.createElement("canvas"); c.width = 560; c.height = 280; const x = c.getContext("2d"); x.font = `800 ${Math.min(220, 860 / t.Text.length)}px Arial`; x.textAlign = "center"; x.textBaseline = "middle"; x.lineWidth = 16; x.strokeText(t.Text, 280, 140); x.fillStyle = "#fff"; x.fillText(t.Text, 280, 140);
@@ -41,7 +45,7 @@ function draw(S, W, H) {
       if (i.Transparency < 1) {
         const c = i.Color ? C(i.Color) : new T.Color(.6, .6, .6), m = i.Material, neon = m === "Neon";
         const mat = neon ? new T.MeshBasicMaterial({ color: c }) : new T.MeshStandardMaterial({ color: c, roughness: m === "Metal" || m === "Glass" ? .35 : .85, metalness: m === "Metal" ? .4 : 0 });
-        if (/Wood|Fabric|Concrete|Grass|Carpet/.test(m ?? "")) { const t = grain(m).clone(); const k = [...s].sort((a, b) => b - a); t.repeat.set(k[0] / 8, k[1] / 8); mat.map = t; }
+        if (/Wood|Fabric|Concrete|Grass|Carpet|Ground|Shingles/.test(m ?? "")) { const t = grain(m).clone(); const k = [...s].sort((a, b) => b - a); t.repeat.set(k[0] / 8, k[1] / 8); mat.map = t; }
         if (i.Transparency > 0) { mat.transparent = true; mat.opacity = 1 - i.Transparency; }
         const o = new T.Mesh(G[g], mat); const [x, y, z, ...r] = i.CFrame; const b = new T.Matrix4().set(r[0], r[1], r[2], x, r[3], r[4], r[5], y, r[6], r[7], r[8], z, 0, 0, 0, 1);
         o.matrix = b.multiply(new T.Matrix4().makeScale(...s)); o.matrixAutoUpdate = false; o.castShadow = !neon && i.CastShadow && !i.Transparency; o.receiveShadow = true; world.add(o);

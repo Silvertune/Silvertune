@@ -86,10 +86,10 @@ local function rebuild(species: string)
 	end
 	shownSpecies = species
 	rig = Rig.new(species, view)
-	rig.crumbs = particles(rig.pieces[14].part, "Crumbs", 0, Color3.fromRGB(255, 224, 150), 0.6, 9)
-	rig.smoke = particles(rig.pieces[1].part, "Smoke", 0, Color3.fromRGB(255, 255, 255), 9, 14, "rbxasset://textures/particles/smoke_main.dds")
+	rig.crumbs = particles(rig.named.Mouth, "Crumbs", 0, Color3.fromRGB(255, 224, 150), 0.6, 9)
+	rig.smoke = particles(rig.named.Body, "Smoke", 0, Color3.fromRGB(255, 255, 255), 9, 14, "rbxasset://textures/particles/smoke_main.dds")
 	if rig.palette.sparkle then
-		particles(rig.pieces[1].part, "Sparkle", 14, rig.palette.sparkle, 0.9, 3)
+		particles(rig.named.Body, "Sparkle", 14, rig.palette.sparkle, 0.9, 3)
 	end
 end
 
@@ -138,6 +138,125 @@ local function moveFood(now: number)
 end
 
 -------------------------------------------------------------------------------
+-- Látványos pillanatok: konfetti, lökéshullám, por
+-------------------------------------------------------------------------------
+
+local party = Shapes.deco(view, "Party", Vector3.new(1, 1, 1), Vector3.new(0, 3, 0), Color3.fromRGB(255, 255, 255))
+party.Transparency = 1
+local confetti = {}
+for index, color in { Config.Colors.berry, Config.Colors.sun, Config.Colors.sky, Config.Colors.leaf } do
+	local emitter = particles(party, "Confetti", 0, color, 1.1, 60)
+	emitter.Lifetime = NumberRange.new(1.4, 2.6)
+	emitter.Acceleration = Vector3.new(0, -34, 0)
+	emitter.LightEmission = 0.2
+	confetti[index] = emitter
+end
+local dust = particles(party, "Dust", 0, Color3.fromRGB(255, 244, 220), 5, 16, "rbxasset://textures/particles/smoke_main.dds")
+dust.LightEmission = 0.1
+
+local waves = {}
+local function shockwave(color: Color3, reach: number)
+	local part = Shapes.rod(view, "Wave", "y", 0.3, 1, Vector3.new(0, 0.5, 0), color, Enum.Material.Neon)
+	table.insert(waves, { part = part, at = os.clock(), reach = reach })
+end
+
+local function moveWaves(now: number)
+	for index = #waves, 1, -1 do
+		local wave = waves[index]
+		local share = (now - wave.at) / 0.8
+		if share >= 1 then
+			wave.part:Destroy()
+			table.remove(waves, index)
+		else
+			local across = wave.reach * 2 * math.sqrt(share)
+			wave.part.Size = Vector3.new(0.3, across, across)
+			wave.part.Transparency = 0.45 + 0.55 * share
+		end
+	end
+end
+
+local function celebrate(count: number)
+	party.CFrame = CFrame.new(0, height * 0.8 + 2, 0)
+	for _, emitter in confetti do
+		emitter:Emit(count)
+	end
+end
+
+local lastStage = workspace:GetAttribute("Stage") or 1
+workspace:GetAttributeChangedSignal("Stage"):Connect(function()
+	local stage = workspace:GetAttribute("Stage") or 1
+	if stage > lastStage then
+		celebrate(28)
+		shockwave(Config.Colors.sun, 34)
+		bounceSpeed = 4
+	end
+	lastStage = stage
+end)
+
+local blown, landed = 0, 0 -- melyik eseménynél volt már hullám
+local function flourish(mode: string, elapsed: number, spot: Vector3)
+	local started = workspace:GetAttribute("ModeAt") or 0
+	if (mode == "Burp" or mode == "Yawn") and elapsed > Motion.BlowAt and blown ~= started then
+		blown = started
+		shockwave(if mode == "Burp" then Config.Colors.leaf else Config.Colors.sky, Motion.radius(height) + 24)
+	elseif mode == "Arrive" and elapsed > 0.9 and landed ~= started then
+		landed = started
+		celebrate(20)
+		shockwave(Config.Colors.sun, 24)
+	end
+	local rolling = mode == "Roll" and elapsed > Motion.RollWarn
+	dust.Rate = if rolling then 40 else 0
+	if rolling then
+		party.CFrame = CFrame.new(spot.X, 1, spot.Z)
+	end
+end
+
+-- A közeli ételek lebegnek és forognak. Csak ezen a gépen mozognak, a szerver nem tud róla.
+local foodFolder = map:WaitForChild("Foods", 60)
+local known, floating = {}, {} -- modell -> { pieces, center, phase }; a known minden eddig látottat megjegyez
+local function refreshFloating()
+	local root = rootOf(me)
+	local here = if root then root.Position else Vector3.new(0, 0, 0)
+	local kept, count = {}, 0
+	for model in table.clone(known) do
+		if not model.Parent then
+			known[model] = nil
+		end
+	end
+	for _, model in foodFolder:GetChildren() do
+		local parts = model:GetChildren()
+		local center = model:GetAttribute("At")
+		if count < 26 and center and (center - here).Magnitude < 50 then
+			local item = known[model]
+			if not item then
+				item = { pieces = {}, center = center, phase = math.random() * 6 }
+				for index, part in parts do
+					item.pieces[index] = { part = part, offset = CFrame.new(-center) * part.CFrame }
+				end
+				known[model] = item
+			end
+			kept[model] = item
+			count += 1
+		end
+	end
+	floating = kept
+end
+task.spawn(function()
+	while true do
+		refreshFloating()
+		task.wait(0.4)
+	end
+end)
+
+local function moveFloating(now: number)
+	for model, item in floating do
+		if model.Parent then
+			FoodLook.move(item, CFrame.new(item.center + Vector3.new(0, 0.3 + math.sin(now * 3 + item.phase) * 0.3, 0)) * CFrame.Angles(0, now * 1.6 + item.phase, 0))
+		end
+	end
+end
+
+-------------------------------------------------------------------------------
 -- Kis segítők: a gazdájuk mögött futnak
 -------------------------------------------------------------------------------
 
@@ -173,7 +292,7 @@ local function moveHelpers(now: number, dt: number)
 					helper.yaw = math.atan2(-away.X, -away.Z)
 					hop = math.abs(math.sin(now * 13 + index)) * 0.5
 				end
-				Rig.pose(helper.rig, CFrame.new(helper.spot.X, hop, helper.spot.Z) * CFrame.Angles(0, helper.yaw, 0), 1.7, { wide = 1, tall = 1, mouth = 0, eyes = 1, cheeks = 0, wave = 0 })
+				Rig.pose(helper.rig, CFrame.new(helper.spot.X, hop, helper.spot.Z) * CFrame.Angles(0, helper.yaw, 0), 1.7, { wide = 1, tall = 1, mouth = 0, eyes = 1, cheeks = 0, wave = 0, brow = 0 })
 			end
 		end
 	end
@@ -198,7 +317,7 @@ RunService.Heartbeat:Connect(function(dt)
 		height = goal
 	end
 	if rig.palette.rainbow then
-		Rig.tint(rig, Color3.fromHSV(now * 0.12 % 1, 0.5, 1))
+		Rig.rainbow(rig, now)
 	end
 	height = near(height, goal, dt * 5)
 
@@ -211,6 +330,7 @@ RunService.Heartbeat:Connect(function(dt)
 	local hungry = workspace:GetAttribute("Hungry") == true
 	local tall = 1 + math.sin(now * 2.2) * 0.015 + bounce
 	local open, puff, wave, eyes = 0, 0, 0, 1
+	local brow = if hungry then -1 elseif #flying > 0 then 1 else math.sin(now * 0.9) * 0.3
 	if now > blinkAt then
 		eyes = 0.08
 		if now > blinkAt + 0.13 then
@@ -293,7 +413,7 @@ RunService.Heartbeat:Connect(function(dt)
 	-- a gurulás a test közepe körül forgat
 	local middle = CFrame.new(0, height * 0.43, 0)
 	local frame = base * CFrame.Angles(0, yaw, 0) * middle * CFrame.Angles(spin, 0, 0) * CFrame.new(0, -height * 0.43, 0)
-	Rig.pose(rig, frame, height, { wide = 1 - (tall - 1) * 0.6, tall = tall, mouth = mouth, eyes = eyes, cheeks = cheeks, wave = wave })
+	Rig.pose(rig, frame, height, { wide = 1 - (tall - 1) * 0.6, tall = tall, mouth = mouth, eyes = eyes, cheeks = cheeks, wave = wave, brow = brow })
 
 	-- tábla és buborék
 	local top = base.Position + Vector3.new(0, height * 1.12 + 2, 0)
@@ -320,6 +440,9 @@ RunService.Heartbeat:Connect(function(dt)
 		FoodLook.move(bubble.food, side)
 	end
 
+	flourish(mode, elapsed, base.Position)
+	moveWaves(now)
+	moveFloating(now)
 	moveFood(now)
 	moveHelpers(now, dt)
 end)

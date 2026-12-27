@@ -1,7 +1,7 @@
-# YouTube-csatornák: „Ebben a városban”
+# YouTube-csatornák: Noobfalva és Noobsbury
 
 Két csatorna, ugyanaz a világ: egy magyar és egy angol. **Egyik sem említi a játékot**, sem a képeken, sem a szövegekben.
-Most csak nézőket és feliratkozókat gyűjtenek.
+Most csak nézőket és feliratkozókat gyűjtenek. Minden videó úgy kezdődik: „Ebben a városban…”, és a borítón is ez áll, mint a sorozat címe.
 
 A csatornát csak te tudod létrehozni, mert a te Google-fiókod kell hozzá. Csatornánként nagyjából öt perc.
 
@@ -17,8 +17,8 @@ A kezelőnév (handle) legyen a táblázat szerinti. Ha foglalt, próbáld a má
 
 | | Magyar | Angol |
 |---|---|---|
-| Név | `Ebben a városban` | `Ebben a városban - In This Town` |
-| Kezelőnév | `@ebbenavarosban.hu` vagy `@ebbenavarosban.tortenetek` | `@inthistown.rules` vagy `@inthistown.rule` |
+| Név | `Noobfalva` | `Noobsbury` |
+| Kezelőnév | `@noobfalva` vagy `@noobfalva.hu` | `@noobsbury` vagy `@noobsbury.town` |
 | Profilkép | `town/art/channel/avatarhu.jpg` | `town/art/channel/avataren.jpg` |
 | Borító | `town/art/channel/bannerhu.jpg` | `town/art/channel/banneren.jpg` |
 | Ország / nyelv | Magyarország / magyar | hagyd üresen / English |
@@ -26,7 +26,7 @@ A kezelőnév (handle) legyen a táblázat szerinti. Ha foglalt, próbáld a má
 **Magyar leírás:**
 
 ```text
-Ebben a városban mindenre van egy szabály.
+Üdv Noobfalván! Ebben a városban mindenre van egy szabály.
 Ne nézz fel. Mindig integess vissza. És este számold meg a szomszédokat.
 
 Rövid, furcsa történetek egy városból, ahol semmi sem az, aminek látszik.
@@ -36,7 +36,7 @@ Te melyik szabályt szegnéd meg először? Írd meg, és lehet, hogy abból les
 **Angol leírás:**
 
 ```text
-In this town, there's a rule for everything.
+Welcome to Noobsbury! In this town, there's a rule for everything.
 Don't look up. Always wave back. And count the neighbours every night.
 
 Short, strange stories from a town where nothing is what it seems.

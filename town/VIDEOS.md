@@ -1,8 +1,9 @@
-# Wrongwick: az első 5 videó
+# Wrongwick: videók
 
 Mindegyik álló kép (9:16), 20–35 másodperc. **Say** = amit a mesélő mond, **Show** = ami látszik.
 A magyar sor csak neked segít, a videóba nem kell.
 
+Kész klipek: az alábbi öt (`wrongwick-1`–`5`) és négy újabb (`wrongwick-11`–`14`, [lentebb](#négy-újabb-videó)).
 Csatornaépítő videók játékreklám nélkül: [CHANNEL.md](CHANNEL.md).
 
 **Felvétel a játékban:** Play előtt futtasd a parancssorban, így mindig a kívánt szabály jön, felirat nélkül:
@@ -39,10 +40,10 @@ Visszaállítás: ugyanez `nil` értékkel mindkettőnél.
 |---|---|---|
 | 0–2 | In this town, nobody has a shadow after 8 PM. | Sötét utca, óratorony 8 órát mutat. |
 | 2–7 | So when the lamps turn on, we stay out of the light. | Lámpák gyulladnak ki egymás után. |
-| 7–12 | My little brother forgot. He stepped under one. | Kis alak a fénykörben. |
-| 12–16 | He had a shadow. | Közelítés a földre, az árnyékra. |
+| 7–12 | My little sister forgot. She stepped under one. | Kis alak a fénykörben. |
+| 12–16 | She had a shadow. | Közelítés a földre, az árnyékra. |
 | 16–21 | The Warden doesn't run. He just brings his own light. | A Felügyelő lámpással közeledik. |
-| 21–26 | That was last week. Today my brother came home. With no shadow at all. | A kis alak az ajtóban áll. |
+| 21–26 | That was last week. Today my sister came home. With no shadow at all. | A kis alak az ajtóban áll. |
 | 26–29 | Stay in the dark. Wrongwick, on Roblox. | Óratorony, név. |
 
 **Leírás:** don't let the lamp see you 💡 #roblox #robloxhorror #inthistown
@@ -91,17 +92,31 @@ Visszaállítás: ugyanez `nil` értékkel mindkettőnél.
 
 ---
 
+## Négy újabb videó
+
+A játék későbbi részeiről szólnak. A szövegük és a képsoraik a `tools/video/shots.mjs` fájlban vannak (11–14).
+
+| Videó | Miről szól | Leírás a feltöltéshez |
+|---|---|---|
+| `wrongwick-14`: Level three | Keresd meg, ki nem ember. A Felügyelő végig ott áll a háttérben. | did you see him the first time? 👀 (animated trailer) #roblox #robloxhorror #inthistown |
+| `wrongwick-11`: Ten rules | A tíz szabály, egyenként két másodpercben. Régen tizenegy volt. | which rule gets you first? 🔔 (animated trailer) #roblox #robloxhorror #inthistown |
+| `wrongwick-12`: It's my turn | Minden reggel más a Felügyelő. Ma te. (A játékban legalább 3 játékos kell hozzá.) | would you catch your friends? 🎩 (animated trailer) #roblox #robloxhorror #inthistown |
+| `wrongwick-13`: No more rules | Aki túléli, szabályt hoz. Valaki eltörli mindet. | what rule would you make? 👇 (animated trailer) #roblox #robloxhorror #inthistown |
+
+**Teljes sorrend:** 14, 1, 11, 5, 12, 2, 13, 4, 3.
+
+---
+
 ## Jó tudni
 
 - **Hang:** a saját hangod a legjobb. Ha géphangot használsz, válassz mindig ugyanazt, így felismerik a csatornát.
 - **Zene:** ne a „huss” hangot tedd alá. A TikTok üzleti hangtárából választott zene biztonságosabb.
-- **Sorrend:** 1, 5, 2, 4, 3. Az 1. és az 5. a legkönnyebben érthető hang nélkül is.
 - **Első komment tőled:** *"Which rule should the town have next?"* Ebből jönnek az új szabályok.
 - **Mérés:** írd fel naponta videónként a megtekintést, az átlagos nézési időt és az új játékosokat.
 
 ## Videóvázlatok
 
-A `tools/video/` mappa a fenti öt történetet a város saját modelljeivel, felirattal és saját hanggal videóvá
+A `tools/video/` mappa a fenti történeteket a város saját modelljeivel, felirattal és saját hanggal videóvá
 rendereli (1080x1920). A képi világ (figurák, fények, köd, égbolt) a `tools/video/stage.js` fájlban van, és szebb, mint maga a játék. Ezek **nem Robloxban készült felvételek**: tesztnek és mintának jók, a végleges videót
 érdemes a játékban felvenni, saját narrációval. A zárókép szerint a játék elérhető a Robloxon, ezért
 csak a közzététel után tedd ki őket.

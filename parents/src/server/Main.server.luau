@@ -223,6 +223,7 @@ local function giveHome(person)
 	for _, home in map.homes do
 		if not home.owner then
 			home.owner = person.player
+			home.furnish()
 			home.firstDay = Save.get(person.player, "days") == 0
 			person.home = home
 			home.sign.Text = person.player.DisplayName .. "'s House"

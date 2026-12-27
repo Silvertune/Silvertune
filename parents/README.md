@@ -38,21 +38,7 @@ A mentés csak közzétett játékban működik, Studióban minden indulás null
 
 ## Közzététel
 
-A lépések ugyanazok, mint a [Wrongwicknél](../town/PUBLISH.md), ezekkel az adatokkal:
-
-- **Name**: `Ground Your Parents!`
-- **Maximum Visitor Count**: **6** (ennyi ház van)
-- **Description**:
-
-  ```text
-  In this house, KIDS make the rules!
-
-  Mom is jumping on the couch. Dad is eating cookies before dinner. Pick the right punishment, collect stars, and when they do it AGAIN... they are GROUNDED!
-
-  Catch them sneaking out of bed at night, give them a report card, upgrade your house and let Grandpa and Uncle Bob move in. Play alone or on a street with your friends.
-  ```
-
-Ikon és borítókép még nincs: a legjobb egy valódi képernyőkép a GROUNDED! pillanatról.
+Lépésről lépésre, a bemásolható szövegekkel: [PUBLISH.md](PUBLISH.md). Az ikon és a borítóképek az `art/` mappában vannak.
 
 ## 3 videóötlet
 
@@ -74,4 +60,5 @@ Felvételhez Play előtt a parancssorba: `workspace:SetAttribute("FilmMode", tru
 - A szülők viselkedése: `src/server/Family.luau`, a mozdulataik: `src/client/Actors.client.luau`
 - Kinézet: `src/server/Decor.luau` (bútorok, kert, utca), `Figures.luau` (a család), a fények a `Main.server.luau` `LOOKS` táblájában
 - Csomagolás: `python3 tools/build_place.py GroundYourParents`
+- Ikon és borítóképek újra: `tools/sim/parents_art.mjs`
 - Próba botokkal: `tools/sim/parents.sh`

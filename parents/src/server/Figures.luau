@@ -54,6 +54,7 @@ local function attach(model, base, name: string, size: Vector3, frame: CFrame, c
 	part.CanTouch = false
 	part.CanQuery = false
 	part.Massless = true
+	part.CastShadow = math.max(size.X, size.Y, size.Z) > 1.1
 	part.CFrame = base.CFrame * frame
 	part.Parent = model
 	if mesh then

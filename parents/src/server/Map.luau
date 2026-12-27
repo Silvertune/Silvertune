@@ -149,17 +149,37 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	local plate = deco("GroundedSign", v3(6.6, 1.9, 0.4), 7.1, 9, -2, rgb(226, 40, 52), nil, FRONT)
 	local plateText = write(plate, "", 40, WHITE)
 
-	Decor.house({
-		deco = deco,
+	-- Az apró díszek külön mappában vannak: csak akkor készülnek el, ha valaki beköltözik, árnyékot nem
+	-- vetnek, és telefonon a távoli házakét a játékos gépe elrejti (Detail.client).
+	local detail = nil
+	local kit = {
+		deco = function(name, size, px, py, pz, color, material, rotation)
+			return deco(name, size, px, py, pz, color, material, rotation, detail)
+		end,
 		egg = function(name, size, px, py, pz, color, material, rotation)
-			local part = Shapes.egg(model, name, size, at(px, py, pz), color, material)
+			local part = Shapes.egg(detail, name, size, at(px, py, pz), color, material)
 			part.CFrame = frame * CFrame.new(px, py, pz) * (rotation or CFrame.new(0, 0, 0))
 			return part
 		end,
 		rod = function(name, axis, length, diameter, px, py, pz, color, material)
-			return Shapes.rod(model, name, axis, length, diameter, at(px, py, pz), color, material)
+			return Shapes.rod(detail, name, axis, length, diameter, at(px, py, pz), color, material)
 		end,
-	}, paint)
+	}
+	model:SetAttribute("Center", frame.Position)
+	function home.furnish()
+		if detail then
+			return
+		end
+		detail = Instance.new("Folder")
+		detail.Name = "Detail"
+		Decor.house(kit, paint)
+		for _, part in detail:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CastShadow = false
+			end
+		end
+		detail.Parent = model
+	end
 
 	-- Előkert: ösvény, kerítés, postaláda, kezdőhely
 	deco("Path", v3(7, 0.16, 18), 0, 0.04, 24, rgb(240, 222, 190))

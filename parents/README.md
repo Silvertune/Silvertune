@@ -64,5 +64,6 @@ Felvételhez Play előtt a parancssorba: `workspace:SetAttribute("FilmMode", tru
 
 - Hangolás és szövegek: `src/shared/Config.luau`, a bolt: `src/shared/Upgrades.luau`
 - A szülők viselkedése: `src/server/Family.luau`, a mozdulataik: `src/client/Actors.client.luau`
+- Kinézet: `src/server/Decor.luau` (bútorok, kert, utca), `Figures.luau` (a család), a fények a `Main.server.luau` `LOOKS` táblájában
 - Csomagolás: `python3 tools/build_place.py GroundYourParents`
 - Próba botokkal: `tools/sim/parents.sh`

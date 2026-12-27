@@ -3,6 +3,7 @@
 -- Minden háznak saját helyi koordinátái vannak: a közepe a padló közepe, +Z az utca felé néz.
 
 local Shapes = require(script.Parent:WaitForChild("Shapes"))
+local Decor = require(script.Parent:WaitForChild("Decor"))
 
 local Map = {}
 
@@ -49,6 +50,11 @@ local function tree(parent, x: number, z: number, size: number)
 	Shapes.box(parent, "Trunk", v3(1.4, 6 * size, 1.4), v3(x, 3 * size, z), rgb(150, 104, 72))
 	Shapes.egg(parent, "Leaves", v3(8, 7, 8) * size, v3(x, 8 * size, z), rgb(98, 190, 96))
 	Shapes.egg(parent, "Leaves", v3(5.5, 5, 5.5) * size, v3(x + 1.6, 10.4 * size, z + 1), rgb(124, 210, 108))
+	Shapes.egg(parent, "Leaves", v3(5, 4.4, 5) * size, v3(x - 2.6 * size, 8.8 * size, z + 1.4), rgb(110, 200, 100))
+	for apple = 0, 4 do
+		local angle = apple * 1.3
+		Shapes.egg(parent, "Apple", v3(0.9, 0.9, 0.9), v3(x + math.cos(angle) * 3.7 * size, (7.2 + apple % 3) * size, z + math.sin(angle) * 3.7 * size), rgb(240, 74, 74))
+	end
 end
 
 local function buildHome(folder, index: number, x: number, z: number, turn: number)
@@ -90,7 +96,7 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 		deco("Window", v3(3.4, 4, 0.3), side * -1.4, 7.6, -14.9, rgb(190, 232, 255))
 	end
 	deco("WindowSill", v3(7, 0.4, 0.8), 0, 5.4, -14.7, WHITE)
-	deco("Chimney", v3(2.6, 7, 2.6), 13, 17.5, -16, rgb(196, 104, 88))
+	deco("Chimney", v3(2.6, 7, 2.6), 13, 17.5, -16, rgb(196, 104, 88), Enum.Material.Brick)
 
 	-- Névtábla az oromfalon: az utcáról is látszik, és nem takarja el a szobákat
 	local board = deco("Board", v3(17, 3.6, 0.6), 0, 12.6, -14.6, paint.roof, nil, FRONT)
@@ -111,11 +117,10 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	deco("Tv", v3(0.5, 4.2, 7.4), -19.4, 4, 5, INK)
 	deco("Screen", v3(0.2, 3.6, 6.8), -19.1, 4, 5, rgb(120, 214, 255), NEON)
 	Shapes.egg(model, "Beanbag", v3(4.4, 2.6, 4.4), at(-14, 0.9, 5), rgb(255, 120, 150))
-	deco("Rug", v3(9, 0.12, 10), -13.5, 0.14, 5, rgb(120, 206, 196))
-	solid("Couch", v3(3.6, 1.8, 9), -7.8, 0.9, 5, rgb(240, 98, 90))
-	solid("CouchBack", v3(1.1, 3.8, 9), -5.6, 1.9, 5, rgb(214, 78, 74))
+	solid("Couch", v3(3.6, 1.8, 9), -7.8, 0.9, 5, rgb(232, 88, 82), Enum.Material.Fabric)
+	solid("CouchBack", v3(1.1, 3.8, 9), -5.6, 1.9, 5, rgb(208, 72, 72), Enum.Material.Fabric)
 	for _, side in { -1, 1 } do
-		deco("CouchArm", v3(3.8, 2.6, 1), -7.7, 1.3, 5 + side * 4.7, rgb(214, 78, 74))
+		deco("CouchArm", v3(3.8, 2.6, 1), -7.7, 1.3, 5 + side * 4.7, rgb(208, 72, 72), Enum.Material.Fabric)
 	end
 	-- Rajzolós fal és hangfal
 	deco("Canvas", v3(0.2, 5.6, 11), 19.9, 4, 6, rgb(255, 252, 244))
@@ -128,10 +133,10 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	solid("RoomWall", v3(0.8, 3.4, 13), 3.9, 1.7, -8.5, rgb(170, 150, 226))
 	solid("RoomWall", v3(10, 3.4, 0.8), 15, 1.7, -2, rgb(170, 150, 226))
 	solid("Bed", v3(14.6, 1.8, 7), 12.4, 0.9, -11.4, rgb(255, 246, 236))
-	deco("Blanket", v3(14.8, 0.5, 3.6), 12.4, 1.75, -9.6, rgb(96, 150, 236))
+	deco("Blanket", v3(14.8, 0.5, 3.6), 12.4, 1.75, -9.6, rgb(96, 150, 236), Enum.Material.Fabric)
 	deco("Headboard", v3(15, 4, 0.5), 12.4, 2, -14.7, WOOD)
 	for place = 1, 4 do
-		deco("Pillow", v3(2.8, 0.6, 1.8), 3.6 + place * 3.5, 2, -13.6, WHITE)
+		Shapes.egg(model, "Pillow", v3(3, 1, 2), at(3.6 + place * 3.5, 2.1, -13.6), WHITE)
 	end
 	-- Ajtókeret a táblával. Az ajtó egy babakapu, hogy a duzzogó szülő kilátsszon mögüle; csak látvány, nem állja el az utat
 	for _, px in { 4.2, 10 } do
@@ -143,6 +148,18 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	local doorOpen = frame * CFrame.new(4.5, 1.7, -4.8) * CFrame.Angles(0, math.rad(90), 0)
 	local plate = deco("GroundedSign", v3(6.6, 1.9, 0.4), 7.1, 9, -2, rgb(226, 40, 52), nil, FRONT)
 	local plateText = write(plate, "", 40, WHITE)
+
+	Decor.house({
+		deco = deco,
+		egg = function(name, size, px, py, pz, color, material, rotation)
+			local part = Shapes.egg(model, name, size, at(px, py, pz), color, material)
+			part.CFrame = frame * CFrame.new(px, py, pz) * (rotation or CFrame.new(0, 0, 0))
+			return part
+		end,
+		rod = function(name, axis, length, diameter, px, py, pz, color, material)
+			return Shapes.rod(model, name, axis, length, diameter, at(px, py, pz), color, material)
+		end,
+	}, paint)
 
 	-- Előkert: ösvény, kerítés, postaláda, kezdőhely
 	deco("Path", v3(7, 0.16, 18), 0, 0.04, 24, rgb(240, 222, 190))
@@ -312,8 +329,8 @@ end
 function Map.build(parent: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Map"
-	Shapes.box(folder, "Ground", v3(400, 2, 400), v3(0, -1, 0), rgb(134, 214, 108), GRASS)
-	Shapes.deco(folder, "Road", v3(400, 0.1, 11), v3(0, 0.03, 0), rgb(108, 108, 126))
+	Shapes.box(folder, "Ground", v3(400, 2, 400), v3(0, -1, 0), rgb(116, 200, 96), GRASS)
+	Shapes.deco(folder, "Road", v3(400, 0.1, 11), v3(0, 0.03, 0), rgb(98, 98, 120), Enum.Material.Asphalt)
 	for _, side in { -1, 1 } do
 		Shapes.deco(folder, "Sidewalk", v3(400, 0.2, 3.4), v3(0, 0.05, side * 7.2), rgb(228, 222, 214))
 	end
@@ -325,6 +342,7 @@ function Map.build(parent: Instance)
 		local north = index <= 3
 		homes[index] = buildHome(folder, index, ((index - 1) % 3 - 1) * 50, if north then -42 else 42, if north then 0 else math.pi)
 	end
+	local lights = Decor.street(folder)
 	-- Fák, dombok a háttérben; láthatatlan fal a pálya szélén
 	for _, x in { -76, -25, 25, 76 } do
 		tree(folder, x, -30, 1)
@@ -344,7 +362,7 @@ function Map.build(parent: Instance)
 	actors.Name = "Actors"
 	actors.Parent = folder
 	folder.Parent = parent
-	return { folder = folder, homes = homes, actors = actors }
+	return { folder = folder, homes = homes, actors = actors, lights = lights }
 end
 
 return Map

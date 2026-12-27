@@ -56,6 +56,13 @@ local function write(object, text: string, size: number, color: Color3)
 	return object
 end
 
+local function shade(parent: Instance)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(WHITE, Color3.fromRGB(210, 204, 224))
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
 local function border(parent: Instance, thickness: number)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = INK
@@ -68,6 +75,7 @@ local open = make("TextButton", "Open", UDim2.new(0, 16, 1, -72), UDim2.new(0, 1
 open.AnchorPoint = Vector2.new(0, 1)
 write(open, "🛒 SHOP", 20, INK)
 border(open, 3)
+shade(open)
 
 local panel = make("Frame", "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0, 440, 0, 440), WHITE, 20, gui)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -91,6 +99,7 @@ for index, item in Upgrades do
 	info.TextXAlignment = Enum.TextXAlignment.Left
 	info.TextYAlignment = Enum.TextYAlignment.Top
 	local button = make("TextButton", "Pick", UDim2.new(1, -100, 0, 12), UDim2.new(0, 92, 0, 42), GOLD, 14, row)
+	shade(button)
 	button.Activated:Connect(function()
 		event:FireServer("Buy", item.Id)
 	end)

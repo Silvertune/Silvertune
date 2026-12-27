@@ -72,6 +72,20 @@ local function outline(parent: Instance, color: Color3, thickness: number, onTex
 	return stroke
 end
 
+-- Finom átmenet felülről lefelé, hogy a gombok domborúnak látsszanak
+local function shade(parent: Instance)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(WHITE, Color3.fromRGB(206, 200, 222))
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
+-- Fényes csík a gomb tetején
+local function shine(parent: Instance)
+	local strip = make("Frame", "Shine", 0.5, 0, UDim2.new(0.5, 0, 0, 5), UDim2.new(1, -24, 0, 7), WHITE, 4, parent)
+	strip.BackgroundTransparency = 0.5
+end
+
 local function newScale(parent: Instance): UIScale
 	local scale = Instance.new("UIScale")
 	scale.Parent = parent
@@ -81,6 +95,7 @@ end
 -- Felső sáv: napszak, cél, idő
 local bar = make("Frame", "Bar", 0.5, 0, UDim2.new(0.5, 0, 0, 14), UDim2.new(0, 440, 0, 56), WHITE, 18, gui)
 outline(bar, INK, 3)
+shade(bar)
 local barScale = newScale(bar)
 local goalText = write(make("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 0), UDim2.new(1, -92, 1, 0), nil, nil, bar), "", 18, INK)
 goalText.TextXAlignment = Enum.TextXAlignment.Left
@@ -123,6 +138,8 @@ for index = 1, 3 do
 	local button = make("TextButton", "Choice" .. index, 0, 0, UDim2.new((index - 1) / 3, 5, 0, 0), UDim2.new(1 / 3, -10, 1, 0), COLORS[index], 20, choices)
 	button.Text = ""
 	outline(button, INK, 4)
+	shade(button)
+	shine(button)
 	local icon = write(make("TextLabel", "Icon", 0.5, 0, UDim2.new(0.5, 0, 0, 6), UDim2.new(1, 0, 0, 52), nil, nil, button), "", 44, INK)
 	local label = write(make("TextLabel", "Label", 0.5, 1, UDim2.new(0.5, 0, 1, -6), UDim2.new(1, -8, 0, 40), nil, nil, button), "", 19, INK)
 	buttons[index] = { button = button, icon = icon, label = label }
@@ -136,6 +153,8 @@ local big = make("TextButton", "Big", 0.5, 1, UDim2.new(0.5, 0, 1, -30), UDim2.n
 local bigScale = newScale(big)
 write(big, "", 46, WHITE)
 outline(big, WHITE, 6)
+shade(big)
+shine(big)
 big.Visible = false
 
 -- GROUNDED! pecsét

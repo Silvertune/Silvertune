@@ -19,10 +19,10 @@ local UP = CFrame.Angles(0, 0, math.rad(90))
 local SKINS = { rgb(255, 216, 184), rgb(214, 160, 118), rgb(142, 96, 70), rgb(244, 196, 160), rgb(180, 126, 92), rgb(255, 224, 196) }
 local HAIRS = { rgb(150, 84, 48), rgb(64, 44, 40), rgb(38, 32, 40), rgb(226, 178, 90), rgb(84, 54, 40), rgb(190, 88, 50) }
 local LOOKS = {
-	mom = { shirt = rgb(255, 116, 150), pants = rgb(92, 98, 170), scale = 1.2 },
-	dad = { shirt = rgb(92, 156, 236), pants = rgb(96, 82, 74), scale = 1.3 },
-	grandpa = { shirt = rgb(112, 176, 116), pants = rgb(150, 126, 100), scale = 1.12 },
-	bob = { shirt = rgb(255, 180, 48), pants = rgb(80, 176, 170), scale = 1.42 },
+	mom = { shirt = rgb(255, 116, 150), pants = rgb(92, 98, 170), shoes = rgb(236, 74, 110), scale = 1.2 },
+	dad = { shirt = rgb(92, 156, 236), pants = rgb(96, 82, 74), shoes = rgb(74, 52, 46), scale = 1.3 },
+	grandpa = { shirt = rgb(112, 176, 116), pants = rgb(150, 126, 100), shoes = rgb(198, 92, 84), scale = 1.12 },
+	bob = { shirt = rgb(255, 180, 48), pants = rgb(80, 176, 170), shoes = rgb(255, 250, 240), scale = 1.42 },
 }
 -- A Roblox alapkarakterének saját mozdulatai
 local TRACKS = { dance = "rbxassetid://507771019", sit = "rbxassetid://2506281703", cheer = "rbxassetid://507770677", laugh = "rbxassetid://507770818" }
@@ -114,6 +114,49 @@ local function simpleRig()
 	return model
 end
 
+local BELLY = { mom = 1, dad = 1.12, grandpa = 1.2, bob = 1.38 }
+
+-- A gömbölyű has eleje a törzs közepéhez képest (x, y): erre kerülnek a ruha díszei
+local function frontOf(kind: string, box: Vector3, x: number, y: number): number
+	local wide, tall, deep = box.X * 0.53, 1.3, box.Z * 0.72 * BELLY[kind]
+	return -deep * math.sqrt(math.max(0.05, 1 - (x / wide) * (x / wide) - ((y + 0.25) / tall) * ((y + 0.25) / tall)))
+end
+
+local function round(self, kind: string, look, skin: Color3)
+	local model = self.model
+	local bare = kind == "mom" or kind == "bob" -- rövid ujjú
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Transparency = 1
+		end
+	end
+	local function shell(partName: string, name: string, size: Vector3, frame: CFrame, color: Color3)
+		local part = model:FindFirstChild(partName)
+		if part then
+			attach(model, part, name, size, frame, color, "egg")
+		end
+	end
+	local head = self.head.Size
+	shell("Head", "Face", Vector3.new(1.16 * head.X, 1.14 * head.Y, 1.04 * head.Z), CFrame.new(0, 0, 0), skin)
+	local torso = model:FindFirstChild("UpperTorso").Size
+	local belly = BELLY[kind]
+	shell("UpperTorso", "Body", Vector3.new(torso.X * 1.06, 2.6, torso.Z * 1.44 * belly), CFrame.new(0, -0.25, 0), look.shirt)
+	if kind == "mom" then
+		shell("LowerTorso", "Skirt", Vector3.new(torso.X * 1.2, 2.2, torso.Z * 1.8), CFrame.new(0, -0.55, 0), look.pants)
+	else
+		shell("LowerTorso", "Hips", Vector3.new(torso.X * 1.02, 1.5, torso.Z * 1.36 * belly), CFrame.new(0, -0.2, 0), look.pants)
+	end
+	for _, side in { "Left", "Right" } do
+		local inward = if side == "Left" then 0.16 else -0.16
+		shell(side .. "UpperArm", "Sleeve", Vector3.new(0.92, 1.6, 0.96), CFrame.new(inward, 0, 0), look.shirt)
+		shell(side .. "LowerArm", "Forearm", Vector3.new(0.74, 1.5, 0.78), CFrame.new(inward, 0, 0), if bare then skin else look.shirt)
+		shell(side .. "Hand", "Palm", Vector3.new(0.8, 0.8, 0.8), CFrame.new(inward, -0.1, 0), skin)
+		shell(side .. "UpperLeg", "Thigh", Vector3.new(0.98, 1.7, 1.04), CFrame.new(0, 0, 0), look.pants)
+		shell(side .. "LowerLeg", "Shin", Vector3.new(0.8, 1.6, 0.86), CFrame.new(0, 0, 0), if kind == "mom" then skin else look.pants)
+		shell(side .. "Foot", "Shoe", Vector3.new(0.98, 0.72, 1.5), CFrame.new(0, 0.1, -0.2), look.shoes)
+	end
+end
+
 local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	local model = self.model
 	local head = self.head
@@ -124,6 +167,11 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	local old = kind == "grandpa"
 	if old then
 		hair = rgb(240, 240, 244)
+	end
+
+	-- Kerek fej és puha, gömbölyű test a szögletes helyett; a rejtett testrészekkel együtt mozog
+	if model:FindFirstChild("LeftUpperArm") then
+		round(self, kind, look, skin)
 	end
 
 	-- Haj
@@ -166,11 +214,11 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 		onHead("Glasses", Vector3.new(0.9, 0.07, 0.1), 0, 0.13, -0.51, INK)
 	end
 	onHead("Nose", Vector3.new(0.16, 0.14, 0.16), 0, -0.05, -0.54, skin:Lerp(rgb(230, 100, 80), 0.3))
-	onHead("Tongue", Vector3.new(0.12, 0.08, 0.06), 0, -0.31, -0.5, rgb(255, 120, 130))
-	for piece = -2, 2 do
-		local bend = piece * piece * 0.018
-		table.insert(self.happy, onHead("Smile", Vector3.new(0.12, 0.07, 0.08), piece * 0.075, -0.31 + bend, -0.5, rgb(120, 34, 50)))
-		table.insert(self.sad, onHead("Frown", Vector3.new(0.12, 0.07, 0.08), piece * 0.075, -0.25 - bend, -0.5, rgb(120, 34, 50)))
+	onHead("Tongue", Vector3.new(0.13, 0.07, 0.06), 0, -0.335, -0.455, rgb(255, 120, 130))
+	for piece = -4, 4 do
+		local bend = piece * piece * 0.006
+		table.insert(self.happy, onHead("Smile", Vector3.new(0.09, 0.055, 0.07), piece * 0.045, -0.31 + bend, -0.47, rgb(120, 34, 50), CFrame.Angles(0, 0, math.rad(piece * 9))))
+		table.insert(self.sad, onHead("Frown", Vector3.new(0.09, 0.055, 0.07), piece * 0.045, -0.24 - bend, -0.48, rgb(120, 34, 50), CFrame.Angles(0, 0, math.rad(piece * -9))))
 	end
 
 	-- Ruha
@@ -199,22 +247,45 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	end
 	local torso = model:FindFirstChild("UpperTorso")
 	local box = torso.Size
-	local front = -box.Z / 2
+	-- Minden dísz a has görbületét követi.
+	local function pin(name: string, size: Vector3, x: number, y: number, color: Color3, mesh: string?, tilt: number?)
+		local slope = math.deg(math.atan((frontOf(kind, box, x, y + 0.2) - frontOf(kind, box, x, y - 0.2)) / 0.4))
+		attach(model, torso, name, size, CFrame.new(x, y, frontOf(kind, box, x, y) - 0.02) * CFrame.Angles(math.rad(slope), 0, math.rad(tilt or 0)), color, mesh)
+	end
 	if kind == "mom" then
-		attach(model, torso, "Apron", Vector3.new(box.X * 0.66, box.Y * 0.8, 0.12), CFrame.new(0, -box.Y * 0.12, front - 0.05), rgb(255, 246, 220))
-		attach(model, torso, "Pocket", Vector3.new(box.X * 0.34, box.Y * 0.24, 0.1), CFrame.new(0, -box.Y * 0.24, front - 0.12), rgb(255, 206, 110))
+		attach(model, torso, "Apron", Vector3.new(box.X * 0.8, 2.5, box.Z * 1.3), CFrame.new(0, -0.95, -0.42), rgb(255, 224, 140), "egg")
+		attach(model, torso, "Pocket", Vector3.new(0.78, 0.5, 0.2), CFrame.new(0, -1.05, -1.02), rgb(255, 150, 176))
+		for bead = -3, 3 do
+			pin("Pearl", Vector3.new(0.17, 0.17, 0.17), bead * 0.17, 0.58 + bead * bead * 0.022, WHITE, "egg")
+		end
+		for _, side in { -1, 1 } do
+			onHead("Earring", Vector3.new(0.12, 0.12, 0.12), side * 0.56, -0.2, -0.06, rgb(255, 206, 72))
+		end
 	elseif kind == "dad" then
-		attach(model, torso, "Tie", Vector3.new(0.34, box.Y * 0.62, 0.12), CFrame.new(0, box.Y * 0.08, front - 0.06), rgb(236, 72, 72))
-		attach(model, torso, "Knot", Vector3.new(0.46, 0.26, 0.2), CFrame.new(0, box.Y * 0.42, front - 0.06), rgb(200, 50, 56))
+		for _, side in { -1, 1 } do
+			pin("Collar", Vector3.new(0.5, 0.2, 0.16), side * 0.26, 0.68, WHITE, nil, side * 28)
+		end
+		pin("Knot", Vector3.new(0.34, 0.28, 0.24), 0, 0.56, rgb(200, 50, 56), "egg")
+		pin("Tie", Vector3.new(0.3, 0.6, 0.12), 0, 0.22, rgb(236, 72, 72))
+		pin("Tie", Vector3.new(0.38, 0.66, 0.12), 0, -0.34, rgb(236, 72, 72))
+		pin("TieTip", Vector3.new(0.27, 0.27, 0.12), 0, -0.68, rgb(236, 72, 72), nil, 45)
 	elseif old then
 		for _, side in { -1, 1 } do
-			attach(model, torso, "Strap", Vector3.new(0.26, box.Y * 1.02, 0.12), CFrame.new(side * box.X * 0.26, 0, front - 0.05), rgb(140, 72, 60))
+			for piece = 0, 4 do
+				pin("Strap", Vector3.new(0.24, 0.46, 0.12), side * 0.5, 0.42 - piece * 0.36, rgb(140, 72, 60))
+			end
+			pin("Bow", Vector3.new(0.46, 0.4, 0.22), side * 0.2, 0.62, rgb(236, 72, 72), "egg", side * 18)
+			onHead("Glass", Vector3.new(0.08, 0.46, 0.46), side * 0.2, 0.06, -0.44, rgb(214, 170, 70), CFrame.Angles(0, math.rad(90), 0), "tube")
 		end
-		attach(model, torso, "Bow", Vector3.new(0.8, 0.36, 0.2), CFrame.new(0, box.Y * 0.4, front - 0.1), rgb(236, 72, 72), "egg")
+		pin("BowKnot", Vector3.new(0.22, 0.24, 0.24), 0, 0.62, rgb(190, 44, 52), "egg")
 	else
-		for flower = 0, 6 do
-			attach(model, torso, "Flower", Vector3.new(0.42, 0.42, 0.12), CFrame.new((flower % 3 - 1) * box.X * 0.3, (flower * 0.21 - 0.6) * box.Y * 0.6, front - 0.03), if flower % 2 == 0 then rgb(255, 90, 110) else WHITE, "egg")
+		for flower = 0, 10 do
+			local x, y = (flower % 4 - 1.5) * 0.46, 0.45 - flower // 4 * 0.52 - flower % 2 * 0.2
+			pin("Flower", Vector3.new(0.38, 0.38, 0.12), x, y, if flower % 2 == 0 then rgb(255, 90, 110) else WHITE, "egg")
+			pin("FlowerDot", Vector3.new(0.14, 0.14, 0.18), x, y, if flower % 2 == 0 then rgb(255, 232, 110) else rgb(255, 110, 130), "egg")
 		end
+		onHead("CapButton", Vector3.new(0.16, 0.1, 0.16), 0, 0.78, 0.02, WHITE)
+		onHead("Beard", Vector3.new(0.9, 0.34, 0.6), 0, -0.44, -0.18, hair)
 	end
 end
 

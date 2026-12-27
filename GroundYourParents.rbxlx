@@ -129,6 +129,296 @@ return Upgrades
       </Properties>
       <Item class="ModuleScript" referent="RBX7">
         <Properties>
+          <string name="Name">Decor</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Díszítés: bútorrészletek, minták, növények, utcakép. Minden csak látvány, senki nem akad el benne.
+-- A kit a Map helyi segédfüggvényeit adja: deco, egg, rod (a ház saját koordinátáiban), at.
+
+local Shapes = require(script.Parent:WaitForChild("Shapes"))
+
+local Decor = {}
+
+local rgb = Color3.fromRGB
+local v3 = Vector3.new
+local WHITE = rgb(255, 255, 255)
+local CREAM = rgb(255, 246, 226)
+local INK = rgb(52, 44, 66)
+local WOOD = rgb(206, 150, 94)
+local DARK_WOOD = rgb(152, 102, 66)
+local METAL = rgb(206, 212, 224)
+local GOLD = rgb(255, 206, 72)
+local LEAF = rgb(84, 178, 88)
+local CRAYONS = { rgb(236, 74, 84), rgb(66, 136, 240), rgb(74, 186, 104), rgb(255, 176, 56), rgb(172, 96, 222) }
+local FABRIC = Enum.Material.Fabric
+local NEON = Enum.Material.Neon
+
+local function turn(x: number, y: number, z: number): CFrame
+	return CFrame.Angles(math.rad(x), math.rad(y), math.rad(z))
+end
+
+local function potted(kit, x: number, z: number, size: number)
+	kit.rod("Pot", "y", 1.5 * size, 1.7 * size, x, 0.8 * size, z, rgb(226, 122, 84))
+	kit.rod("PotRim", "y", 0.35 * size, 2 * size, x, 1.5 * size, z, rgb(240, 146, 104))
+	for leaf = 0, 4 do
+		local angle = leaf * 72
+		kit.egg("Leaf", v3(0.9, 3, 0.5) * size, x + math.sin(math.rad(angle)) * 0.6 * size, 2.9 * size, z + math.cos(math.rad(angle)) * 0.6 * size, if leaf % 2 == 0 then LEAF else rgb(112, 204, 104), nil, turn(24, angle, 0))
+	end
+end
+
+local function picture(kit, x: number, y: number, z: number, wide: number, tall: number, color: Color3, facing: string)
+	local side = facing == "side"
+	local function plate(name, w, h, depth, dy, plateColor)
+		kit.deco(name, if side then v3(0.24, h, w) else v3(w, h, 0.24), if side then x + depth else x, y + dy, if side then z else z + depth, plateColor)
+	end
+	local step = if side and x > 0 then -0.08 else 0.08
+	plate("Frame", wide + 0.5, tall + 0.5, 0, 0, WOOD)
+	plate("Picture", wide, tall, step, 0, color)
+	plate("PictureHill", wide, tall * 0.35, step * 2, -tall * 0.32, LEAF)
+end
+
+function Decor.house(kit, paint)
+	local deco, egg, rod = kit.deco, kit.egg, kit.rod
+	local light = paint.wall:Lerp(WHITE, 0.32)
+	local deep = paint.wall:Lerp(paint.roof, 0.35)
+
+	-- Csíkos tapéta, szegély, sötétebb lábazat
+	for stripe = 0, 9 do
+		deco("Stripe", v3(1.9, 10.4, 0.1), -18 + stripe * 4, 5.4, -14.98, light)
+	end
+	for _, side in { -1, 1 } do
+		for stripe = 0, 7 do
+			deco("Stripe", v3(0.1, 7.6, 1.8), side * 19.97, 4, -12.6 + stripe * 3.8, light)
+		end
+		deco("Baseboard", v3(0.3, 0.8, 30), side * 19.85, 0.5, 0, WHITE)
+		deco("Footing", v3(1.5, 1.1, 31.6), side * 20.5, 0.55, 0, deep)
+		deco("FrontFooting", v3(14.2, 0.7, 1.4), side * 13.5, 0.35, 15, deep)
+		-- Ablak a ház külső oldalán, virágládával
+		deco("OutFrame", v3(0.3, 4, 6), side * 21.05, 4.6, 2, WHITE)
+		deco("OutGlass", v3(0.4, 3.3, 2.4), side * 21.06, 4.6, 0.6, rgb(176, 226, 255), Enum.Material.Glass)
+		deco("OutGlass", v3(0.4, 3.3, 2.4), side * 21.06, 4.6, 3.4, rgb(176, 226, 255), Enum.Material.Glass)
+		deco("OutBox", v3(1.2, 0.9, 6), side * 21.6, 2.3, 2, WOOD)
+		for flower = 0, 3 do
+			egg("OutFlower", v3(1.2, 1.1, 1.2), side * 21.6, 3, 0.1 + flower * 1.3, CRAYONS[flower + 1])
+		end
+		-- Bokrok a falak tövében
+		for bush = 0, 2 do
+			egg("Bush", v3(3.6, 2.8 + bush % 2, 3.8), side * 22.4, 1, -12 + bush * 3.4, if bush % 2 == 0 then LEAF else rgb(108, 200, 100))
+		end
+		-- Cserepek: világosabb és sötétebb sorok a tetőn
+		for row = 0, 4 do
+			local far = 2.6 + row * 4.4
+			deco("Tiles", v3(2.2, 0.3, 7.3), side * far, 19.35 - far * 0.39, -14.5, paint.roof:Lerp(WHITE, 0.18), nil, turn(0, 0, -21.3 * side))
+		end
+		deco("RoofTrim", v3(23.6, 0.7, 0.5), side * 10.9, 14.6, -10.9, WHITE, nil, turn(0, 0, -21.3 * side))
+	end
+	deco("Baseboard", v3(40, 0.8, 0.3), 0, 0.5, -14.85, WHITE)
+	rod("AtticRing", "z", 0.3, 3, 0, 17, -14.9, WHITE)
+	rod("AtticGlass", "z", 0.4, 2.3, 0, 17, -14.88, rgb(176, 226, 255))
+	deco("ChimneyCap", v3(3.4, 0.8, 3.4), 13, 21.2, -16, rgb(236, 226, 214))
+	for puff = 0, 2 do
+		egg("Smoke", v3(1.8, 1.5, 1.8) * (1 + puff * 0.35), 13 + puff * 0.9, 23.2 + puff * 2.1, -16, WHITE)
+	end
+	-- Névtábla kerete
+	deco("BoardFrame", v3(17.8, 4.4, 0.4), 0, 12.6, -14.75, WHITE)
+	for _, side in { -1, 1 } do
+		egg("BoardStar", v3(1.1, 1.1, 0.5), side * 8.7, 12.6, -14.3, GOLD)
+	end
+	-- Függöny a hátsó ablakon
+	rod("CurtainRod", "x", 8.4, 0.25, 0, 10, -14.5, DARK_WOOD)
+	for _, side in { -1, 1 } do
+		for fold = 0, 2 do
+			egg("Curtain", v3(0.8, 5, 0.6), side * (2.5 + fold * 0.55), 7.6, -14.55, paint.roof:Lerp(WHITE, 0.15 + fold % 2 * 0.2), FABRIC)
+		end
+	end
+
+	-- Konyha: kockás padló, szekrényajtók, tűzhely, mosogató, polc
+	for tile = 0, 14 do
+		deco("Tile", v3(2.5, 0.05, 2.4), -18 + (tile % 5) * 2.8 + (tile // 5 % 2) * 1.2, 0.2, -10.6 + tile // 5 * 2.9, rgb(168, 216, 230))
+	end
+	for door = 0, 3 do
+		if door ~= 1 then
+			deco("Cabinet", v3(2.5, 2.2, 0.15), -14.5 + door * 3, 1.5, -12.06, rgb(255, 224, 190))
+			egg("Knob", v3(0.3, 0.3, 0.3), -13.6 + door * 3, 2.1, -11.92, GOLD)
+		end
+	end
+	deco("Oven", v3(2.7, 2.6, 0.2), -11.5, 1.5, -12.06, METAL)
+	deco("OvenWindow", v3(1.9, 1.1, 0.2), -11.5, 1.3, -11.95, rgb(255, 170, 80), NEON)
+	rod("OvenHandle", "x", 2, 0.2, -11.5, 2.3, -11.8, INK)
+	deco("Sink", v3(2, 0.1, 1.5), -5.8, 3.28, -13.3, METAL)
+	rod("Tap", "y", 1.2, 0.25, -5.8, 3.9, -14.2, METAL)
+	rod("Tap", "z", 0.9, 0.25, -5.8, 4.4, -13.8, METAL)
+	deco("Shelf", v3(9, 0.3, 1.4), -11, 7.2, -14.3, WOOD)
+	for cup = 0, 5 do
+		rod("Cup", "y", 0.9, 0.8, -14.5 + cup * 1.4, 7.8, -14.2, CRAYONS[cup % #CRAYONS + 1])
+	end
+	rod("FridgeHandle", "y", 1.6, 0.22, -16.8, 5.8, -11.75, METAL)
+	rod("FridgeHandle", "y", 1.6, 0.22, -16.8, 3.4, -11.75, METAL)
+	for magnet = 0, 3 do
+		deco("Magnet", v3(0.4, 0.4, 0.1), -18.9 + magnet % 2 * 0.8, 5.2 + magnet // 2 * 0.8, -11.86, CRAYONS[magnet + 1])
+	end
+
+	-- Nappali: kerek szőnyeg, kanapépárnák, könyvespolc, állólámpa, tévé
+	for ring = 0, 2 do
+		rod("RugRing", "y", 0.08 + ring * 0.05, 9.4 - ring * 2.6, -13.6, 0.2, 5, ({ rgb(255, 250, 236), rgb(96, 190, 186), rgb(255, 214, 120) })[ring + 1], FABRIC)
+	end
+	for seat = -1, 1 do
+		egg("Cushion", v3(3.3, 0.9, 2.9), -7.9, 1.75, 5 + seat * 2.7, rgb(255, 126, 112), FABRIC)
+		egg("BackCushion", v3(1.4, 2.6, 2.8), -6.3, 3, 5 + seat * 2.7, rgb(255, 126, 112), FABRIC)
+	end
+	rod("CouchTop", "z", 9.4, 1.5, -5.6, 3.8, 5, rgb(224, 84, 80), FABRIC)
+	for _, side in { -1, 1 } do
+		rod("ArmTop", "x", 4, 1.4, -7.6, 2.7, 5 + side * 4.7, rgb(224, 84, 80), FABRIC)
+		egg("ThrowPillow", v3(0.8, 1.7, 1.7), -7, 2.6, 5 + side * 3.4, if side == 1 then GOLD else rgb(110, 206, 226), FABRIC, turn(0, 0, -16))
+	end
+	for drawer = -1, 1 do
+		deco("Drawer", v3(0.15, 1, 2), -17.96, 0.8, 5 + drawer * 2.25, CREAM)
+		egg("Knob", v3(0.25, 0.25, 0.25), -17.85, 0.9, 5 + drawer * 2.25, GOLD)
+	end
+	-- A képernyőn rajzfilm megy
+	deco("ScreenGrass", v3(0.2, 1, 6.8), -19.05, 2.7, 5, rgb(120, 220, 110), NEON)
+	egg("ScreenSun", v3(0.2, 1.3, 1.3), -19, 4.9, 3.2, GOLD, NEON)
+	egg("ScreenHero", v3(0.2, 1.7, 1.5), -18.98, 3.6, 6, rgb(255, 120, 150), NEON)
+	for _, side in { -1, 1 } do
+		egg("ScreenEye", v3(0.2, 0.4, 0.3), -18.9, 3.9, 6 + side * 0.3, INK)
+	end
+	deco("Bookcase", v3(1.4, 5.6, 5), -19.2, 2.9, -3, DARK_WOOD)
+	for shelf = 0, 2 do
+		deco("ShelfGap", v3(1.3, 1.4, 4.4), -19, 1.2 + shelf * 1.7, -3, rgb(110, 72, 48))
+		for book = 0, 6 do
+			deco("Book", v3(0.9, 0.9 + (book * 3 + shelf) % 4 * 0.12, 0.42), -18.75, 1 + shelf * 1.7, -4.8 + book * 0.56, CRAYONS[(book + shelf * 2) % #CRAYONS + 1])
+		end
+	end
+	rod("LampFoot", "y", 0.2, 1.8, -18.6, 0.3, 11.6, INK)
+	rod("LampPole", "y", 5.4, 0.25, -18.6, 2.9, 11.6, INK)
+	rod("LampShade", "y", 1.6, 2.4, -18.6, 6, 11.6, rgb(255, 226, 150), NEON)
+
+	-- Rajzolós sarok: képkeret a falon, kréták, játékok
+	for _, edge in { -1, 1 } do
+		deco("CanvasFrame", v3(0.4, 0.4, 11.8), 19.8, 4 + edge * 2.9, 6, WOOD)
+		deco("CanvasFrame", v3(0.4, 6.2, 0.4), 19.8, 4, 6 + edge * 5.7, WOOD)
+	end
+	deco("CrayonTray", v3(0.8, 0.25, 6), 19.5, 1, 6, WOOD)
+	for crayon = 1, 5 do
+		rod("CrayonStick", "z", 0.9, 0.22, 19.4, 1.25, 3 + crayon, CRAYONS[crayon])
+	end
+	for block = 0, 4 do
+		deco("ToyBlock", v3(1, 1, 1), 17.6 + block % 2 * 1.05, 0.65 + (if block == 4 then 1 else 0), 11 + block // 2 % 2 * 1.1, CRAYONS[block + 1], nil, turn(0, block * 9, 0))
+	end
+	egg("Ball", v3(1.7, 1.7, 1.7), 8, 1, 12.6, rgb(236, 74, 84))
+	rod("BallStripe", "x", 0.35, 1.76, 8, 1, 12.6, WHITE)
+	rod("BoomboxHandle", "x", 3, 0.25, 15, 2.7, 0, METAL)
+	for _, side in { -1, 1 } do
+		rod("SpeakerRing", "z", 0.25, 1.9, 15 + side * 1.1, 1.1, 0.8, METAL)
+		rod("SpeakerDot", "z", 0.4, 0.6, 15 + side * 1.1, 1.1, 0.9, INK)
+	end
+
+	-- Hálószoba: foltvarrott takaró, éjjeliszekrény, kép, szőnyeg
+	for patch = 0, 7 do
+		deco("Patch", v3(1.7, 0.1, 1.6), 6 + patch % 8 * 1.8, 2.03, -9.6 + (patch % 2 - 0.5) * 1.6, CRAYONS[patch % #CRAYONS + 1]:Lerp(WHITE, 0.45), FABRIC)
+	end
+	for _, px in { 5.4, 12.4, 19.4 } do
+		egg("BedKnob", v3(0.9, 0.9, 0.9), px, 4.3, -14.6, GOLD)
+	end
+	egg("BedRug", v3(8, 0.3, 3.4), 14, 0.2, -5, rgb(255, 176, 200), FABRIC)
+	picture(kit, 10, 7.6, -14.8, 3.4, 2.4, rgb(150, 214, 255), "back")
+	picture(kit, 15, 7.9, -14.8, 2.4, 3, rgb(255, 206, 150), "back")
+	picture(kit, 19.7, 5.4, -8, 3.4, 2.6, rgb(206, 186, 250), "side")
+	deco("WallTrim", v3(10.2, 0.35, 1.1), 15, 3.5, -2, WHITE)
+	deco("WallTrim", v3(1.1, 0.35, 13), 3.9, 3.5, -8.5, WHITE)
+
+	potted(kit, 2, -13.4, 1.1)
+	potted(kit, -3.2, 13, 0.9)
+	potted(kit, 18.4, 13.2, 1)
+
+	-- Kert: lapos kövek, lábtörlő, virágok a fűben, hegyes kerítés
+	for stone = 0, 4 do
+		rod("Stone", "y", 0.1, 3 + stone % 2 * 0.5, (stone % 2 - 0.5) * 2, 0.16, 17.6 + stone * 3, rgb(222, 202, 168))
+	end
+	deco("Doormat", v3(6, 0.12, 2.2), 0, 0.2, 14.8, paint.roof, FABRIC)
+	for flower = 0, 13 do
+		local px = (if flower % 2 == 0 then 1 else -1) * (5.6 + flower * 5 % 12)
+		local pz = 19 + flower * 7 % 9
+		egg("Petals", v3(0.8, 0.25, 0.8), px, 0.55, pz, if flower % 3 == 0 then WHITE else CRAYONS[flower % #CRAYONS + 1]:Lerp(WHITE, 0.3))
+		egg("Pollen", v3(0.35, 0.3, 0.35), px, 0.64, pz, GOLD)
+		egg("Tuft", v3(0.9, 0.7, 0.9), px + 0.7, 0.2, pz + 0.5, LEAF)
+	end
+	for _, side in { -1, 1 } do
+		for post = 0, 6 do
+			deco("PicketTip", v3(0.64, 0.64, 0.28), side * (5 + post * 2.5), 2.4, 30.4, WHITE, nil, turn(0, 0, 45))
+		end
+	end
+	rod("MailTop", "z", 2, 1.4, 4.8, 3.6, 32, paint.roof)
+	deco("MailFlag", v3(0.12, 1, 0.5), 5.6, 4, 31.6, GOLD)
+end
+
+local function cloud(folder, x: number, y: number, z: number, size: number)
+	for puff = -2, 2 do
+		local part = Shapes.egg(folder, "Cloud", v3(16, 9 - math.abs(puff) * 1.8, 11) * size, v3(x + puff * 7 * size, y + (2 - math.abs(puff)) * 1.2 * size, z), WHITE)
+		part.CastShadow = false
+	end
+end
+
+local function car(folder, x: number, z: number, color: Color3)
+	Shapes.hull(folder, "CarHull", v3(11, 5, 4.6), v3(x, 2.5, z))
+	Shapes.egg(folder, "CarBody", v3(12, 3.6, 5), v3(x, 1.9, z), color)
+	Shapes.egg(folder, "CarTop", v3(7, 4.2, 4.4), v3(x - 0.4, 3.4, z), rgb(186, 230, 250), Enum.Material.Glass)
+	Shapes.egg(folder, "CarRoof", v3(6, 1.4, 4), v3(x - 0.4, 5, z), color)
+	for _, dx in { -3.4, 3.4 } do
+		for _, dz in { -2.2, 2.2 } do
+			Shapes.rod(folder, "Wheel", "z", 0.8, 2.2, v3(x + dx, 1.1, z + dz), INK)
+			Shapes.rod(folder, "Hub", "z", 0.9, 1, v3(x + dx, 1.1, z + dz), METAL)
+		end
+	end
+	for _, dz in { -1.4, 1.4 } do
+		Shapes.egg(folder, "Headlight", v3(0.6, 0.9, 0.9), v3(x + 5.7, 2.1, z + dz), rgb(255, 244, 190), NEON)
+	end
+end
+
+-- Az utca közös részei; a visszaadott lámpák csak este világítanak
+function Decor.street(folder)
+	local lights = {}
+	for _, side in { -1, 1 } do
+		for _, x in { -52, -2, 48 } do
+			local px, pz = x - 21 * side, side * 7.6
+			Shapes.rod(folder, "StreetFoot", "y", 0.8, 1.4, v3(px, 0.4, pz), INK)
+			Shapes.rod(folder, "StreetPole", "y", 11, 0.5, v3(px, 5.5, pz), INK)
+			Shapes.rod(folder, "StreetCap", "y", 0.5, 2.4, v3(px, 12.6, pz), INK)
+			local bulb = Shapes.egg(folder, "StreetBulb", v3(1.9, 2, 1.9), v3(px, 11.6, pz), rgb(255, 236, 180), NEON)
+			local light = Instance.new("PointLight")
+			light.Color = rgb(255, 214, 150)
+			light.Range = 30
+			light.Brightness = 1.2
+			light.Enabled = false
+			light.Parent = bulb
+			table.insert(lights, light)
+		end
+		Shapes.deco(folder, "Curb", v3(400, 0.5, 0.5), v3(0, 0.1, side * 5.6), rgb(250, 246, 238))
+	end
+	for slab = -14, 14 do
+		for _, side in { -1, 1 } do
+			Shapes.deco(folder, "Slab", v3(0.14, 0.05, 3.2), v3(slab * 6, 0.17, side * 7.3), rgb(196, 188, 184))
+		end
+	end
+	for _, x in { -50, 0, 50 } do
+		for bar = -3, 3 do
+			Shapes.deco(folder, "Crossing", v3(5, 0.1, 0.8), v3(x, 0.07, bar * 1.5), WHITE)
+		end
+	end
+	car(folder, 24, -2.9, rgb(255, 196, 60))
+	car(folder, -27, 2.9, rgb(96, 190, 226))
+	for index = 0, 8 do
+		local angle = index / 9 * math.pi * 2
+		cloud(folder, math.cos(angle) * 150, 66 + index * 5 % 24, math.sin(angle) * 150, 1.2 + index % 3 * 0.4)
+	end
+	return lights
+end
+
+return Decor
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX8">
+        <Properties>
           <string name="Name">Family</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
 -- Egy családtag viselkedése: egyszerű állapotgép, a Main tizedmásodpercenként lépteti.
@@ -587,7 +877,7 @@ return Family
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX8">
+      <Item class="ModuleScript" referent="RBX9">
         <Properties>
           <string name="Name">Figures</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -611,10 +901,10 @@ local UP = CFrame.Angles(0, 0, math.rad(90))
 local SKINS = { rgb(255, 216, 184), rgb(214, 160, 118), rgb(142, 96, 70), rgb(244, 196, 160), rgb(180, 126, 92), rgb(255, 224, 196) }
 local HAIRS = { rgb(150, 84, 48), rgb(64, 44, 40), rgb(38, 32, 40), rgb(226, 178, 90), rgb(84, 54, 40), rgb(190, 88, 50) }
 local LOOKS = {
-	mom = { shirt = rgb(255, 116, 150), pants = rgb(92, 98, 170), scale = 1.2 },
-	dad = { shirt = rgb(92, 156, 236), pants = rgb(96, 82, 74), scale = 1.3 },
-	grandpa = { shirt = rgb(112, 176, 116), pants = rgb(150, 126, 100), scale = 1.12 },
-	bob = { shirt = rgb(255, 180, 48), pants = rgb(80, 176, 170), scale = 1.42 },
+	mom = { shirt = rgb(255, 116, 150), pants = rgb(92, 98, 170), shoes = rgb(236, 74, 110), scale = 1.2 },
+	dad = { shirt = rgb(92, 156, 236), pants = rgb(96, 82, 74), shoes = rgb(74, 52, 46), scale = 1.3 },
+	grandpa = { shirt = rgb(112, 176, 116), pants = rgb(150, 126, 100), shoes = rgb(198, 92, 84), scale = 1.12 },
+	bob = { shirt = rgb(255, 180, 48), pants = rgb(80, 176, 170), shoes = rgb(255, 250, 240), scale = 1.42 },
 }
 -- A Roblox alapkarakterének saját mozdulatai
 local TRACKS = { dance = "rbxassetid://507771019", sit = "rbxassetid://2506281703", cheer = "rbxassetid://507770677", laugh = "rbxassetid://507770818" }
@@ -706,6 +996,49 @@ local function simpleRig()
 	return model
 end
 
+local BELLY = { mom = 1, dad = 1.12, grandpa = 1.2, bob = 1.38 }
+
+-- A gömbölyű has eleje a törzs közepéhez képest (x, y): erre kerülnek a ruha díszei
+local function frontOf(kind: string, box: Vector3, x: number, y: number): number
+	local wide, tall, deep = box.X * 0.53, 1.3, box.Z * 0.72 * BELLY[kind]
+	return -deep * math.sqrt(math.max(0.05, 1 - (x / wide) * (x / wide) - ((y + 0.25) / tall) * ((y + 0.25) / tall)))
+end
+
+local function round(self, kind: string, look, skin: Color3)
+	local model = self.model
+	local bare = kind == "mom" or kind == "bob" -- rövid ujjú
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Transparency = 1
+		end
+	end
+	local function shell(partName: string, name: string, size: Vector3, frame: CFrame, color: Color3)
+		local part = model:FindFirstChild(partName)
+		if part then
+			attach(model, part, name, size, frame, color, "egg")
+		end
+	end
+	local head = self.head.Size
+	shell("Head", "Face", Vector3.new(1.16 * head.X, 1.14 * head.Y, 1.04 * head.Z), CFrame.new(0, 0, 0), skin)
+	local torso = model:FindFirstChild("UpperTorso").Size
+	local belly = BELLY[kind]
+	shell("UpperTorso", "Body", Vector3.new(torso.X * 1.06, 2.6, torso.Z * 1.44 * belly), CFrame.new(0, -0.25, 0), look.shirt)
+	if kind == "mom" then
+		shell("LowerTorso", "Skirt", Vector3.new(torso.X * 1.2, 2.2, torso.Z * 1.8), CFrame.new(0, -0.55, 0), look.pants)
+	else
+		shell("LowerTorso", "Hips", Vector3.new(torso.X * 1.02, 1.5, torso.Z * 1.36 * belly), CFrame.new(0, -0.2, 0), look.pants)
+	end
+	for _, side in { "Left", "Right" } do
+		local inward = if side == "Left" then 0.16 else -0.16
+		shell(side .. "UpperArm", "Sleeve", Vector3.new(0.92, 1.6, 0.96), CFrame.new(inward, 0, 0), look.shirt)
+		shell(side .. "LowerArm", "Forearm", Vector3.new(0.74, 1.5, 0.78), CFrame.new(inward, 0, 0), if bare then skin else look.shirt)
+		shell(side .. "Hand", "Palm", Vector3.new(0.8, 0.8, 0.8), CFrame.new(inward, -0.1, 0), skin)
+		shell(side .. "UpperLeg", "Thigh", Vector3.new(0.98, 1.7, 1.04), CFrame.new(0, 0, 0), look.pants)
+		shell(side .. "LowerLeg", "Shin", Vector3.new(0.8, 1.6, 0.86), CFrame.new(0, 0, 0), if kind == "mom" then skin else look.pants)
+		shell(side .. "Foot", "Shoe", Vector3.new(0.98, 0.72, 1.5), CFrame.new(0, 0.1, -0.2), look.shoes)
+	end
+end
+
 local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	local model = self.model
 	local head = self.head
@@ -716,6 +1049,11 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	local old = kind == "grandpa"
 	if old then
 		hair = rgb(240, 240, 244)
+	end
+
+	-- Kerek fej és puha, gömbölyű test a szögletes helyett; a rejtett testrészekkel együtt mozog
+	if model:FindFirstChild("LeftUpperArm") then
+		round(self, kind, look, skin)
 	end
 
 	-- Haj
@@ -758,11 +1096,11 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 		onHead("Glasses", Vector3.new(0.9, 0.07, 0.1), 0, 0.13, -0.51, INK)
 	end
 	onHead("Nose", Vector3.new(0.16, 0.14, 0.16), 0, -0.05, -0.54, skin:Lerp(rgb(230, 100, 80), 0.3))
-	onHead("Tongue", Vector3.new(0.12, 0.08, 0.06), 0, -0.31, -0.5, rgb(255, 120, 130))
-	for piece = -2, 2 do
-		local bend = piece * piece * 0.018
-		table.insert(self.happy, onHead("Smile", Vector3.new(0.12, 0.07, 0.08), piece * 0.075, -0.31 + bend, -0.5, rgb(120, 34, 50)))
-		table.insert(self.sad, onHead("Frown", Vector3.new(0.12, 0.07, 0.08), piece * 0.075, -0.25 - bend, -0.5, rgb(120, 34, 50)))
+	onHead("Tongue", Vector3.new(0.13, 0.07, 0.06), 0, -0.335, -0.455, rgb(255, 120, 130))
+	for piece = -4, 4 do
+		local bend = piece * piece * 0.006
+		table.insert(self.happy, onHead("Smile", Vector3.new(0.09, 0.055, 0.07), piece * 0.045, -0.31 + bend, -0.47, rgb(120, 34, 50), CFrame.Angles(0, 0, math.rad(piece * 9))))
+		table.insert(self.sad, onHead("Frown", Vector3.new(0.09, 0.055, 0.07), piece * 0.045, -0.24 - bend, -0.48, rgb(120, 34, 50), CFrame.Angles(0, 0, math.rad(piece * -9))))
 	end
 
 	-- Ruha
@@ -791,22 +1129,45 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	end
 	local torso = model:FindFirstChild("UpperTorso")
 	local box = torso.Size
-	local front = -box.Z / 2
+	-- Minden dísz a has görbületét követi.
+	local function pin(name: string, size: Vector3, x: number, y: number, color: Color3, mesh: string?, tilt: number?)
+		local slope = math.deg(math.atan((frontOf(kind, box, x, y + 0.2) - frontOf(kind, box, x, y - 0.2)) / 0.4))
+		attach(model, torso, name, size, CFrame.new(x, y, frontOf(kind, box, x, y) - 0.02) * CFrame.Angles(math.rad(slope), 0, math.rad(tilt or 0)), color, mesh)
+	end
 	if kind == "mom" then
-		attach(model, torso, "Apron", Vector3.new(box.X * 0.66, box.Y * 0.8, 0.12), CFrame.new(0, -box.Y * 0.12, front - 0.05), rgb(255, 246, 220))
-		attach(model, torso, "Pocket", Vector3.new(box.X * 0.34, box.Y * 0.24, 0.1), CFrame.new(0, -box.Y * 0.24, front - 0.12), rgb(255, 206, 110))
+		attach(model, torso, "Apron", Vector3.new(box.X * 0.8, 2.5, box.Z * 1.3), CFrame.new(0, -0.95, -0.42), rgb(255, 224, 140), "egg")
+		attach(model, torso, "Pocket", Vector3.new(0.78, 0.5, 0.2), CFrame.new(0, -1.05, -1.02), rgb(255, 150, 176))
+		for bead = -3, 3 do
+			pin("Pearl", Vector3.new(0.17, 0.17, 0.17), bead * 0.17, 0.58 + bead * bead * 0.022, WHITE, "egg")
+		end
+		for _, side in { -1, 1 } do
+			onHead("Earring", Vector3.new(0.12, 0.12, 0.12), side * 0.56, -0.2, -0.06, rgb(255, 206, 72))
+		end
 	elseif kind == "dad" then
-		attach(model, torso, "Tie", Vector3.new(0.34, box.Y * 0.62, 0.12), CFrame.new(0, box.Y * 0.08, front - 0.06), rgb(236, 72, 72))
-		attach(model, torso, "Knot", Vector3.new(0.46, 0.26, 0.2), CFrame.new(0, box.Y * 0.42, front - 0.06), rgb(200, 50, 56))
+		for _, side in { -1, 1 } do
+			pin("Collar", Vector3.new(0.5, 0.2, 0.16), side * 0.26, 0.68, WHITE, nil, side * 28)
+		end
+		pin("Knot", Vector3.new(0.34, 0.28, 0.24), 0, 0.56, rgb(200, 50, 56), "egg")
+		pin("Tie", Vector3.new(0.3, 0.6, 0.12), 0, 0.22, rgb(236, 72, 72))
+		pin("Tie", Vector3.new(0.38, 0.66, 0.12), 0, -0.34, rgb(236, 72, 72))
+		pin("TieTip", Vector3.new(0.27, 0.27, 0.12), 0, -0.68, rgb(236, 72, 72), nil, 45)
 	elseif old then
 		for _, side in { -1, 1 } do
-			attach(model, torso, "Strap", Vector3.new(0.26, box.Y * 1.02, 0.12), CFrame.new(side * box.X * 0.26, 0, front - 0.05), rgb(140, 72, 60))
+			for piece = 0, 4 do
+				pin("Strap", Vector3.new(0.24, 0.46, 0.12), side * 0.5, 0.42 - piece * 0.36, rgb(140, 72, 60))
+			end
+			pin("Bow", Vector3.new(0.46, 0.4, 0.22), side * 0.2, 0.62, rgb(236, 72, 72), "egg", side * 18)
+			onHead("Glass", Vector3.new(0.08, 0.46, 0.46), side * 0.2, 0.06, -0.44, rgb(214, 170, 70), CFrame.Angles(0, math.rad(90), 0), "tube")
 		end
-		attach(model, torso, "Bow", Vector3.new(0.8, 0.36, 0.2), CFrame.new(0, box.Y * 0.4, front - 0.1), rgb(236, 72, 72), "egg")
+		pin("BowKnot", Vector3.new(0.22, 0.24, 0.24), 0, 0.62, rgb(190, 44, 52), "egg")
 	else
-		for flower = 0, 6 do
-			attach(model, torso, "Flower", Vector3.new(0.42, 0.42, 0.12), CFrame.new((flower % 3 - 1) * box.X * 0.3, (flower * 0.21 - 0.6) * box.Y * 0.6, front - 0.03), if flower % 2 == 0 then rgb(255, 90, 110) else WHITE, "egg")
+		for flower = 0, 10 do
+			local x, y = (flower % 4 - 1.5) * 0.46, 0.45 - flower // 4 * 0.52 - flower % 2 * 0.2
+			pin("Flower", Vector3.new(0.38, 0.38, 0.12), x, y, if flower % 2 == 0 then rgb(255, 90, 110) else WHITE, "egg")
+			pin("FlowerDot", Vector3.new(0.14, 0.14, 0.18), x, y, if flower % 2 == 0 then rgb(255, 232, 110) else rgb(255, 110, 130), "egg")
 		end
+		onHead("CapButton", Vector3.new(0.16, 0.1, 0.16), 0, 0.78, 0.02, WHITE)
+		onHead("Beard", Vector3.new(0.9, 0.34, 0.6), 0, -0.44, -0.18, hair)
 	end
 end
 
@@ -1027,7 +1388,7 @@ return Figures
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="Script" referent="RBX9">
+      <Item class="Script" referent="RBX10">
         <Properties>
           <string name="Name">Main</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -1040,6 +1401,7 @@ return Figures
 --   nevelni ilyenkor is lehet a billentyűkkel (1, 2, 3)
 
 local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1073,21 +1435,19 @@ end
 
 local rgb = Color3.fromRGB
 local LOOKS = {
-	Day = { 13.5, 2.3, rgb(138, 132, 150), rgb(150, 150, 164), rgb(196, 230, 255) },
-	Dusk = { 17.8, 1.7, rgb(150, 112, 128), rgb(160, 116, 130), rgb(255, 190, 160) },
+	Day = { 14.6, 2.7, rgb(98, 92, 112), rgb(128, 128, 146), rgb(172, 220, 255) },
+	Dusk = { 17.6, 2, rgb(116, 82, 104), rgb(140, 98, 118), rgb(255, 178, 150) },
 	-- Este is jól látni mindent: kék, de nem ijesztő
-	Night = { 0, 1, rgb(96, 100, 156), rgb(92, 100, 168), rgb(70, 78, 150) },
-	Report = { 7.6, 2, rgb(150, 136, 140), rgb(160, 144, 150), rgb(255, 224, 190) },
+	Night = { 0, 1, rgb(70, 74, 128), rgb(78, 86, 152), rgb(56, 62, 130) },
+	Report = { 7.6, 2.4, rgb(110, 96, 104), rgb(138, 122, 130), rgb(255, 214, 172) },
 }
 
 local function setPhase(name: string)
 	phase = name
 	local look = LOOKS[name]
+	-- A napszakok lágyan mennek át egymásba; az óra ugrik, hogy a nap ne szaladjon végig az égen.
 	Lighting.ClockTime = look[1]
-	Lighting.Brightness = look[2]
-	Lighting.Ambient = look[3]
-	Lighting.OutdoorAmbient = look[4]
-	Lighting.FogColor = look[5]
+	TweenService:Create(Lighting, TweenInfo.new(1.5), { Brightness = look[2], Ambient = look[3], OutdoorAmbient = look[4], FogColor = look[5] }):Play()
 	Lighting.ExposureCompensation = 0
 	Lighting.FogStart = 140
 	Lighting.FogEnd = 420
@@ -1096,13 +1456,26 @@ local function setPhase(name: string)
 			light.Enabled = name == "Night" or name == "Dusk"
 		end
 	end
+	for _, light in map.lights do
+		light.Enabled = name == "Night" or name == "Dusk"
+	end
 	workspace:SetAttribute("Phase", name)
 end
 
 local grade = Instance.new("ColorCorrectionEffect")
-grade.Saturation = 0.16
-grade.Contrast = 0.05
+grade.Saturation = 0.18
+grade.Contrast = 0.08
+grade.TintColor = rgb(255, 250, 242)
 grade.Parent = Lighting
+local bloom = Instance.new("BloomEffect")
+bloom.Intensity = 0.35
+bloom.Size = 20
+bloom.Threshold = 1.6
+bloom.Parent = Lighting
+local rays = Instance.new("SunRaysEffect")
+rays.Intensity = 0.06
+rays.Spread = 0.7
+rays.Parent = Lighting
 
 -------------------------------------------------------------------------------
 -- Pénz, csillag
@@ -1589,7 +1962,7 @@ end
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX10">
+      <Item class="ModuleScript" referent="RBX11">
         <Properties>
           <string name="Name">Map</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -1597,6 +1970,7 @@ end
 -- Minden háznak saját helyi koordinátái vannak: a közepe a padló közepe, +Z az utca felé néz.
 
 local Shapes = require(script.Parent:WaitForChild("Shapes"))
+local Decor = require(script.Parent:WaitForChild("Decor"))
 
 local Map = {}
 
@@ -1643,6 +2017,11 @@ local function tree(parent, x: number, z: number, size: number)
 	Shapes.box(parent, "Trunk", v3(1.4, 6 * size, 1.4), v3(x, 3 * size, z), rgb(150, 104, 72))
 	Shapes.egg(parent, "Leaves", v3(8, 7, 8) * size, v3(x, 8 * size, z), rgb(98, 190, 96))
 	Shapes.egg(parent, "Leaves", v3(5.5, 5, 5.5) * size, v3(x + 1.6, 10.4 * size, z + 1), rgb(124, 210, 108))
+	Shapes.egg(parent, "Leaves", v3(5, 4.4, 5) * size, v3(x - 2.6 * size, 8.8 * size, z + 1.4), rgb(110, 200, 100))
+	for apple = 0, 4 do
+		local angle = apple * 1.3
+		Shapes.egg(parent, "Apple", v3(0.9, 0.9, 0.9), v3(x + math.cos(angle) * 3.7 * size, (7.2 + apple % 3) * size, z + math.sin(angle) * 3.7 * size), rgb(240, 74, 74))
+	end
 end
 
 local function buildHome(folder, index: number, x: number, z: number, turn: number)
@@ -1684,7 +2063,7 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 		deco("Window", v3(3.4, 4, 0.3), side * -1.4, 7.6, -14.9, rgb(190, 232, 255))
 	end
 	deco("WindowSill", v3(7, 0.4, 0.8), 0, 5.4, -14.7, WHITE)
-	deco("Chimney", v3(2.6, 7, 2.6), 13, 17.5, -16, rgb(196, 104, 88))
+	deco("Chimney", v3(2.6, 7, 2.6), 13, 17.5, -16, rgb(196, 104, 88), Enum.Material.Brick)
 
 	-- Névtábla az oromfalon: az utcáról is látszik, és nem takarja el a szobákat
 	local board = deco("Board", v3(17, 3.6, 0.6), 0, 12.6, -14.6, paint.roof, nil, FRONT)
@@ -1705,11 +2084,10 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	deco("Tv", v3(0.5, 4.2, 7.4), -19.4, 4, 5, INK)
 	deco("Screen", v3(0.2, 3.6, 6.8), -19.1, 4, 5, rgb(120, 214, 255), NEON)
 	Shapes.egg(model, "Beanbag", v3(4.4, 2.6, 4.4), at(-14, 0.9, 5), rgb(255, 120, 150))
-	deco("Rug", v3(9, 0.12, 10), -13.5, 0.14, 5, rgb(120, 206, 196))
-	solid("Couch", v3(3.6, 1.8, 9), -7.8, 0.9, 5, rgb(240, 98, 90))
-	solid("CouchBack", v3(1.1, 3.8, 9), -5.6, 1.9, 5, rgb(214, 78, 74))
+	solid("Couch", v3(3.6, 1.8, 9), -7.8, 0.9, 5, rgb(232, 88, 82), Enum.Material.Fabric)
+	solid("CouchBack", v3(1.1, 3.8, 9), -5.6, 1.9, 5, rgb(208, 72, 72), Enum.Material.Fabric)
 	for _, side in { -1, 1 } do
-		deco("CouchArm", v3(3.8, 2.6, 1), -7.7, 1.3, 5 + side * 4.7, rgb(214, 78, 74))
+		deco("CouchArm", v3(3.8, 2.6, 1), -7.7, 1.3, 5 + side * 4.7, rgb(208, 72, 72), Enum.Material.Fabric)
 	end
 	-- Rajzolós fal és hangfal
 	deco("Canvas", v3(0.2, 5.6, 11), 19.9, 4, 6, rgb(255, 252, 244))
@@ -1722,10 +2100,10 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	solid("RoomWall", v3(0.8, 3.4, 13), 3.9, 1.7, -8.5, rgb(170, 150, 226))
 	solid("RoomWall", v3(10, 3.4, 0.8), 15, 1.7, -2, rgb(170, 150, 226))
 	solid("Bed", v3(14.6, 1.8, 7), 12.4, 0.9, -11.4, rgb(255, 246, 236))
-	deco("Blanket", v3(14.8, 0.5, 3.6), 12.4, 1.75, -9.6, rgb(96, 150, 236))
+	deco("Blanket", v3(14.8, 0.5, 3.6), 12.4, 1.75, -9.6, rgb(96, 150, 236), Enum.Material.Fabric)
 	deco("Headboard", v3(15, 4, 0.5), 12.4, 2, -14.7, WOOD)
 	for place = 1, 4 do
-		deco("Pillow", v3(2.8, 0.6, 1.8), 3.6 + place * 3.5, 2, -13.6, WHITE)
+		Shapes.egg(model, "Pillow", v3(3, 1, 2), at(3.6 + place * 3.5, 2.1, -13.6), WHITE)
 	end
 	-- Ajtókeret a táblával. Az ajtó egy babakapu, hogy a duzzogó szülő kilátsszon mögüle; csak látvány, nem állja el az utat
 	for _, px in { 4.2, 10 } do
@@ -1737,6 +2115,18 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	local doorOpen = frame * CFrame.new(4.5, 1.7, -4.8) * CFrame.Angles(0, math.rad(90), 0)
 	local plate = deco("GroundedSign", v3(6.6, 1.9, 0.4), 7.1, 9, -2, rgb(226, 40, 52), nil, FRONT)
 	local plateText = write(plate, "", 40, WHITE)
+
+	Decor.house({
+		deco = deco,
+		egg = function(name, size, px, py, pz, color, material, rotation)
+			local part = Shapes.egg(model, name, size, at(px, py, pz), color, material)
+			part.CFrame = frame * CFrame.new(px, py, pz) * (rotation or CFrame.new(0, 0, 0))
+			return part
+		end,
+		rod = function(name, axis, length, diameter, px, py, pz, color, material)
+			return Shapes.rod(model, name, axis, length, diameter, at(px, py, pz), color, material)
+		end,
+	}, paint)
 
 	-- Előkert: ösvény, kerítés, postaláda, kezdőhely
 	deco("Path", v3(7, 0.16, 18), 0, 0.04, 24, rgb(240, 222, 190))
@@ -1906,8 +2296,8 @@ end
 function Map.build(parent: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = "Map"
-	Shapes.box(folder, "Ground", v3(400, 2, 400), v3(0, -1, 0), rgb(134, 214, 108), GRASS)
-	Shapes.deco(folder, "Road", v3(400, 0.1, 11), v3(0, 0.03, 0), rgb(108, 108, 126))
+	Shapes.box(folder, "Ground", v3(400, 2, 400), v3(0, -1, 0), rgb(116, 200, 96), GRASS)
+	Shapes.deco(folder, "Road", v3(400, 0.1, 11), v3(0, 0.03, 0), rgb(98, 98, 120), Enum.Material.Asphalt)
 	for _, side in { -1, 1 } do
 		Shapes.deco(folder, "Sidewalk", v3(400, 0.2, 3.4), v3(0, 0.05, side * 7.2), rgb(228, 222, 214))
 	end
@@ -1919,6 +2309,7 @@ function Map.build(parent: Instance)
 		local north = index <= 3
 		homes[index] = buildHome(folder, index, ((index - 1) % 3 - 1) * 50, if north then -42 else 42, if north then 0 else math.pi)
 	end
+	local lights = Decor.street(folder)
 	-- Fák, dombok a háttérben; láthatatlan fal a pálya szélén
 	for _, x in { -76, -25, 25, 76 } do
 		tree(folder, x, -30, 1)
@@ -1938,14 +2329,14 @@ function Map.build(parent: Instance)
 	actors.Name = "Actors"
 	actors.Parent = folder
 	folder.Parent = parent
-	return { folder = folder, homes = homes, actors = actors }
+	return { folder = folder, homes = homes, actors = actors, lights = lights }
 end
 
 return Map
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX11">
+      <Item class="ModuleScript" referent="RBX12">
         <Properties>
           <string name="Name">Save</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2162,7 +2553,7 @@ return Save
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX12">
+      <Item class="ModuleScript" referent="RBX13">
         <Properties>
           <string name="Name">Shapes</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2255,7 +2646,7 @@ return Shapes
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX13">
+      <Item class="ModuleScript" referent="RBX14">
         <Properties>
           <string name="Name">Stats</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2316,7 +2707,7 @@ return Stats
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX14">
+      <Item class="ModuleScript" referent="RBX15">
         <Properties>
           <string name="Name">Walker</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2502,19 +2893,19 @@ return Walker
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX15">
+  <Item class="StarterPlayer" referent="RBX16">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX16">
+    <Item class="StarterPlayerScripts" referent="RBX17">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="RBX17">
+      <Item class="Folder" referent="RBX18">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX18">
+        <Item class="LocalScript" referent="RBX19">
           <Properties>
             <string name="Name">Actors</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2665,7 +3056,7 @@ RunService.RenderStepped:Connect(animate)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX19">
+        <Item class="LocalScript" referent="RBX20">
           <Properties>
             <string name="Name">Audio</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2717,7 +3108,7 @@ end)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX20">
+        <Item class="LocalScript" referent="RBX21">
           <Properties>
             <string name="Name">Main</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2794,6 +3185,20 @@ local function outline(parent: Instance, color: Color3, thickness: number, onTex
 	return stroke
 end
 
+-- Finom átmenet felülről lefelé, hogy a gombok domborúnak látsszanak
+local function shade(parent: Instance)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(WHITE, Color3.fromRGB(206, 200, 222))
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
+-- Fényes csík a gomb tetején
+local function shine(parent: Instance)
+	local strip = make("Frame", "Shine", 0.5, 0, UDim2.new(0.5, 0, 0, 5), UDim2.new(1, -24, 0, 7), WHITE, 4, parent)
+	strip.BackgroundTransparency = 0.5
+end
+
 local function newScale(parent: Instance): UIScale
 	local scale = Instance.new("UIScale")
 	scale.Parent = parent
@@ -2803,6 +3208,7 @@ end
 -- Felső sáv: napszak, cél, idő
 local bar = make("Frame", "Bar", 0.5, 0, UDim2.new(0.5, 0, 0, 14), UDim2.new(0, 440, 0, 56), WHITE, 18, gui)
 outline(bar, INK, 3)
+shade(bar)
 local barScale = newScale(bar)
 local goalText = write(make("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 0), UDim2.new(1, -92, 1, 0), nil, nil, bar), "", 18, INK)
 goalText.TextXAlignment = Enum.TextXAlignment.Left
@@ -2845,6 +3251,8 @@ for index = 1, 3 do
 	local button = make("TextButton", "Choice" .. index, 0, 0, UDim2.new((index - 1) / 3, 5, 0, 0), UDim2.new(1 / 3, -10, 1, 0), COLORS[index], 20, choices)
 	button.Text = ""
 	outline(button, INK, 4)
+	shade(button)
+	shine(button)
 	local icon = write(make("TextLabel", "Icon", 0.5, 0, UDim2.new(0.5, 0, 0, 6), UDim2.new(1, 0, 0, 52), nil, nil, button), "", 44, INK)
 	local label = write(make("TextLabel", "Label", 0.5, 1, UDim2.new(0.5, 0, 1, -6), UDim2.new(1, -8, 0, 40), nil, nil, button), "", 19, INK)
 	buttons[index] = { button = button, icon = icon, label = label }
@@ -2858,6 +3266,8 @@ local big = make("TextButton", "Big", 0.5, 1, UDim2.new(0.5, 0, 1, -30), UDim2.n
 local bigScale = newScale(big)
 write(big, "", 46, WHITE)
 outline(big, WHITE, 6)
+shade(big)
+shine(big)
 big.Visible = false
 
 -- GROUNDED! pecsét
@@ -3220,7 +3630,7 @@ end)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX21">
+        <Item class="LocalScript" referent="RBX22">
           <Properties>
             <string name="Name">Shop</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -3281,6 +3691,13 @@ local function write(object, text: string, size: number, color: Color3)
 	return object
 end
 
+local function shade(parent: Instance)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(WHITE, Color3.fromRGB(210, 204, 224))
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
 local function border(parent: Instance, thickness: number)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = INK
@@ -3293,6 +3710,7 @@ local open = make("TextButton", "Open", UDim2.new(0, 16, 1, -72), UDim2.new(0, 1
 open.AnchorPoint = Vector2.new(0, 1)
 write(open, "🛒 SHOP", 20, INK)
 border(open, 3)
+shade(open)
 
 local panel = make("Frame", "Panel", UDim2.new(0.5, 0, 0.5, 0), UDim2.new(0, 440, 0, 440), WHITE, 20, gui)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -3316,6 +3734,7 @@ for index, item in Upgrades do
 	info.TextXAlignment = Enum.TextXAlignment.Left
 	info.TextYAlignment = Enum.TextYAlignment.Top
 	local button = make("TextButton", "Pick", UDim2.new(1, -100, 0, 12), UDim2.new(0, 92, 0, 42), GOLD, 14, row)
+	shade(button)
 	button.Activated:Connect(function()
 		event:FireServer("Buy", item.Id)
 	end)

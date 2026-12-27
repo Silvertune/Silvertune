@@ -8,6 +8,7 @@
 --   nevelni ilyenkor is lehet a billentyűkkel (1, 2, 3)
 
 local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -41,21 +42,19 @@ end
 
 local rgb = Color3.fromRGB
 local LOOKS = {
-	Day = { 13.5, 2.3, rgb(138, 132, 150), rgb(150, 150, 164), rgb(196, 230, 255) },
-	Dusk = { 17.8, 1.7, rgb(150, 112, 128), rgb(160, 116, 130), rgb(255, 190, 160) },
+	Day = { 14.6, 2.7, rgb(98, 92, 112), rgb(128, 128, 146), rgb(172, 220, 255) },
+	Dusk = { 17.6, 2, rgb(116, 82, 104), rgb(140, 98, 118), rgb(255, 178, 150) },
 	-- Este is jól látni mindent: kék, de nem ijesztő
-	Night = { 0, 1, rgb(96, 100, 156), rgb(92, 100, 168), rgb(70, 78, 150) },
-	Report = { 7.6, 2, rgb(150, 136, 140), rgb(160, 144, 150), rgb(255, 224, 190) },
+	Night = { 0, 1, rgb(70, 74, 128), rgb(78, 86, 152), rgb(56, 62, 130) },
+	Report = { 7.6, 2.4, rgb(110, 96, 104), rgb(138, 122, 130), rgb(255, 214, 172) },
 }
 
 local function setPhase(name: string)
 	phase = name
 	local look = LOOKS[name]
+	-- A napszakok lágyan mennek át egymásba; az óra ugrik, hogy a nap ne szaladjon végig az égen.
 	Lighting.ClockTime = look[1]
-	Lighting.Brightness = look[2]
-	Lighting.Ambient = look[3]
-	Lighting.OutdoorAmbient = look[4]
-	Lighting.FogColor = look[5]
+	TweenService:Create(Lighting, TweenInfo.new(1.5), { Brightness = look[2], Ambient = look[3], OutdoorAmbient = look[4], FogColor = look[5] }):Play()
 	Lighting.ExposureCompensation = 0
 	Lighting.FogStart = 140
 	Lighting.FogEnd = 420
@@ -64,13 +63,26 @@ local function setPhase(name: string)
 			light.Enabled = name == "Night" or name == "Dusk"
 		end
 	end
+	for _, light in map.lights do
+		light.Enabled = name == "Night" or name == "Dusk"
+	end
 	workspace:SetAttribute("Phase", name)
 end
 
 local grade = Instance.new("ColorCorrectionEffect")
-grade.Saturation = 0.16
-grade.Contrast = 0.05
+grade.Saturation = 0.18
+grade.Contrast = 0.08
+grade.TintColor = rgb(255, 250, 242)
 grade.Parent = Lighting
+local bloom = Instance.new("BloomEffect")
+bloom.Intensity = 0.35
+bloom.Size = 20
+bloom.Threshold = 1.6
+bloom.Parent = Lighting
+local rays = Instance.new("SunRaysEffect")
+rays.Intensity = 0.06
+rays.Spread = 0.7
+rays.Parent = Lighting
 
 -------------------------------------------------------------------------------
 -- Pénz, csillag

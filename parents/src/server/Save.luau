@@ -14,6 +14,11 @@ local sessions = {}
 local COUNTS = { "coins", "stars", "days" }
 local LABELS = { coins = "Coins", stars = "Stars", days = "Days" }
 
+-- Hányadik nap van (világidő szerint); a napi ajándékhoz
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
+
 local store = nil
 do
 	local ok, result = pcall(function()
@@ -60,7 +65,7 @@ end
 -- loaded: meghívjuk, ha megjött a régi mentés
 function Save.load(player: Player, loaded)
 	-- saved: ami már biztosan a tárolóban van; ready: lehet vásárolni, mert ismerjük a mentést
-	local session = { coins = 0, stars = 0, days = 0, saved = { coins = 0, stars = 0, days = 0 }, levels = {}, saving = false, ready = store == nil, changed = false }
+	local session = { coins = 0, stars = 0, days = 0, saved = { coins = 0, stars = 0, days = 0 }, levels = {}, gift = { day = 0, streak = 0 }, saving = false, ready = store == nil, changed = false }
 	sessions[player] = session
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -89,6 +94,9 @@ function Save.load(player: Player, loaded)
 					for _, item in Upgrades do
 						session.levels[item.Id] = math.min(number(data.levels[item.Id]), #item.Prices)
 					end
+				end
+				if type(data.gift) == "table" then
+					session.gift = { day = number(data.gift.day), streak = number(data.gift.streak) }
 				end
 				show(player, session)
 			end
@@ -121,6 +129,18 @@ end
 function Save.level(player: Player, id: string): number
 	local session = sessions[player]
 	return if session then session.levels[id] or 0 else 0
+end
+
+-- Napi ajándék: ha ma még nem kapott, visszaadja, hányadik egymás utáni napja ez.
+function Save.claimGift(player: Player): number?
+	local session = sessions[player]
+	if not session or not session.ready or session.gift.day >= today() then
+		return nil
+	end
+	local streak = if session.gift.day == today() - 1 then session.gift.streak + 1 else 1
+	session.gift = { day = today(), streak = streak }
+	session.changed = true
+	return streak
 end
 
 -- Az eredmény: "bought", "poor", "max" vagy "loading"; a második érték az ár
@@ -164,7 +184,7 @@ function Save.write(player: Player)
 	end
 	session.saving = true
 	session.changed = false
-	local levels = table.clone(session.levels)
+	local levels, gift = table.clone(session.levels), table.clone(session.gift)
 	local ok, problem = attempt(function()
 		store:UpdateAsync("player_" .. player.UserId, function(old)
 			local data = if type(old) == "table" then old else {}
@@ -174,6 +194,9 @@ function Save.write(player: Player)
 			data.levels = if type(data.levels) == "table" then data.levels else {}
 			for id, level in levels do
 				data.levels[id] = math.max(number(data.levels[id]), level)
+			end
+			if type(data.gift) ~= "table" or number(data.gift.day) < gift.day then
+				data.gift = gift
 			end
 			return data
 		end)

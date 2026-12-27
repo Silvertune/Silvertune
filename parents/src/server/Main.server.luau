@@ -18,6 +18,7 @@ local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Family = require(script.Parent:WaitForChild("Family"))
 local Figures = require(script.Parent:WaitForChild("Figures"))
 local Map = require(script.Parent:WaitForChild("Map"))
+local Quests = require(script.Parent:WaitForChild("Quests"))
 local Save = require(script.Parent:WaitForChild("Save"))
 local Stats = require(script.Parent:WaitForChild("Stats"))
 
@@ -98,6 +99,9 @@ local function earn(home, player: Player, coins: number, stars: number, why: str
 		return
 	end
 	local level = if person.home then Save.level(player, "house") else 0
+	if home and os.clock() < (home.rushUntil or 0) and why ~= "report" then
+		coins *= Config.RushPay
+	end
 	local amount = math.floor(coins * (pay or 1) * (1 + Config.HouseBonus * level) + 0.5)
 	person.dayCoins += amount
 	person.dayStars += stars
@@ -122,6 +126,13 @@ local ctx = {
 	earn = earn,
 	phase = function(): string
 		return phase
+	end,
+	-- Grandma cukorkát osztott
+	rush = function(home)
+		if home.owner then
+			send(home.owner, "Toast", { text = "🍬 SUGAR RUSH! " .. Config.RushPay .. "x coins!", style = "gold" })
+			send(home.owner, "Sound", "Buy")
+		end
 	end,
 	-- A ház gazdája közel van-e: ilyenkor a lopakodó lámpának tetteti magát.
 	near = function(home, position: Vector3): boolean
@@ -231,6 +242,7 @@ local function clearHome(home)
 	end
 	home.members = {}
 	home.owner = nil
+	home.wanted = nil
 	home.sign.Text = "FOR RENT"
 	home.clean()
 	home.setDoor(false)
@@ -262,9 +274,10 @@ local function addPlayer(player: Player)
 	if people[player] then
 		return
 	end
-	local person = { player = player, home = nil, combo = 0, dayStars = 0, dayCoins = 0, days = 0, since = os.clock(), busyUntil = 0, firsts = {} }
+	local person = { player = player, home = nil, combo = 0, dayStars = 0, dayCoins = 0, days = 0, since = os.clock(), busyUntil = 0, firsts = {}, quest = nil, questsDone = 0, questAt = 0 }
 	people[player] = person
 	player:SetAttribute("Goal", "")
+	player:SetAttribute("Quest", "")
 	player:SetAttribute("Reach", Config.Reach)
 	task.spawn(Save.load, player, function()
 		if people[player] == person then
@@ -273,6 +286,16 @@ local function addPlayer(player: Player)
 				person.home.firstDay = person.days == 0
 			end
 			applyUpgrades(person)
+			task.wait(5) -- előbb lássa a családját, utána az ajándékot
+			local streak = people[player] == person and Save.claimGift(player)
+			if streak then
+				local coins = Config.Gifts[math.min(streak, #Config.Gifts)]
+				person.dayCoins += coins
+				Save.add(player, coins, 0, 0)
+				send(player, "Card", { small = "🎁 DAILY GIFT", title = "+" .. coins .. " COINS", text = "Day " .. streak .. " in a row! Come back tomorrow for more.", style = "gold", time = 3.5 })
+				send(player, "Sound", "Report")
+				Save.write(player)
+			end
 		end
 	end)
 	giveHome(person)
@@ -327,6 +350,21 @@ local function findMember(name: string)
 	return nil, nil
 end
 
+local function questEvent(person, kind: string, what: string?)
+	if Quests.event(person, kind, what) then
+		local coins = person.quest.coins
+		person.quest = nil
+		person.questsDone += 1
+		person.player:SetAttribute("Quest", "✅ Mission complete!")
+		earn(person.home, person.player, coins, 2, "quest")
+		send(person.player, "Sound", "Report")
+		person.questAt = os.clock() + 4
+		if person.home then
+			person.home.wanted = nil
+		end
+	end
+end
+
 local function choose(person, name: string, option: string)
 	local player = person.player
 	local now = os.clock()
@@ -357,22 +395,31 @@ local function choose(person, name: string, option: string)
 		send(owner, "Toast", { text = player.DisplayName .. " helped you!", style = "good" })
 		return
 	end
+	local deed = member.deed
 	local result = member:choose(option)
 	if result == "good" then
 		person.combo = math.min(person.combo + 1, Config.ComboMost)
 		earn(home, player, Config.DeedCoins + Config.ComboCoins * (person.combo - 1), 1, "good", pay)
 		send(player, "Sound", "Good")
 		first(person, 2)
+		questEvent(person, "good", deed.Id)
+		questEvent(person, "combo")
 	elseif result == "bad" then
 		person.combo = 0
+		Quests.breakCombo(person)
 		send(player, "Sound", "Bad")
 		send(player, "Toast", { text = "Wrong! Tantrum time! Try again.", style = "danger" })
 	elseif result == "ground" then
 		send(player, "Grounded", { name = member.spec.Name })
 		earn(home, player, Config.GroundCoins, 3, "ground", pay)
 		first(person, 3)
+		questEvent(person, "ground", member.spec.Kind)
 	elseif result == "catch" then
 		earn(home, player, Config.CatchCoins, 1, "catch", pay)
+		questEvent(person, "catch")
+		if member.wasLamp then
+			questEvent(person, "lamp")
+		end
 		send(player, "Sound", "Good")
 	end
 end
@@ -449,6 +496,9 @@ local function stepHomes()
 			local person = people[home.owner]
 			if person then
 				home.owner:SetAttribute("Goal", goalFor(person))
+				if not person.quest and os.clock() > person.questAt then
+					Quests.new(person)
+				end
 			end
 		end
 	end
@@ -457,6 +507,15 @@ end
 -- Igazat ad, ha letelt az idő; hamisat, ha közben mindenki elment.
 local function run(name: string, seconds: number): boolean
 	setPhase(name)
+	if name == "Day" or name == "Night" then
+		for _, person in people do
+			person.quest = nil -- napszakváltáskor odaillő új küldetés jön
+			person.questAt = 0
+			if person.home then
+				person.home.wanted = nil
+			end
+		end
+	end
 	for _, home in map.homes do
 		for _, member in home.members do
 			member:setPhase(name)
@@ -484,7 +543,8 @@ local function gradeOf(score): (string, string)
 	local grade = if share >= 0.9 then "A+" elseif share >= 0.75 then "A" elseif share >= 0.55 then "B" elseif share >= 0.35 then "C" else "D"
 	local note
 	if score.grounded > 0 then
-		note = "Grounded " .. score.grounded .. "x. Learned nothing."
+		local endings = { "Learned nothing.", "Would do it again.", "Blames the dog.", "Still says it's unfair.", "Asked for a lawyer." }
+		note = "Grounded " .. score.grounded .. "x. " .. endings[math.random(#endings)]
 	elseif score.missed > good then
 		note = "Got away with " .. score.missed .. " things!"
 	elseif score.bad > 1 then

@@ -63,7 +63,7 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	model.Name = "Home" .. index
 	model.Parent = folder
 	local paint = PAINT[index]
-	local home = { index = index, frame = frame, model = model, scribbles = {}, splats = {} }
+	local home = { index = index, frame = frame, model = model, scribbles = {}, splats = {}, papers = {} }
 
 	local function at(px, py, pz)
 		return frame * v3(px, py, pz)
@@ -135,8 +135,8 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	solid("Bed", v3(14.6, 1.8, 7), 12.4, 0.9, -11.4, rgb(255, 246, 236))
 	deco("Blanket", v3(14.8, 0.5, 3.6), 12.4, 1.75, -9.6, rgb(96, 150, 236), Enum.Material.Fabric)
 	deco("Headboard", v3(15, 4, 0.5), 12.4, 2, -14.7, WOOD)
-	for place = 1, 4 do
-		Shapes.egg(model, "Pillow", v3(3, 1, 2), at(3.6 + place * 3.5, 2.1, -13.6), WHITE)
+	for place = 1, 5 do
+		Shapes.egg(model, "Pillow", v3(2.8, 1, 2), at(3.15 + place * 3.05, 2.1, -13.6), WHITE)
 	end
 	-- Ajtókeret a táblával. Az ajtó egy babakapu, hogy a duzzogó szülő kilátsszon mögüle; csak látvány, nem állja el az utat
 	for _, px in { 4.2, 10 } do
@@ -210,18 +210,22 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 		boombox = spot(13, 6.5, 13, 0.1, 4.5, 0, 1),
 		garden = spot(-13, 22, -13, 0, 22, 0.4, 1),
 		lawn = spot(8.5, 25, 8.5, 0, 25, -0.4, 1),
+		fridge = spot(-17.4, -8.8, -17.6, 0.1, -10.2, 0, -1),
+		stage = spot(0, 11, 0, 0.1, 11, 0, 1),
+		yard = spot(8, 20.5, 8, 0, 20.5, -0.5, 1),
+		track = spot(-11.5, 23, -11.5, 0, 23, 0, 1),
 		street = spot(0, 26, 0, 0, 26, 0, 1),
 	}
 	home.bedStand = at(7.2, 0, -5)
 	home.beds = {}
 	home.sulks = {}
 	home.party = {}
-	for place = 1, 4 do
-		local px = 3.6 + place * 3.5
+	for place = 1, 5 do
+		local px = 3.15 + place * 3.05
 		-- Háton fekve, fejjel a párna felé
 		home.beds[place] = frame * CFrame.new(px, 2.8, -10.6) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.Angles(0, math.pi, 0)
 		home.sulks[place] = CFrame.lookAt(at(px, 1.9, -10), at(px, 1.9, 0))
-		home.party[place] = CFrame.lookAt(at(-11.25 + place * 4.5, 0, 17.6), at(-11.25 + place * 4.5, 0, 30))
+		home.party[place] = CFrame.lookAt(at(-11.4 + place * 3.8, 0, 17.6 + place % 2 * 1.6), at(-11.4 + place * 3.8, 0, 32))
 	end
 
 	function home.contains(position: Vector3): boolean
@@ -251,8 +255,16 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 		local mud = Shapes.rod(model, "Mud", "y", 0.12, size, at(math.random() * 8 - 4, 0.2, 4 + math.random() * 7), rgb(126, 84, 54))
 		table.insert(home.splats, mud)
 	end
+	-- WC-papír csík keresztül-kasul a szobán
+	function home.wrap()
+		if #home.papers >= 12 then
+			return
+		end
+		local strip = deco("Paper", v3(6 + math.random() * 7, 0.08, 0.9), math.random() * 24 - 12, 1 + math.random() * 5, math.random() * 14 - 3, WHITE, nil, CFrame.Angles(0, math.random() * math.pi, (math.random() - 0.5) * 0.8))
+		table.insert(home.papers, strip)
+	end
 	function home.clean()
-		for _, list in { home.scribbles, home.splats } do
+		for _, list in { home.scribbles, home.splats, home.papers } do
 			for index = #list, 1, -1 do
 				list[index]:Destroy()
 				list[index] = nil

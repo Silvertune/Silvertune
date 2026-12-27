@@ -60,6 +60,26 @@ local MOVES = {
 		local part = math.min(t / 1.4, 1)
 		return up(home, math.sin(part * math.pi) * 6) * turn(0, part * math.pi * 8, 0)
 	end,
+	throw = function(home, t)
+		local swing = t % 1.4 / 1.4
+		return up(home, math.sin(swing * math.pi) * 1.2) * turn(if swing < 0.5 then 0.25 else -0.3, math.sin(t * 2) * 0.4, 0)
+	end,
+	sing = function(home, t)
+		return up(home, math.abs(math.sin(t * 3)) * 0.3) * turn(0.12 + math.sin(t * 3) * 0.16, math.sin(t * 1.5) * 0.5, math.sin(t * 3) * 0.12)
+	end,
+	-- Oda-vissza gurul a házban
+	skate = function(home, t)
+		local slide = math.sin(t * 2.2)
+		return home * CFrame.new(slide * 4, math.max(0, math.sin(t * 4.4)) * 0.9, 0) * turn(0, math.pi / 2, -math.cos(t * 2.2) * 0.2)
+	end,
+	-- Körbe-körbe az udvaron
+	race = function(home, t)
+		local angle = t * 3
+		return CFrame.new(home.Position + Vector3.new(math.cos(angle) * 3.6, 0, math.sin(angle) * 3.6)) * turn(0, math.pi - angle, 0) * turn(0, 0, 0.22)
+	end,
+	hug = function(home, t)
+		return up(home, math.abs(math.sin(t * 4)) * 0.35) * turn(-0.12, math.sin(t * 2) * 0.35, math.sin(t * 4) * 0.12)
+	end,
 	sulk = function(home, t)
 		return up(home, if t % 1.6 < 0.25 then math.sin(t % 1.6 / 0.25 * math.pi) * 0.5 else 0) * turn(-0.2, math.sin(t * 1.3) * 0.25, 0)
 	end,

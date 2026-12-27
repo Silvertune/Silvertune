@@ -10,6 +10,7 @@ local Upgrades: { Upgrade } = {
 	{ Id = "shoes", Icon = "👟", Name = "Fast Shoes", Info = "Run faster", Prices = { 70, 320, 1200 } },
 	{ Id = "voice", Icon = "📣", Name = "Loud Voice", Info = "Boss them around from farther away", Prices = { 90, 380, 1400 } },
 	{ Id = "bob", Icon = "😎", Name = "Uncle Bob moves in", Info = "Total chaos, 2.5x coins from him", Prices = { 1000 } },
+	{ Id = "grandma", Icon = "👵", Name = "Grandma moves in", Info = "Secret candy: sugar rush gives 2x coins", Prices = { 2600 } },
 }
 
 return Upgrades

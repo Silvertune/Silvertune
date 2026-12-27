@@ -53,21 +53,57 @@ Config.Fixes = {
 	bed = { Icon = "😴", Text = "Go to sleep!", Reply = { "I'm not even tired!", "Zzz... I'm sleeping." } },
 	bath = { Icon = "🛁", Text = "Take a bath!", Reply = { "Not the bubbles!", "Can I bring my duck?" } },
 	quiet = { Icon = "🤫", Text = "Too loud!", Reply = { "(whispers) party...", "But I'm a DJ!" } },
+	throw = { Icon = "🙅", Text = "No throwing!", Reply = { "But I was winning!", "I'm all wet..." } },
+	close = { Icon = "🚪", Text = "Close the fridge!", Reply = { "But... the cheese!", "I was just looking!" } },
+	helmet = { Icon = "⛑️", Text = "Wear a helmet!", Reply = { "It ruins my hair!", "Safety first. Ugh." } },
+	slow = { Icon = "🐢", Text = "Slow down!", Reply = { "I'm only 82!", "Fine. Turtle mode." } },
+	teeth = { Icon = "🦷", Text = "Teeth back in!", Reply = { "Ahh, that's better!", "They wanted a cookie!" } },
+	outside = { Icon = "🏕️", Text = "Not inside!", Reply = { "But the ribs!", "The smoke is cozy!" } },
+	pet = { Icon = "🐾", Text = "That's not a pet!", Reply = { "Bye, Kevin...", "He was family!" } },
+	nocandy = { Icon = "🍬", Text = "No more candy!", Reply = { "It's just a snack, dear!", "I have more. Hehe." } },
+	space = { Icon = "✋", Text = "Personal space!", Reply = { "One more pinch!", "So polite!" } },
 	ground = { Icon = "⛔", Text = "GROUNDED!", Reply = { "Noooo!" } },
 	back = { Icon = "🛏️", Text = "Back to bed!", Reply = { "Busted!", "I was sleepwalking!" } },
 }
 
--- A rosszaságok. Spot: hol a házban; Act: hogyan mozog közben; Fix: a jó nevelés;
--- Skip: ezt nem kínáljuk rossz válasznak, mert az is érthető lenne
+-- A rosszaságok. Spot: hol a házban; Act: hogyan mozog közben; Fix: a jó nevelés; Hold: mi van nála;
+-- Skip: ezeket nem kínáljuk rossz válasznak, mert azok is érthetőek lennének;
+-- Who: csak ez a családtag csinálja; Quest: így hívja a küldetés
 Config.Deeds = {
-	{ Id = "couch", Icon = "🛋️", Spot = "couch", Act = "jump", Fix = "down", Line = "%s is jumping on the couch!", Say = { "BOING! BOING!", "I can FLY!" } },
-	{ Id = "cookies", Icon = "🍪", Spot = "counter", Act = "munch", Fix = "veg", Hold = "cookie", Line = "%s is eating cookies before dinner!", Say = { "Om nom nom!", "What cookies?" } },
-	{ Id = "draw", Icon = "🖍️", Spot = "wall", Act = "draw", Fix = "clean", Hold = "crayon", Line = "%s is drawing on the wall!", Say = { "It's a horse!", "I'm an artist!" } },
-	{ Id = "tv", Icon = "📺", Spot = "beanbag", Act = "sit", Fix = "tv", Skip = "bed", Line = "%s is watching too much TV!", Say = { "Five more hours!", "Shhh! Cartoons!" } },
-	{ Id = "phone", Icon = "📱", Spot = "bed", Act = "lie", Fix = "bed", Skip = "tv", Hold = "phone", Line = "%s is on the phone in bed!", Say = { "One more video!", "LOL! A cat!" } },
-	{ Id = "mud", Icon = "👣", Spot = "hall", Act = "stomp", Fix = "bath", Skip = "clean", Line = "%s is stomping mud into the house!", Say = { "SPLISH! SPLASH!", "Mud is fashion!" } },
-	{ Id = "music", Icon = "🎵", Spot = "boombox", Act = "dance", Fix = "quiet", Line = "%s is having a VERY loud party!", Say = { "WOOO! PARTY!", "TURN IT UP!" } },
+	{ Id = "couch", Icon = "🛋️", Spot = "couch", Act = "jump", Fix = "down", Line = "%s is jumping on the couch!", Quest = "Stop couch jumping", Say = { "BOING! BOING!", "I can FLY!" } },
+	{ Id = "cookies", Icon = "🍪", Spot = "counter", Act = "munch", Fix = "veg", Skip = "close,nocandy", Hold = "cookie", Line = "%s is eating cookies before dinner!", Quest = "Stop cookie thieves", Say = { "Om nom nom!", "What cookies?" } },
+	{ Id = "draw", Icon = "🖍️", Spot = "wall", Act = "draw", Fix = "clean", Hold = "crayon", Line = "%s is drawing on the wall!", Quest = "Stop wall artists", Say = { "It's a horse!", "I'm an artist!" } },
+	{ Id = "tv", Icon = "📺", Spot = "beanbag", Act = "sit", Fix = "tv", Skip = "bed", Line = "%s is watching too much TV!", Quest = "Turn off the TV", Say = { "Five more hours!", "Shhh! Cartoons!" } },
+	{ Id = "phone", Icon = "📱", Spot = "bed", Act = "lie", Fix = "bed", Skip = "tv", Hold = "phone", Line = "%s is on the phone in bed!", Quest = "Stop phones in bed", Say = { "One more video!", "LOL! A cat!" } },
+	{ Id = "mud", Icon = "👣", Spot = "hall", Act = "stomp", Fix = "bath", Skip = "clean,outside", Line = "%s is stomping mud into the house!", Quest = "Stop muddy feet", Say = { "SPLISH! SPLASH!", "Mud is fashion!" } },
+	{ Id = "music", Icon = "🎵", Spot = "boombox", Act = "dance", Fix = "quiet", Skip = "outside,bed", Line = "%s is having a VERY loud party!", Quest = "Stop loud parties", Say = { "WOOO! PARTY!", "TURN IT UP!" } },
+	{ Id = "balloon", Icon = "🎈", Spot = "yard", Act = "throw", Fix = "throw", Skip = "bath,clean", Hold = "balloon", Line = "%s is throwing water balloons!", Quest = "Stop water balloons", Say = { "SPLAT!", "Water fight!" } },
+	{ Id = "fridge", Icon = "🧀", Spot = "fridge", Act = "munch", Fix = "close", Skip = "veg,nocandy", Hold = "cheese", Line = "%s is raiding the fridge!", Quest = "Protect the fridge", Say = { "All the cheese!", "Mine! ALL mine!" } },
+	{ Id = "karaoke", Icon = "🎤", Spot = "stage", Act = "sing", Fix = "quiet", Skip = "bed,outside", Hold = "mic", Line = "%s is singing. VERY badly!", Quest = "Stop bad singing", Say = { "LA LA LAAAAA!", "This one's for YOU!" } },
+	{ Id = "paper", Icon = "🧻", Spot = "hall", Act = "dance", Fix = "clean", Skip = "bath,teeth", Hold = "roll", Line = "%s is wrapping the house in toilet paper!", Quest = "Stop the paper mess", Say = { "I'm a mummy!", "WHEEEE!" } },
+	{ Id = "skate", Icon = "🛹", Spot = "hall", Act = "skate", Fix = "helmet", Skip = "slow,down,outside", Hold = "board", Line = "%s is skateboarding in the house!", Quest = "Stop the skaters", Say = { "Watch THIS trick!", "No hands!" } },
+	-- Grandpa
+	{ Id = "scooter", Who = "grandpa", Icon = "🛵", Spot = "track", Act = "race", Fix = "slow", Skip = "helmet", Hold = "scooter", Line = "%s is racing his scooter!", Quest = "Slow Grandpa down", Say = { "VROOOOM!", "Eat my dust!" } },
+	{ Id = "teeth", Who = "grandpa", Icon = "🦷", Spot = "counter", Act = "munch", Fix = "teeth", Skip = "clean,veg", Hold = "teeth", Line = "%s put his teeth in the cookie jar!", Quest = "Find Grandpa's teeth", Say = { "Wheh ah mah teef?", "Mmf mmf mmf!" } },
+	-- Uncle Bob
+	{ Id = "grill", Who = "bob", Icon = "🍖", Spot = "stage", Act = "nod", Fix = "outside", Skip = "veg", Hold = "grill", Line = "%s is having a barbecue in the living room!", Quest = "Stop indoor barbecues", Say = { "Who wants ribs?", "It's just a LITTLE fire!" } },
+	{ Id = "raccoon", Who = "bob", Icon = "🦝", Spot = "hall", Act = "hug", Fix = "pet", Skip = "outside", Hold = "raccoon", Line = "%s brought home a raccoon!", Quest = "Send the raccoon home", Say = { "His name is Kevin!", "Can we keep him?" } },
+	-- Grandma: amíg cukorkát osztogat, a többiek bepörögnek, és minden pénz duplán számít
+	{ Id = "candy", Who = "grandma", Icon = "🍬", Spot = "stage", Act = "hug", Fix = "nocandy", Skip = "veg,close", Hold = "candy", Line = "%s is sneaking candy to everyone!", Quest = "Stop Grandma's candy", Say = { "Psst! Candy, dear?", "Don't tell anyone!" } },
+	{ Id = "cheeks", Who = "grandma", Icon = "😚", Spot = "hall", Act = "hug", Fix = "space", Line = "%s is pinching everyone's cheeks!", Quest = "Save your cheeks", Say = { "Look at those CHEEKS!", "Come here, sweetie!" } },
 }
+Config.OwnDeedChance = 0.45 -- akinek saját csínye van, ilyen gyakran azt választja
+
+Config.RushTime = 14 -- cukorroham hossza
+Config.RushPay = 2
+Config.RushSay = { "SUGAR RUSH!", "ZOOOOOM!", "I CAN SEE SOUNDS!" }
+
+-- Napi ajándék: egymás utáni napokon egyre több, a hetediktől marad a legnagyobb
+Config.Gifts = { 50, 75, 100, 150, 200, 275, 400 }
+
+-- Küldetések: ennyit érnek, és minden teljesített után egy kicsit többet (legfeljebb a duplájáig)
+Config.QuestCoins = 45
+Config.QuestGrowth = 0.1
 
 Config.Chores = {
 	{ Icon = "🧹", Spot = "hall", Say = "Sweep, sweep..." },
@@ -80,6 +116,7 @@ Config.Family = {
 	{ Kind = "dad", Name = "Dad", Pay = 1 },
 	{ Kind = "grandpa", Name = "Grandpa", Pay = 1.5, Needs = "grandpa" },
 	{ Kind = "bob", Name = "Uncle Bob", Pay = 2.5, Needs = "bob" },
+	{ Kind = "grandma", Name = "Grandma", Pay = 2, Needs = "grandma" },
 }
 
 Config.Tantrum = { "WAAAAH!", "THAT'S NOT FAIR!", "You're so MEAN!" }
@@ -111,6 +148,7 @@ local Upgrades: { Upgrade } = {
 	{ Id = "shoes", Icon = "👟", Name = "Fast Shoes", Info = "Run faster", Prices = { 70, 320, 1200 } },
 	{ Id = "voice", Icon = "📣", Name = "Loud Voice", Info = "Boss them around from farther away", Prices = { 90, 380, 1400 } },
 	{ Id = "bob", Icon = "😎", Name = "Uncle Bob moves in", Info = "Total chaos, 2.5x coins from him", Prices = { 1000 } },
+	{ Id = "grandma", Icon = "👵", Name = "Grandma moves in", Info = "Secret candy: sugar rush gives 2x coins", Prices = { 2600 } },
 }
 
 return Upgrades
@@ -519,19 +557,45 @@ end
 -------------------------------------------------------------------------------
 
 function Member:chooseDeed()
-	local free = {}
+	local free, own = {}, {}
 	for _, deed in Config.Deeds do
-		local taken = deed == self.last
+		local taken = deed == self.last or deed.Who ~= nil and deed.Who ~= self.spec.Kind
 		for _, other in self.home.members do
 			if other ~= self and other.deed and other.deed.Spot == deed.Spot and deed.Spot ~= "bed" then
 				taken = true
 			end
 		end
 		if not taken then
-			table.insert(free, deed)
+			if deed.Id == self.home.wanted and math.random() < 0.4 then
+				return deed
+			end
+			table.insert(if deed.Who then own else free, deed)
 		end
 	end
+	if #own > 0 and math.random() < Config.OwnDeedChance then
+		return pick(own)
+	end
 	return pick(free)
+end
+
+function Member:rushing(): boolean
+	return os.clock() < (self.home.rushUntil or 0)
+end
+
+-- Grandma cukorkája: a többiek bepörögnek, sorban azonnal rosszalkodni kezdenek, és duplán fizetnek.
+function Member:giveCandy()
+	if not self:rushing() then
+		self.ctx.rush(self.home)
+	end
+	self.home.rushUntil = os.clock() + Config.RushTime
+	for _, other in self.home.members do
+		if other ~= self and other.state == "idle" then
+			other.afterDeed = false
+			other:say("🤪 " .. pick(Config.RushSay), 2)
+			other:enter("idle", between(0.3, 1.5))
+			return
+		end
+	end
 end
 
 function Member:startDeed(deed, atOnce: boolean?)
@@ -542,7 +606,7 @@ function Member:startDeed(deed, atOnce: boolean?)
 	if atOnce then
 		self:misbehave()
 	else
-		self:walkTo(stand, 11, "walk", Member.misbehave)
+		self:walkTo(stand, if self:rushing() then 18 else 11, "walk", Member.misbehave)
 	end
 end
 
@@ -571,9 +635,10 @@ end
 
 -- A jó válasz és két véletlen rossz, megkeverve.
 function Member:makeOptions(deed): string
-	local wrong = {}
+	local wrong, used = {}, { [deed.Fix] = true }
 	for _, other in Config.Deeds do
-		if other.Fix ~= deed.Fix and other.Fix ~= deed.Skip then
+		if not used[other.Fix] and not string.find("," .. (deed.Skip or "") .. ",", "," .. other.Fix .. ",", 1, true) then
+			used[other.Fix] = true
 			table.insert(wrong, other.Fix)
 		end
 	end
@@ -728,6 +793,7 @@ end
 function Member:setPhase(phase: string)
 	if phase == "Day" then
 		self:resetDay()
+		self.home.rushUntil = 0
 		self:wakeUp()
 	elseif phase == "Dusk" then
 		self:goToBed()
@@ -773,6 +839,11 @@ function Member:step()
 				self.home.scribble()
 			elseif self.deed.Id == "mud" then
 				self.home.splat()
+			elseif self.deed.Id == "paper" then
+				self.home.wrap()
+			elseif self.deed.Id == "candy" then
+				self.messAt = now + 3
+				self:giveCandy()
 			end
 		end
 		if over then
@@ -845,6 +916,7 @@ function Member:choose(option: string): string?
 		return nil
 	elseif option == "back" then
 		self.score.caught += 1
+		self.wasLamp = self.state == "lamp"
 		self:caught()
 		return "catch"
 	elseif option == "ground" then
@@ -904,6 +976,7 @@ local LOOKS = {
 	mom = { shirt = rgb(255, 116, 150), pants = rgb(92, 98, 170), shoes = rgb(236, 74, 110), scale = 1.2 },
 	dad = { shirt = rgb(92, 156, 236), pants = rgb(96, 82, 74), shoes = rgb(74, 52, 46), scale = 1.3 },
 	grandpa = { shirt = rgb(112, 176, 116), pants = rgb(150, 126, 100), shoes = rgb(198, 92, 84), scale = 1.12 },
+	grandma = { shirt = rgb(186, 140, 226), pants = rgb(120, 92, 168), shoes = rgb(255, 150, 176), scale = 1.08 },
 	bob = { shirt = rgb(255, 180, 48), pants = rgb(80, 176, 170), shoes = rgb(255, 250, 240), scale = 1.42 },
 }
 -- A Roblox alapkarakterének saját mozdulatai
@@ -996,7 +1069,7 @@ local function simpleRig()
 	return model
 end
 
-local BELLY = { mom = 1, dad = 1.12, grandpa = 1.2, bob = 1.38 }
+local BELLY = { mom = 1, dad = 1.12, grandpa = 1.2, grandma = 1.22, bob = 1.38 }
 
 -- A gömbölyű has eleje a törzs közepéhez képest (x, y): erre kerülnek a ruha díszei
 local function frontOf(kind: string, box: Vector3, x: number, y: number): number
@@ -1006,6 +1079,7 @@ end
 
 local function round(self, kind: string, look, skin: Color3)
 	local model = self.model
+	local skirt = kind == "mom" or kind == "grandma"
 	local bare = kind == "mom" or kind == "bob" -- rövid ujjú
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then
@@ -1023,7 +1097,7 @@ local function round(self, kind: string, look, skin: Color3)
 	local torso = model:FindFirstChild("UpperTorso").Size
 	local belly = BELLY[kind]
 	shell("UpperTorso", "Body", Vector3.new(torso.X * 1.06, 2.6, torso.Z * 1.44 * belly), CFrame.new(0, -0.25, 0), look.shirt)
-	if kind == "mom" then
+	if skirt then
 		shell("LowerTorso", "Skirt", Vector3.new(torso.X * 1.2, 2.2, torso.Z * 1.8), CFrame.new(0, -0.55, 0), look.pants)
 	else
 		shell("LowerTorso", "Hips", Vector3.new(torso.X * 1.02, 1.5, torso.Z * 1.36 * belly), CFrame.new(0, -0.2, 0), look.pants)
@@ -1034,7 +1108,7 @@ local function round(self, kind: string, look, skin: Color3)
 		shell(side .. "LowerArm", "Forearm", Vector3.new(0.74, 1.5, 0.78), CFrame.new(inward, 0, 0), if bare then skin else look.shirt)
 		shell(side .. "Hand", "Palm", Vector3.new(0.8, 0.8, 0.8), CFrame.new(inward, -0.1, 0), skin)
 		shell(side .. "UpperLeg", "Thigh", Vector3.new(0.98, 1.7, 1.04), CFrame.new(0, 0, 0), look.pants)
-		shell(side .. "LowerLeg", "Shin", Vector3.new(0.8, 1.6, 0.86), CFrame.new(0, 0, 0), if kind == "mom" then skin else look.pants)
+		shell(side .. "LowerLeg", "Shin", Vector3.new(0.8, 1.6, 0.86), CFrame.new(0, 0, 0), if skirt then skin else look.pants)
 		shell(side .. "Foot", "Shoe", Vector3.new(0.98, 0.72, 1.5), CFrame.new(0, 0.1, -0.2), look.shoes)
 	end
 end
@@ -1049,6 +1123,8 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	local old = kind == "grandpa"
 	if old then
 		hair = rgb(240, 240, 244)
+	elseif kind == "grandma" then
+		hair = rgb(214, 206, 230)
 	end
 
 	-- Kerek fej és puha, gömbölyű test a szögletes helyett; a rejtett testrészekkel együtt mozog
@@ -1071,7 +1147,7 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	for _, side in { -1, 1 } do
 		onHead("Hair", Vector3.new(0.24, if long then 1.5 else 0.5, 0.6), side * 0.52, if long then -0.18 else 0.16, 0.14, hair)
 	end
-	if long then
+	if long or kind == "grandma" then
 		onHead("Bun", Vector3.new(0.6, 0.55, 0.6), 0, 0.95, 0.1, hair)
 	end
 
@@ -1160,6 +1236,14 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 			onHead("Glass", Vector3.new(0.08, 0.46, 0.46), side * 0.2, 0.06, -0.44, rgb(214, 170, 70), CFrame.Angles(0, math.rad(90), 0), "tube")
 		end
 		pin("BowKnot", Vector3.new(0.22, 0.24, 0.24), 0, 0.62, rgb(190, 44, 52), "egg")
+	elseif kind == "grandma" then
+		for _, side in { -1, 1 } do
+			onHead("Glass", Vector3.new(0.08, 0.46, 0.46), side * 0.2, 0.06, -0.44, rgb(214, 170, 70), CFrame.Angles(0, math.rad(90), 0), "tube")
+			for fold = 0, 3 do -- kendő a vállán
+				pin("Shawl", Vector3.new(0.62, 0.5, 0.3), side * (0.14 + fold * 0.24), 0.14 + fold * 0.17, if fold % 2 == 0 then rgb(255, 176, 200) else rgb(255, 206, 222), "egg")
+			end
+		end
+		pin("Brooch", Vector3.new(0.36, 0.36, 0.3), 0, 0.12, rgb(255, 206, 72), "egg")
 	else
 		for flower = 0, 10 do
 			local x, y = (flower % 4 - 1.5) * 0.46, 0.45 - flower // 4 * 0.52 - flower % 2 * 0.2
@@ -1171,10 +1255,33 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	end
 end
 
+-- Kellékek: { méret, hely, szín, forma }. A kézbe valók a kézhez, a Foot = true a talphoz képest.
+local v3 = Vector3.new
 local HOLDS = {
-	cookie = { Vector3.new(0.25, 1.1, 1.1), rgb(198, 134, 76), "tube" },
-	crayon = { Vector3.new(0.3, 1.5, 0.3), rgb(236, 64, 74), nil },
-	phone = { Vector3.new(0.7, 1.2, 0.16), rgb(120, 220, 255), nil },
+	cookie = { { v3(0.25, 1.1, 1.1), v3(0, -0.3, -0.5), rgb(198, 134, 76), "tube" } },
+	crayon = { { v3(0.3, 1.5, 0.3), v3(0, -0.3, -0.5), rgb(236, 64, 74) } },
+	phone = { { v3(0.7, 1.2, 0.16), v3(0, -0.3, -0.5), rgb(120, 220, 255) } },
+	balloon = { { v3(1.5, 1.7, 1.5), v3(0, -0.4, -1), rgb(74, 160, 255), "egg" }, { v3(0.3, 0.3, 0.3), v3(0, 0.45, -1), rgb(50, 120, 220), "egg" } },
+	cheese = { { v3(1.1, 0.8, 1.3), v3(0, -0.3, -0.8), rgb(255, 212, 72) }, { v3(1.14, 0.3, 0.3), v3(0, -0.2, -0.6), rgb(226, 170, 40), "egg" } },
+	mic = { { v3(0.24, 1.2, 0.24), v3(0, 0, -0.5), INK }, { v3(0.6, 0.6, 0.6), v3(0, 0.7, -0.5), rgb(200, 206, 220), "egg" } },
+	roll = { { v3(1, 1.1, 1.1), v3(0, -0.3, -0.8), WHITE, "tube" }, { v3(0.8, 2.2, 0.08), v3(0, -1.2, -1.3), WHITE } },
+	teeth = { { v3(0.9, 0.3, 0.5), v3(0, -0.2, -0.7), rgb(255, 140, 150), "egg" }, { v3(0.8, 0.24, 0.5), v3(0, -0.42, -0.74), WHITE }, { v3(0.9, 0.3, 0.5), v3(0, -0.66, -0.7), rgb(255, 140, 150), "egg" } },
+	candy = { { v3(0.9, 0.8, 0.8), v3(0, -0.2, -0.8), rgb(255, 96, 150), "egg" }, { v3(0.7, 0.5, 0.2), v3(0.6, -0.2, -0.8), rgb(255, 200, 220), "egg" }, { v3(0.7, 0.5, 0.2), v3(-0.6, -0.2, -0.8), rgb(255, 200, 220), "egg" } },
+	raccoon = {
+		{ v3(1.5, 1.5, 1.3), v3(0.3, -0.2, -1.1), rgb(140, 140, 156), "egg" }, { v3(1.3, 1.1, 1.1), v3(0.3, 0.9, -1.2), rgb(166, 166, 182), "egg" },
+		{ v3(1.1, 0.4, 0.3), v3(0.3, 0.95, -1.68), INK, "egg" }, { v3(0.2, 0.2, 0.2), v3(0.05, 0.98, -1.82), WHITE, "egg" }, { v3(0.2, 0.2, 0.2), v3(0.55, 0.98, -1.82), WHITE, "egg" },
+		{ v3(0.4, 0.5, 0.2), v3(-0.15, 1.45, -1.2), rgb(110, 110, 126), "egg" }, { v3(0.4, 0.5, 0.2), v3(0.75, 1.45, -1.2), rgb(110, 110, 126), "egg" }, { v3(0.5, 1.6, 0.5), v3(1.1, -0.7, -0.9), rgb(90, 88, 104), "egg" },
+	},
+	board = { Foot = true, { v3(1.5, 0.2, 4), v3(0, 0.1, 0), rgb(255, 120, 72), "egg" }, { v3(1.4, 0.4, 0.4), v3(0, -0.12, 1.2), INK, "tube" }, { v3(1.4, 0.4, 0.4), v3(0, -0.12, -1.2), INK, "tube" } },
+	scooter = {
+		Foot = true, { v3(1.3, 0.4, 4), v3(0, 0.6, -0.2), rgb(236, 74, 84), "egg" }, { v3(0.35, 1.3, 1.3), v3(0, 0.5, -2), INK, "tube" }, { v3(0.35, 1.3, 1.3), v3(0, 0.5, 1.5), INK, "tube" },
+		{ v3(1, 2.4, 0.4), v3(0, 1.7, -1.7), rgb(236, 74, 84), "egg" }, { v3(2.2, 0.2, 0.2), v3(0, 2.9, -1.6), INK }, { v3(0.6, 0.6, 0.4), v3(0, 2.5, -1.95), rgb(255, 244, 190), "egg" },
+	},
+	grill = {
+		Foot = true, { v3(2.8, 1.4, 2.2), v3(0, 1.7, -2.4), INK, "egg" }, { v3(2.6, 0.16, 2), v3(0, 2.1, -2.4), rgb(255, 130, 50), "egg" }, { v3(0.25, 1.6, 0.25), v3(-0.8, 0.8, -2.4), INK }, { v3(0.25, 1.6, 0.25), v3(0.8, 0.8, -2.4), INK },
+		{ v3(0.9, 0.3, 0.6), v3(-0.5, 2.3, -2.5), rgb(156, 80, 50), "egg" }, { v3(0.9, 0.3, 0.6), v3(0.5, 2.3, -2.2), rgb(156, 80, 50), "egg" },
+		{ v3(0.9, 0.8, 0.9), v3(0.2, 3.5, -2.4), rgb(226, 226, 232), "egg" }, { v3(1.2, 1.1, 1.2), v3(-0.2, 4.6, -2.5), rgb(236, 236, 240), "egg" },
+	},
 }
 
 -- Milyen magasan van a gyökér a talp fölött
@@ -1189,7 +1296,7 @@ local function footHeight(model, root): number
 	return lowest
 end
 
--- kind: "mom", "dad", "grandpa", "bob"; a family szám adja a bőr- és hajszínt
+-- kind: "mom", "dad", "grandpa", "bob", "grandma"; a family szám adja a bőr- és hajszínt
 function Figures.new(kind: string, name: string, family: number, position: Vector3, parent: Instance)
 	local base = loadTemplate()
 	local model = if base then base:Clone() else simpleRig()
@@ -1200,7 +1307,7 @@ function Figures.new(kind: string, name: string, family: number, position: Vecto
 			extra:Destroy()
 		end
 	end
-	local self = setmetatable({ model = model, happy = {}, sad = {}, tracks = {}, held = nil, shade = nil, posed = false }, Figure)
+	local self = setmetatable({ model = model, happy = {}, sad = {}, tracks = {}, held = {}, shade = nil, posed = false }, Figure)
 	self.root = model:FindFirstChild("HumanoidRootPart")
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.head = model:FindFirstChild("Head")
@@ -1292,16 +1399,24 @@ function Figure:say(text: string?, naughty: boolean?)
 end
 
 function Figure:hold(kind: string?)
-	if self.held then
-		self.held:Destroy()
-		self.held = nil
+	for _, part in self.held do
+		part:Destroy()
 	end
-	local hand = self.model:FindFirstChild("RightHand")
+	self.held = {}
 	local look = kind and HOLDS[kind]
-	if look and hand then
-		local k = self.fullSize
-		self.held = attach(self.model, hand, "Held", look[1] * k, CFrame.new(0, -0.3 * k, -0.5 * k), look[2], look[3])
-		self.held.CollisionGroup = "Family"
+	if not look then
+		return
+	end
+	local base = if look.Foot then self.root else self.model:FindFirstChild("RightHand")
+	if not base then
+		return
+	end
+	local k = self.fullSize
+	local down = if look.Foot then self.height else 0
+	for _, piece in ipairs(look) do
+		local part = attach(self.model, base, "Held", piece[1] * k, CFrame.new(piece[2].X * k, piece[2].Y * k - down, piece[2].Z * k), piece[3], piece[4])
+		part.CollisionGroup = "Family"
+		table.insert(self.held, part)
 	end
 end
 
@@ -1411,6 +1526,7 @@ local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local Family = require(script.Parent:WaitForChild("Family"))
 local Figures = require(script.Parent:WaitForChild("Figures"))
 local Map = require(script.Parent:WaitForChild("Map"))
+local Quests = require(script.Parent:WaitForChild("Quests"))
 local Save = require(script.Parent:WaitForChild("Save"))
 local Stats = require(script.Parent:WaitForChild("Stats"))
 
@@ -1491,6 +1607,9 @@ local function earn(home, player: Player, coins: number, stars: number, why: str
 		return
 	end
 	local level = if person.home then Save.level(player, "house") else 0
+	if home and os.clock() < (home.rushUntil or 0) and why ~= "report" then
+		coins *= Config.RushPay
+	end
 	local amount = math.floor(coins * (pay or 1) * (1 + Config.HouseBonus * level) + 0.5)
 	person.dayCoins += amount
 	person.dayStars += stars
@@ -1515,6 +1634,13 @@ local ctx = {
 	earn = earn,
 	phase = function(): string
 		return phase
+	end,
+	-- Grandma cukorkát osztott
+	rush = function(home)
+		if home.owner then
+			send(home.owner, "Toast", { text = "🍬 SUGAR RUSH! " .. Config.RushPay .. "x coins!", style = "gold" })
+			send(home.owner, "Sound", "Buy")
+		end
 	end,
 	-- A ház gazdája közel van-e: ilyenkor a lopakodó lámpának tetteti magát.
 	near = function(home, position: Vector3): boolean
@@ -1624,6 +1750,7 @@ local function clearHome(home)
 	end
 	home.members = {}
 	home.owner = nil
+	home.wanted = nil
 	home.sign.Text = "FOR RENT"
 	home.clean()
 	home.setDoor(false)
@@ -1655,9 +1782,10 @@ local function addPlayer(player: Player)
 	if people[player] then
 		return
 	end
-	local person = { player = player, home = nil, combo = 0, dayStars = 0, dayCoins = 0, days = 0, since = os.clock(), busyUntil = 0, firsts = {} }
+	local person = { player = player, home = nil, combo = 0, dayStars = 0, dayCoins = 0, days = 0, since = os.clock(), busyUntil = 0, firsts = {}, quest = nil, questsDone = 0, questAt = 0 }
 	people[player] = person
 	player:SetAttribute("Goal", "")
+	player:SetAttribute("Quest", "")
 	player:SetAttribute("Reach", Config.Reach)
 	task.spawn(Save.load, player, function()
 		if people[player] == person then
@@ -1666,6 +1794,16 @@ local function addPlayer(player: Player)
 				person.home.firstDay = person.days == 0
 			end
 			applyUpgrades(person)
+			task.wait(5) -- előbb lássa a családját, utána az ajándékot
+			local streak = people[player] == person and Save.claimGift(player)
+			if streak then
+				local coins = Config.Gifts[math.min(streak, #Config.Gifts)]
+				person.dayCoins += coins
+				Save.add(player, coins, 0, 0)
+				send(player, "Card", { small = "🎁 DAILY GIFT", title = "+" .. coins .. " COINS", text = "Day " .. streak .. " in a row! Come back tomorrow for more.", style = "gold", time = 3.5 })
+				send(player, "Sound", "Report")
+				Save.write(player)
+			end
 		end
 	end)
 	giveHome(person)
@@ -1720,6 +1858,21 @@ local function findMember(name: string)
 	return nil, nil
 end
 
+local function questEvent(person, kind: string, what: string?)
+	if Quests.event(person, kind, what) then
+		local coins = person.quest.coins
+		person.quest = nil
+		person.questsDone += 1
+		person.player:SetAttribute("Quest", "✅ Mission complete!")
+		earn(person.home, person.player, coins, 2, "quest")
+		send(person.player, "Sound", "Report")
+		person.questAt = os.clock() + 4
+		if person.home then
+			person.home.wanted = nil
+		end
+	end
+end
+
 local function choose(person, name: string, option: string)
 	local player = person.player
 	local now = os.clock()
@@ -1750,22 +1903,31 @@ local function choose(person, name: string, option: string)
 		send(owner, "Toast", { text = player.DisplayName .. " helped you!", style = "good" })
 		return
 	end
+	local deed = member.deed
 	local result = member:choose(option)
 	if result == "good" then
 		person.combo = math.min(person.combo + 1, Config.ComboMost)
 		earn(home, player, Config.DeedCoins + Config.ComboCoins * (person.combo - 1), 1, "good", pay)
 		send(player, "Sound", "Good")
 		first(person, 2)
+		questEvent(person, "good", deed.Id)
+		questEvent(person, "combo")
 	elseif result == "bad" then
 		person.combo = 0
+		Quests.breakCombo(person)
 		send(player, "Sound", "Bad")
 		send(player, "Toast", { text = "Wrong! Tantrum time! Try again.", style = "danger" })
 	elseif result == "ground" then
 		send(player, "Grounded", { name = member.spec.Name })
 		earn(home, player, Config.GroundCoins, 3, "ground", pay)
 		first(person, 3)
+		questEvent(person, "ground", member.spec.Kind)
 	elseif result == "catch" then
 		earn(home, player, Config.CatchCoins, 1, "catch", pay)
+		questEvent(person, "catch")
+		if member.wasLamp then
+			questEvent(person, "lamp")
+		end
 		send(player, "Sound", "Good")
 	end
 end
@@ -1842,6 +2004,9 @@ local function stepHomes()
 			local person = people[home.owner]
 			if person then
 				home.owner:SetAttribute("Goal", goalFor(person))
+				if not person.quest and os.clock() > person.questAt then
+					Quests.new(person)
+				end
 			end
 		end
 	end
@@ -1850,6 +2015,15 @@ end
 -- Igazat ad, ha letelt az idő; hamisat, ha közben mindenki elment.
 local function run(name: string, seconds: number): boolean
 	setPhase(name)
+	if name == "Day" or name == "Night" then
+		for _, person in people do
+			person.quest = nil -- napszakváltáskor odaillő új küldetés jön
+			person.questAt = 0
+			if person.home then
+				person.home.wanted = nil
+			end
+		end
+	end
 	for _, home in map.homes do
 		for _, member in home.members do
 			member:setPhase(name)
@@ -1877,7 +2051,8 @@ local function gradeOf(score): (string, string)
 	local grade = if share >= 0.9 then "A+" elseif share >= 0.75 then "A" elseif share >= 0.55 then "B" elseif share >= 0.35 then "C" else "D"
 	local note
 	if score.grounded > 0 then
-		note = "Grounded " .. score.grounded .. "x. Learned nothing."
+		local endings = { "Learned nothing.", "Would do it again.", "Blames the dog.", "Still says it's unfair.", "Asked for a lawyer." }
+		note = "Grounded " .. score.grounded .. "x. " .. endings[math.random(#endings)]
 	elseif score.missed > good then
 		note = "Got away with " .. score.missed .. " things!"
 	elseif score.bad > 1 then
@@ -2030,7 +2205,7 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	model.Name = "Home" .. index
 	model.Parent = folder
 	local paint = PAINT[index]
-	local home = { index = index, frame = frame, model = model, scribbles = {}, splats = {} }
+	local home = { index = index, frame = frame, model = model, scribbles = {}, splats = {}, papers = {} }
 
 	local function at(px, py, pz)
 		return frame * v3(px, py, pz)
@@ -2102,8 +2277,8 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 	solid("Bed", v3(14.6, 1.8, 7), 12.4, 0.9, -11.4, rgb(255, 246, 236))
 	deco("Blanket", v3(14.8, 0.5, 3.6), 12.4, 1.75, -9.6, rgb(96, 150, 236), Enum.Material.Fabric)
 	deco("Headboard", v3(15, 4, 0.5), 12.4, 2, -14.7, WOOD)
-	for place = 1, 4 do
-		Shapes.egg(model, "Pillow", v3(3, 1, 2), at(3.6 + place * 3.5, 2.1, -13.6), WHITE)
+	for place = 1, 5 do
+		Shapes.egg(model, "Pillow", v3(2.8, 1, 2), at(3.15 + place * 3.05, 2.1, -13.6), WHITE)
 	end
 	-- Ajtókeret a táblával. Az ajtó egy babakapu, hogy a duzzogó szülő kilátsszon mögüle; csak látvány, nem állja el az utat
 	for _, px in { 4.2, 10 } do
@@ -2177,18 +2352,22 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 		boombox = spot(13, 6.5, 13, 0.1, 4.5, 0, 1),
 		garden = spot(-13, 22, -13, 0, 22, 0.4, 1),
 		lawn = spot(8.5, 25, 8.5, 0, 25, -0.4, 1),
+		fridge = spot(-17.4, -8.8, -17.6, 0.1, -10.2, 0, -1),
+		stage = spot(0, 11, 0, 0.1, 11, 0, 1),
+		yard = spot(8, 20.5, 8, 0, 20.5, -0.5, 1),
+		track = spot(-11.5, 23, -11.5, 0, 23, 0, 1),
 		street = spot(0, 26, 0, 0, 26, 0, 1),
 	}
 	home.bedStand = at(7.2, 0, -5)
 	home.beds = {}
 	home.sulks = {}
 	home.party = {}
-	for place = 1, 4 do
-		local px = 3.6 + place * 3.5
+	for place = 1, 5 do
+		local px = 3.15 + place * 3.05
 		-- Háton fekve, fejjel a párna felé
 		home.beds[place] = frame * CFrame.new(px, 2.8, -10.6) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.Angles(0, math.pi, 0)
 		home.sulks[place] = CFrame.lookAt(at(px, 1.9, -10), at(px, 1.9, 0))
-		home.party[place] = CFrame.lookAt(at(-11.25 + place * 4.5, 0, 17.6), at(-11.25 + place * 4.5, 0, 30))
+		home.party[place] = CFrame.lookAt(at(-11.4 + place * 3.8, 0, 17.6 + place % 2 * 1.6), at(-11.4 + place * 3.8, 0, 32))
 	end
 
 	function home.contains(position: Vector3): boolean
@@ -2218,8 +2397,16 @@ local function buildHome(folder, index: number, x: number, z: number, turn: numb
 		local mud = Shapes.rod(model, "Mud", "y", 0.12, size, at(math.random() * 8 - 4, 0.2, 4 + math.random() * 7), rgb(126, 84, 54))
 		table.insert(home.splats, mud)
 	end
+	-- WC-papír csík keresztül-kasul a szobán
+	function home.wrap()
+		if #home.papers >= 12 then
+			return
+		end
+		local strip = deco("Paper", v3(6 + math.random() * 7, 0.08, 0.9), math.random() * 24 - 12, 1 + math.random() * 5, math.random() * 14 - 3, WHITE, nil, CFrame.Angles(0, math.random() * math.pi, (math.random() - 0.5) * 0.8))
+		table.insert(home.papers, strip)
+	end
 	function home.clean()
-		for _, list in { home.scribbles, home.splats } do
+		for _, list in { home.scribbles, home.splats, home.papers } do
 			for index = #list, 1, -1 do
 				list[index]:Destroy()
 				list[index] = nil
@@ -2338,6 +2525,97 @@ return Map
       </Item>
       <Item class="ModuleScript" referent="RBX12">
         <Properties>
+          <string name="Name">Quests</string>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Kis küldetések: mindig egy van, teljesítés után jön a következő. A szövegét a "Quest" attribútum viszi.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local Quests = {}
+
+local function pick(list)
+	return list[math.random(#list)]
+end
+
+local function show(person)
+	local quest = person.quest
+	person.player:SetAttribute("Quest", if quest then "🎯 " .. quest.text .. "  " .. quest.done .. "/" .. quest.need .. "   +" .. quest.coins .. " 💰" else "")
+end
+
+-- kind: milyen esemény számít bele; what: csak ez a családtag vagy rosszaság (nil: bármelyik)
+local function options(person)
+	-- Éjjel csak éjszakai küldetés jöhet, nappal csak nappali, hogy mindig azonnal lehessen csinálni.
+	if workspace:GetAttribute("Phase") == "Night" then
+		return {
+			{ kind = "catch", need = 3, text = "Catch night sneakers", worth = 1 },
+			{ kind = "catch", need = 5, text = "Clear the whole night", worth = 1.4 },
+			{ kind = "lamp", need = 1, text = "Catch a fake lamp", worth = 1.1 },
+		}
+	end
+	local list = {
+		{ kind = "ground", need = 2, text = "Ground anyone", worth = 1.4 },
+		{ kind = "combo", need = 3, text = "Right answers in a row", worth = 1 },
+	}
+	for _, member in person.home.members do
+		table.insert(list, { kind = "ground", what = member.spec.Kind, need = 1, text = "Ground " .. member.spec.Name, worth = 1.2 })
+	end
+	local here = {}
+	for _, member in person.home.members do
+		here[member.spec.Kind] = true
+	end
+	for _ = 1, 3 do
+		local deed = pick(Config.Deeds)
+		if not deed.Who or here[deed.Who] then
+			table.insert(list, { kind = "good", what = deed.Id, need = 1, text = deed.Quest, worth = 1.3 })
+		end
+	end
+	return list
+end
+
+function Quests.new(person)
+	if not person.home or #person.home.members == 0 then
+		return -- még nem költözött be a családja
+	end
+	local choice = pick(options(person))
+	while choice.text == person.lastQuest do
+		choice = pick(options(person))
+	end
+	person.lastQuest = choice.text
+	person.quest = choice
+	choice.done = 0
+	-- Amit a küldetés kér, azt a család szívesebben csinálja, hogy ne kelljen sokat várni rá.
+	person.home.wanted = if choice.kind == "good" then choice.what else nil
+	choice.coins = math.floor(Config.QuestCoins * choice.worth * math.min(2, 1 + Config.QuestGrowth * person.questsDone))
+	show(person)
+end
+
+-- Történt valami; igazat ad, ha ezzel teljesült a küldetés.
+function Quests.event(person, kind: string, what: string?): boolean
+	local quest = person.quest
+	if not quest or quest.kind ~= kind or quest.what and quest.what ~= what then
+		return false
+	end
+	quest.done += 1
+	show(person)
+	return quest.done >= quest.need
+end
+
+-- A sorozat megszakadt, a combo küldetés elölről indul.
+function Quests.breakCombo(person)
+	if person.quest and person.quest.kind == "combo" then
+		person.quest.done = 0
+		show(person)
+	end
+end
+
+return Quests
+]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX13">
+        <Properties>
           <string name="Name">Save</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
 -- Mentés: pénz, csillagok, napok, fejlesztések. Csak közzétett játékban működik; addig minden
@@ -2354,6 +2632,11 @@ local Save = {}
 local sessions = {}
 local COUNTS = { "coins", "stars", "days" }
 local LABELS = { coins = "Coins", stars = "Stars", days = "Days" }
+
+-- Hányadik nap van (világidő szerint); a napi ajándékhoz
+local function today(): number
+	return math.floor(os.time() / 86400)
+end
 
 local store = nil
 do
@@ -2401,7 +2684,7 @@ end
 -- loaded: meghívjuk, ha megjött a régi mentés
 function Save.load(player: Player, loaded)
 	-- saved: ami már biztosan a tárolóban van; ready: lehet vásárolni, mert ismerjük a mentést
-	local session = { coins = 0, stars = 0, days = 0, saved = { coins = 0, stars = 0, days = 0 }, levels = {}, saving = false, ready = store == nil, changed = false }
+	local session = { coins = 0, stars = 0, days = 0, saved = { coins = 0, stars = 0, days = 0 }, levels = {}, gift = { day = 0, streak = 0 }, saving = false, ready = store == nil, changed = false }
 	sessions[player] = session
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -2430,6 +2713,9 @@ function Save.load(player: Player, loaded)
 					for _, item in Upgrades do
 						session.levels[item.Id] = math.min(number(data.levels[item.Id]), #item.Prices)
 					end
+				end
+				if type(data.gift) == "table" then
+					session.gift = { day = number(data.gift.day), streak = number(data.gift.streak) }
 				end
 				show(player, session)
 			end
@@ -2462,6 +2748,18 @@ end
 function Save.level(player: Player, id: string): number
 	local session = sessions[player]
 	return if session then session.levels[id] or 0 else 0
+end
+
+-- Napi ajándék: ha ma még nem kapott, visszaadja, hányadik egymás utáni napja ez.
+function Save.claimGift(player: Player): number?
+	local session = sessions[player]
+	if not session or not session.ready or session.gift.day >= today() then
+		return nil
+	end
+	local streak = if session.gift.day == today() - 1 then session.gift.streak + 1 else 1
+	session.gift = { day = today(), streak = streak }
+	session.changed = true
+	return streak
 end
 
 -- Az eredmény: "bought", "poor", "max" vagy "loading"; a második érték az ár
@@ -2505,7 +2803,7 @@ function Save.write(player: Player)
 	end
 	session.saving = true
 	session.changed = false
-	local levels = table.clone(session.levels)
+	local levels, gift = table.clone(session.levels), table.clone(session.gift)
 	local ok, problem = attempt(function()
 		store:UpdateAsync("player_" .. player.UserId, function(old)
 			local data = if type(old) == "table" then old else {}
@@ -2515,6 +2813,9 @@ function Save.write(player: Player)
 			data.levels = if type(data.levels) == "table" then data.levels else {}
 			for id, level in levels do
 				data.levels[id] = math.max(number(data.levels[id]), level)
+			end
+			if type(data.gift) ~= "table" or number(data.gift.day) < gift.day then
+				data.gift = gift
 			end
 			return data
 		end)
@@ -2553,7 +2854,7 @@ return Save
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX13">
+      <Item class="ModuleScript" referent="RBX14">
         <Properties>
           <string name="Name">Shapes</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2646,7 +2947,7 @@ return Shapes
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX14">
+      <Item class="ModuleScript" referent="RBX15">
         <Properties>
           <string name="Name">Stats</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2707,7 +3008,7 @@ return Stats
 ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX15">
+      <Item class="ModuleScript" referent="RBX16">
         <Properties>
           <string name="Name">Walker</string>
           <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2893,19 +3194,19 @@ return Walker
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="RBX16">
+  <Item class="StarterPlayer" referent="RBX17">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="RBX17">
+    <Item class="StarterPlayerScripts" referent="RBX18">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="Folder" referent="RBX18">
+      <Item class="Folder" referent="RBX19">
         <Properties>
           <string name="Name">Client</string>
         </Properties>
-        <Item class="LocalScript" referent="RBX19">
+        <Item class="LocalScript" referent="RBX20">
           <Properties>
             <string name="Name">Actors</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -2969,6 +3270,26 @@ local MOVES = {
 	spin = function(home, t)
 		local part = math.min(t / 1.4, 1)
 		return up(home, math.sin(part * math.pi) * 6) * turn(0, part * math.pi * 8, 0)
+	end,
+	throw = function(home, t)
+		local swing = t % 1.4 / 1.4
+		return up(home, math.sin(swing * math.pi) * 1.2) * turn(if swing < 0.5 then 0.25 else -0.3, math.sin(t * 2) * 0.4, 0)
+	end,
+	sing = function(home, t)
+		return up(home, math.abs(math.sin(t * 3)) * 0.3) * turn(0.12 + math.sin(t * 3) * 0.16, math.sin(t * 1.5) * 0.5, math.sin(t * 3) * 0.12)
+	end,
+	-- Oda-vissza gurul a házban
+	skate = function(home, t)
+		local slide = math.sin(t * 2.2)
+		return home * CFrame.new(slide * 4, math.max(0, math.sin(t * 4.4)) * 0.9, 0) * turn(0, math.pi / 2, -math.cos(t * 2.2) * 0.2)
+	end,
+	-- Körbe-körbe az udvaron
+	race = function(home, t)
+		local angle = t * 3
+		return CFrame.new(home.Position + Vector3.new(math.cos(angle) * 3.6, 0, math.sin(angle) * 3.6)) * turn(0, math.pi - angle, 0) * turn(0, 0, 0.22)
+	end,
+	hug = function(home, t)
+		return up(home, math.abs(math.sin(t * 4)) * 0.35) * turn(-0.12, math.sin(t * 2) * 0.35, math.sin(t * 4) * 0.12)
 	end,
 	sulk = function(home, t)
 		return up(home, if t % 1.6 < 0.25 then math.sin(t % 1.6 / 0.25 * math.pi) * 0.5 else 0) * turn(-0.2, math.sin(t * 1.3) * 0.25, 0)
@@ -3056,7 +3377,7 @@ RunService.RenderStepped:Connect(animate)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX20">
+        <Item class="LocalScript" referent="RBX21">
           <Properties>
             <string name="Name">Audio</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -3108,7 +3429,7 @@ end)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX21">
+        <Item class="LocalScript" referent="RBX22">
           <Properties>
             <string name="Name">Main</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict
@@ -3214,6 +3535,13 @@ local goalText = write(make("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 0), U
 goalText.TextXAlignment = Enum.TextXAlignment.Left
 local timeText = write(make("TextLabel", "Time", 1, 0, UDim2.new(1, -8, 0, 0), UDim2.new(0, 72, 1, 0), nil, nil, bar), "", 22, INK)
 
+-- Küldetés
+local quest = make("Frame", "Quest", 0.5, 0, UDim2.new(0.5, 0, 0, 80), UDim2.new(0, 330, 0, 32), INK, 16, gui)
+quest.BackgroundTransparency = 0.12
+quest.Visible = false
+local questScale = newScale(quest)
+local questText = write(make("TextLabel", "Text", 0, 0, UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 1, 0), nil, nil, quest), "", 16, STYLES.gold)
+
 -- Pénz és csillag
 local wallet = make("Frame", "Wallet", 0, 1, UDim2.new(0, 16, 1, -16), UDim2.new(0, 190, 0, 40), INK, 20, gui)
 local walletScale = newScale(wallet)
@@ -3290,7 +3618,7 @@ outline(paper, INK, 4)
 local paperScale = newScale(paper)
 local paperTitle = write(make("TextLabel", "Title", 0.5, 0, UDim2.new(0.5, 0, 0, 10), UDim2.new(1, -20, 0, 40), nil, nil, paper), "", 30, RED)
 local rows = {}
-for index = 1, 4 do
+for index = 1, 5 do
 	local row = make("Frame", "Row" .. index, 0, 0, UDim2.new(0, 14, 0, 58 + (index - 1) * 66), UDim2.new(1, -28, 0, 60), Color3.fromRGB(240, 232, 214), 12, paper)
 	local name = write(make("TextLabel", "Who", 0, 0, UDim2.new(0, 14, 0, 5), UDim2.new(1, -90, 0, 26), nil, nil, row), "", 22, INK)
 	local note = write(make("TextLabel", "Note", 0, 0, UDim2.new(0, 14, 0, 31), UDim2.new(1, -84, 0, 22), nil, nil, row), "", 15, Color3.fromRGB(120, 104, 130))
@@ -3312,6 +3640,7 @@ build.Text = if builtAt then "build " .. builtAt else ""
 -------------------------------------------------------------------------------
 
 local stampRest = 1
+local toastY, cardBottom = 0, 0
 
 local function layout()
 	local view = camera.ViewportSize
@@ -3335,13 +3664,20 @@ local function layout()
 			under = math.max(under + 40 * scale + 6, inset.Y + 110) -- a bolt gombja alá is
 		end
 	end
+	questScale.Scale = scale
+	quest.Position = UDim2.new(0.5, 0, 0, under)
+	quest.Size = UDim2.new(0, math.min(330, (view.X - 20) / scale), 0, 32)
+	under += 32 * scale + 6
 	pay.Position = UDim2.new(0.5, 0, 0, under)
 	pay.TextSize = (if portrait then 27 else 32) * scale
-	toast.Position = UDim2.new(0.5, 0, 0, under + 48 * scale)
+	toastY = under + 48 * scale
+	toast.Position = UDim2.new(0.5, 0, 0, toastY)
 	toast.TextSize = 26 * scale
 	cardScale.Scale = scale
 	card.Size = UDim2.new(0.94 / scale, 0, 0, 170)
-	card.Position = UDim2.new(0.5, 0, 0, math.max(view.Y * 0.36, under + 85 * scale))
+	local cardY = math.max(view.Y * 0.36, under + 85 * scale)
+	cardBottom = cardY + 90 * scale
+	card.Position = UDim2.new(0.5, 0, 0, cardY)
 	cardTitle.TextSize = if portrait then 38 else 48
 
 	-- Telefonon a gombok középen, a mozgás és az ugrás helye között vannak.
@@ -3367,7 +3703,7 @@ local function layout()
 	end
 
 	stamp.TextSize = math.min(130, view.X / 7)
-	paperScale.Scale = math.min(scale, (view.Y - inset.Y - 16) / 420, (view.X - 20) / 400)
+	paperScale.Scale = math.min(scale, (view.Y - inset.Y - 16) / 446, (view.X - 20) / 400)
 	paper.Position = UDim2.new(0.5, 0, 0, inset.Y + (view.Y - inset.Y) / 2)
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
@@ -3383,6 +3719,8 @@ local function update()
 	local phase = workspace:GetAttribute("Phase") or "Day"
 	goalText.Text = player:GetAttribute("Goal") or ""
 	timeText.Text = ICONS[phase] .. (workspace:GetAttribute("TimeLeft") or 0)
+	questText.Text = player:GetAttribute("Quest") or ""
+	quest.Visible = questText.Text ~= ""
 	bar.BackgroundColor3 = if phase == "Night" then STYLES.talk else WHITE
 	walletText.Text = "💰 " .. (player:GetAttribute("Coins") or 0) .. "   ⭐ " .. (player:GetAttribute("Stars") or 0)
 	gui.Enabled = workspace:GetAttribute("FilmMode") ~= true
@@ -3390,7 +3728,7 @@ end
 for _, name in { "Phase", "TimeLeft", "FilmMode" } do
 	workspace:GetAttributeChangedSignal(name):Connect(update)
 end
-for _, name in { "Goal", "Coins", "Stars" } do
+for _, name in { "Goal", "Quest", "Coins", "Stars" } do
 	player:GetAttributeChangedSignal(name):Connect(update)
 end
 update()
@@ -3532,6 +3870,7 @@ local function showToast(data)
 	local mine = newest("toast")
 	toast.Text = data.text
 	toast.TextColor3 = STYLES[data.style] or WHITE
+	toast.Position = UDim2.new(0.5, 0, 0, if card.Visible then cardBottom else toastY) -- ne takarják egymást
 	toast.Visible = true
 	task.wait(2.4)
 	if mine() then
@@ -3539,7 +3878,7 @@ local function showToast(data)
 	end
 end
 
-local WHY = { help = "Good neighbor!", helped = "A friend helped!", catch = "Caught!", chore = "Chores done!", report = "Report card bonus!" }
+local WHY = { help = "Good neighbor!", helped = "A friend helped!", catch = "Caught!", chore = "Chores done!", report = "Report card bonus!", quest = "Mission complete!" }
 
 local function showPay(data)
 	local mine = newest("pay")
@@ -3567,6 +3906,7 @@ local function showCard(data)
 	cardTitle.TextColor3 = STYLES[data.style] or WHITE
 	cardText.Text = data.text
 	card.Visible = true
+	toast.Position = UDim2.new(0.5, 0, 0, cardBottom)
 	task.wait(data.time)
 	if mine() then
 		card.Visible = false
@@ -3630,7 +3970,7 @@ end)
 ]]></ProtectedString>
           </Properties>
         </Item>
-        <Item class="LocalScript" referent="RBX22">
+        <Item class="LocalScript" referent="RBX23">
           <Properties>
             <string name="Name">Shop</string>
             <ProtectedString name="Source"><![CDATA[--!nonstrict

@@ -12,7 +12,14 @@ Többjátékos Roblox-játék: te vagy a gyerek, és neked kell megnevelni a ros
 3. **Éjjel**: kiszöknek az ágyból. Ha közel érsz, lámpának tettetik magukat ("I am a lamp."). Küldd vissza őket!
 4. **Bizonyítvány** a szülőkről, és plusz pénz a csillagokért.
 
-A **SHOP**-ban: házimunka (pénzt termel), szebb ház (5 szint), Grandpa, Uncle Bob, gyorsabb cipő, hangosabb hang.
+A **SHOP**-ban: házimunka (pénzt termel), szebb ház (5 szint), Grandpa, Uncle Bob, Grandma, gyorsabb cipő, hangosabb hang.
+
+18 féle rosszaság van. Hatot csak egy-egy családtag csinál: Grandpa robogóval versenyez, vagy a sütis dobozba teszi a fogsorát;
+Uncle Bob a nappaliban grillezik, vagy hazahoz egy mosómedvét; Grandma arcokat csipked, vagy titokban cukorkát osztogat.
+A cukorkától mindenki bepörög (**SUGAR RUSH**), és amíg tart, minden pénz duplán számít.
+
+Mindig van egy kis **küldetés** a képernyő tetején, és minden nap jár egy **napi ajándék**, ami egymás utáni napokon egyre nagyobb.
+
 Egy utcában hatan játszhatnak, mindenkinek saját háza van. A szomszédnak is lehet segíteni, elrontani viszont nem lehet a dolgát.
 
 ## Kipróbálás
@@ -63,6 +70,7 @@ Felvételhez Play előtt a parancssorba: `workspace:SetAttribute("FilmMode", tru
 ## Fejlesztés
 
 - Hangolás és szövegek: `src/shared/Config.luau`, a bolt: `src/shared/Upgrades.luau`
+- Új rosszaság: egy sor a `Config.Deeds` listában; új kellék a kézbe: `HOLDS` a `Figures.luau`-ban; küldetések: `src/server/Quests.luau`
 - A szülők viselkedése: `src/server/Family.luau`, a mozdulataik: `src/client/Actors.client.luau`
 - Kinézet: `src/server/Decor.luau` (bútorok, kert, utca), `Figures.luau` (a család), a fények a `Main.server.luau` `LOOKS` táblájában
 - Csomagolás: `python3 tools/build_place.py GroundYourParents`

@@ -101,6 +101,13 @@ local goalText = write(make("TextLabel", "Goal", 0, 0, UDim2.new(0, 14, 0, 0), U
 goalText.TextXAlignment = Enum.TextXAlignment.Left
 local timeText = write(make("TextLabel", "Time", 1, 0, UDim2.new(1, -8, 0, 0), UDim2.new(0, 72, 1, 0), nil, nil, bar), "", 22, INK)
 
+-- Küldetés
+local quest = make("Frame", "Quest", 0.5, 0, UDim2.new(0.5, 0, 0, 80), UDim2.new(0, 330, 0, 32), INK, 16, gui)
+quest.BackgroundTransparency = 0.12
+quest.Visible = false
+local questScale = newScale(quest)
+local questText = write(make("TextLabel", "Text", 0, 0, UDim2.new(0, 8, 0, 0), UDim2.new(1, -16, 1, 0), nil, nil, quest), "", 16, STYLES.gold)
+
 -- Pénz és csillag
 local wallet = make("Frame", "Wallet", 0, 1, UDim2.new(0, 16, 1, -16), UDim2.new(0, 190, 0, 40), INK, 20, gui)
 local walletScale = newScale(wallet)
@@ -177,7 +184,7 @@ outline(paper, INK, 4)
 local paperScale = newScale(paper)
 local paperTitle = write(make("TextLabel", "Title", 0.5, 0, UDim2.new(0.5, 0, 0, 10), UDim2.new(1, -20, 0, 40), nil, nil, paper), "", 30, RED)
 local rows = {}
-for index = 1, 4 do
+for index = 1, 5 do
 	local row = make("Frame", "Row" .. index, 0, 0, UDim2.new(0, 14, 0, 58 + (index - 1) * 66), UDim2.new(1, -28, 0, 60), Color3.fromRGB(240, 232, 214), 12, paper)
 	local name = write(make("TextLabel", "Who", 0, 0, UDim2.new(0, 14, 0, 5), UDim2.new(1, -90, 0, 26), nil, nil, row), "", 22, INK)
 	local note = write(make("TextLabel", "Note", 0, 0, UDim2.new(0, 14, 0, 31), UDim2.new(1, -84, 0, 22), nil, nil, row), "", 15, Color3.fromRGB(120, 104, 130))
@@ -199,6 +206,7 @@ build.Text = if builtAt then "build " .. builtAt else ""
 -------------------------------------------------------------------------------
 
 local stampRest = 1
+local toastY, cardBottom = 0, 0
 
 local function layout()
 	local view = camera.ViewportSize
@@ -222,13 +230,20 @@ local function layout()
 			under = math.max(under + 40 * scale + 6, inset.Y + 110) -- a bolt gombja alá is
 		end
 	end
+	questScale.Scale = scale
+	quest.Position = UDim2.new(0.5, 0, 0, under)
+	quest.Size = UDim2.new(0, math.min(330, (view.X - 20) / scale), 0, 32)
+	under += 32 * scale + 6
 	pay.Position = UDim2.new(0.5, 0, 0, under)
 	pay.TextSize = (if portrait then 27 else 32) * scale
-	toast.Position = UDim2.new(0.5, 0, 0, under + 48 * scale)
+	toastY = under + 48 * scale
+	toast.Position = UDim2.new(0.5, 0, 0, toastY)
 	toast.TextSize = 26 * scale
 	cardScale.Scale = scale
 	card.Size = UDim2.new(0.94 / scale, 0, 0, 170)
-	card.Position = UDim2.new(0.5, 0, 0, math.max(view.Y * 0.36, under + 85 * scale))
+	local cardY = math.max(view.Y * 0.36, under + 85 * scale)
+	cardBottom = cardY + 90 * scale
+	card.Position = UDim2.new(0.5, 0, 0, cardY)
 	cardTitle.TextSize = if portrait then 38 else 48
 
 	-- Telefonon a gombok középen, a mozgás és az ugrás helye között vannak.
@@ -254,7 +269,7 @@ local function layout()
 	end
 
 	stamp.TextSize = math.min(130, view.X / 7)
-	paperScale.Scale = math.min(scale, (view.Y - inset.Y - 16) / 420, (view.X - 20) / 400)
+	paperScale.Scale = math.min(scale, (view.Y - inset.Y - 16) / 446, (view.X - 20) / 400)
 	paper.Position = UDim2.new(0.5, 0, 0, inset.Y + (view.Y - inset.Y) / 2)
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
@@ -270,6 +285,8 @@ local function update()
 	local phase = workspace:GetAttribute("Phase") or "Day"
 	goalText.Text = player:GetAttribute("Goal") or ""
 	timeText.Text = ICONS[phase] .. (workspace:GetAttribute("TimeLeft") or 0)
+	questText.Text = player:GetAttribute("Quest") or ""
+	quest.Visible = questText.Text ~= ""
 	bar.BackgroundColor3 = if phase == "Night" then STYLES.talk else WHITE
 	walletText.Text = "💰 " .. (player:GetAttribute("Coins") or 0) .. "   ⭐ " .. (player:GetAttribute("Stars") or 0)
 	gui.Enabled = workspace:GetAttribute("FilmMode") ~= true
@@ -277,7 +294,7 @@ end
 for _, name in { "Phase", "TimeLeft", "FilmMode" } do
 	workspace:GetAttributeChangedSignal(name):Connect(update)
 end
-for _, name in { "Goal", "Coins", "Stars" } do
+for _, name in { "Goal", "Quest", "Coins", "Stars" } do
 	player:GetAttributeChangedSignal(name):Connect(update)
 end
 update()
@@ -419,6 +436,7 @@ local function showToast(data)
 	local mine = newest("toast")
 	toast.Text = data.text
 	toast.TextColor3 = STYLES[data.style] or WHITE
+	toast.Position = UDim2.new(0.5, 0, 0, if card.Visible then cardBottom else toastY) -- ne takarják egymást
 	toast.Visible = true
 	task.wait(2.4)
 	if mine() then
@@ -426,7 +444,7 @@ local function showToast(data)
 	end
 end
 
-local WHY = { help = "Good neighbor!", helped = "A friend helped!", catch = "Caught!", chore = "Chores done!", report = "Report card bonus!" }
+local WHY = { help = "Good neighbor!", helped = "A friend helped!", catch = "Caught!", chore = "Chores done!", report = "Report card bonus!", quest = "Mission complete!" }
 
 local function showPay(data)
 	local mine = newest("pay")
@@ -454,6 +472,7 @@ local function showCard(data)
 	cardTitle.TextColor3 = STYLES[data.style] or WHITE
 	cardText.Text = data.text
 	card.Visible = true
+	toast.Position = UDim2.new(0.5, 0, 0, cardBottom)
 	task.wait(data.time)
 	if mine() then
 		card.Visible = false

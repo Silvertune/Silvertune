@@ -22,6 +22,7 @@ local LOOKS = {
 	mom = { shirt = rgb(255, 116, 150), pants = rgb(92, 98, 170), shoes = rgb(236, 74, 110), scale = 1.2 },
 	dad = { shirt = rgb(92, 156, 236), pants = rgb(96, 82, 74), shoes = rgb(74, 52, 46), scale = 1.3 },
 	grandpa = { shirt = rgb(112, 176, 116), pants = rgb(150, 126, 100), shoes = rgb(198, 92, 84), scale = 1.12 },
+	grandma = { shirt = rgb(186, 140, 226), pants = rgb(120, 92, 168), shoes = rgb(255, 150, 176), scale = 1.08 },
 	bob = { shirt = rgb(255, 180, 48), pants = rgb(80, 176, 170), shoes = rgb(255, 250, 240), scale = 1.42 },
 }
 -- A Roblox alapkarakterének saját mozdulatai
@@ -114,7 +115,7 @@ local function simpleRig()
 	return model
 end
 
-local BELLY = { mom = 1, dad = 1.12, grandpa = 1.2, bob = 1.38 }
+local BELLY = { mom = 1, dad = 1.12, grandpa = 1.2, grandma = 1.22, bob = 1.38 }
 
 -- A gömbölyű has eleje a törzs közepéhez képest (x, y): erre kerülnek a ruha díszei
 local function frontOf(kind: string, box: Vector3, x: number, y: number): number
@@ -124,6 +125,7 @@ end
 
 local function round(self, kind: string, look, skin: Color3)
 	local model = self.model
+	local skirt = kind == "mom" or kind == "grandma"
 	local bare = kind == "mom" or kind == "bob" -- rövid ujjú
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then
@@ -141,7 +143,7 @@ local function round(self, kind: string, look, skin: Color3)
 	local torso = model:FindFirstChild("UpperTorso").Size
 	local belly = BELLY[kind]
 	shell("UpperTorso", "Body", Vector3.new(torso.X * 1.06, 2.6, torso.Z * 1.44 * belly), CFrame.new(0, -0.25, 0), look.shirt)
-	if kind == "mom" then
+	if skirt then
 		shell("LowerTorso", "Skirt", Vector3.new(torso.X * 1.2, 2.2, torso.Z * 1.8), CFrame.new(0, -0.55, 0), look.pants)
 	else
 		shell("LowerTorso", "Hips", Vector3.new(torso.X * 1.02, 1.5, torso.Z * 1.36 * belly), CFrame.new(0, -0.2, 0), look.pants)
@@ -152,7 +154,7 @@ local function round(self, kind: string, look, skin: Color3)
 		shell(side .. "LowerArm", "Forearm", Vector3.new(0.74, 1.5, 0.78), CFrame.new(inward, 0, 0), if bare then skin else look.shirt)
 		shell(side .. "Hand", "Palm", Vector3.new(0.8, 0.8, 0.8), CFrame.new(inward, -0.1, 0), skin)
 		shell(side .. "UpperLeg", "Thigh", Vector3.new(0.98, 1.7, 1.04), CFrame.new(0, 0, 0), look.pants)
-		shell(side .. "LowerLeg", "Shin", Vector3.new(0.8, 1.6, 0.86), CFrame.new(0, 0, 0), if kind == "mom" then skin else look.pants)
+		shell(side .. "LowerLeg", "Shin", Vector3.new(0.8, 1.6, 0.86), CFrame.new(0, 0, 0), if skirt then skin else look.pants)
 		shell(side .. "Foot", "Shoe", Vector3.new(0.98, 0.72, 1.5), CFrame.new(0, 0.1, -0.2), look.shoes)
 	end
 end
@@ -167,6 +169,8 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	local old = kind == "grandpa"
 	if old then
 		hair = rgb(240, 240, 244)
+	elseif kind == "grandma" then
+		hair = rgb(214, 206, 230)
 	end
 
 	-- Kerek fej és puha, gömbölyű test a szögletes helyett; a rejtett testrészekkel együtt mozog
@@ -189,7 +193,7 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	for _, side in { -1, 1 } do
 		onHead("Hair", Vector3.new(0.24, if long then 1.5 else 0.5, 0.6), side * 0.52, if long then -0.18 else 0.16, 0.14, hair)
 	end
-	if long then
+	if long or kind == "grandma" then
 		onHead("Bun", Vector3.new(0.6, 0.55, 0.6), 0, 0.95, 0.1, hair)
 	end
 
@@ -278,6 +282,14 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 			onHead("Glass", Vector3.new(0.08, 0.46, 0.46), side * 0.2, 0.06, -0.44, rgb(214, 170, 70), CFrame.Angles(0, math.rad(90), 0), "tube")
 		end
 		pin("BowKnot", Vector3.new(0.22, 0.24, 0.24), 0, 0.62, rgb(190, 44, 52), "egg")
+	elseif kind == "grandma" then
+		for _, side in { -1, 1 } do
+			onHead("Glass", Vector3.new(0.08, 0.46, 0.46), side * 0.2, 0.06, -0.44, rgb(214, 170, 70), CFrame.Angles(0, math.rad(90), 0), "tube")
+			for fold = 0, 3 do -- kendő a vállán
+				pin("Shawl", Vector3.new(0.62, 0.5, 0.3), side * (0.14 + fold * 0.24), 0.14 + fold * 0.17, if fold % 2 == 0 then rgb(255, 176, 200) else rgb(255, 206, 222), "egg")
+			end
+		end
+		pin("Brooch", Vector3.new(0.36, 0.36, 0.3), 0, 0.12, rgb(255, 206, 72), "egg")
 	else
 		for flower = 0, 10 do
 			local x, y = (flower % 4 - 1.5) * 0.46, 0.45 - flower // 4 * 0.52 - flower % 2 * 0.2
@@ -289,10 +301,33 @@ local function dress(self, kind: string, look, skin: Color3, hair: Color3)
 	end
 end
 
+-- Kellékek: { méret, hely, szín, forma }. A kézbe valók a kézhez, a Foot = true a talphoz képest.
+local v3 = Vector3.new
 local HOLDS = {
-	cookie = { Vector3.new(0.25, 1.1, 1.1), rgb(198, 134, 76), "tube" },
-	crayon = { Vector3.new(0.3, 1.5, 0.3), rgb(236, 64, 74), nil },
-	phone = { Vector3.new(0.7, 1.2, 0.16), rgb(120, 220, 255), nil },
+	cookie = { { v3(0.25, 1.1, 1.1), v3(0, -0.3, -0.5), rgb(198, 134, 76), "tube" } },
+	crayon = { { v3(0.3, 1.5, 0.3), v3(0, -0.3, -0.5), rgb(236, 64, 74) } },
+	phone = { { v3(0.7, 1.2, 0.16), v3(0, -0.3, -0.5), rgb(120, 220, 255) } },
+	balloon = { { v3(1.5, 1.7, 1.5), v3(0, -0.4, -1), rgb(74, 160, 255), "egg" }, { v3(0.3, 0.3, 0.3), v3(0, 0.45, -1), rgb(50, 120, 220), "egg" } },
+	cheese = { { v3(1.1, 0.8, 1.3), v3(0, -0.3, -0.8), rgb(255, 212, 72) }, { v3(1.14, 0.3, 0.3), v3(0, -0.2, -0.6), rgb(226, 170, 40), "egg" } },
+	mic = { { v3(0.24, 1.2, 0.24), v3(0, 0, -0.5), INK }, { v3(0.6, 0.6, 0.6), v3(0, 0.7, -0.5), rgb(200, 206, 220), "egg" } },
+	roll = { { v3(1, 1.1, 1.1), v3(0, -0.3, -0.8), WHITE, "tube" }, { v3(0.8, 2.2, 0.08), v3(0, -1.2, -1.3), WHITE } },
+	teeth = { { v3(0.9, 0.3, 0.5), v3(0, -0.2, -0.7), rgb(255, 140, 150), "egg" }, { v3(0.8, 0.24, 0.5), v3(0, -0.42, -0.74), WHITE }, { v3(0.9, 0.3, 0.5), v3(0, -0.66, -0.7), rgb(255, 140, 150), "egg" } },
+	candy = { { v3(0.9, 0.8, 0.8), v3(0, -0.2, -0.8), rgb(255, 96, 150), "egg" }, { v3(0.7, 0.5, 0.2), v3(0.6, -0.2, -0.8), rgb(255, 200, 220), "egg" }, { v3(0.7, 0.5, 0.2), v3(-0.6, -0.2, -0.8), rgb(255, 200, 220), "egg" } },
+	raccoon = {
+		{ v3(1.5, 1.5, 1.3), v3(0.3, -0.2, -1.1), rgb(140, 140, 156), "egg" }, { v3(1.3, 1.1, 1.1), v3(0.3, 0.9, -1.2), rgb(166, 166, 182), "egg" },
+		{ v3(1.1, 0.4, 0.3), v3(0.3, 0.95, -1.68), INK, "egg" }, { v3(0.2, 0.2, 0.2), v3(0.05, 0.98, -1.82), WHITE, "egg" }, { v3(0.2, 0.2, 0.2), v3(0.55, 0.98, -1.82), WHITE, "egg" },
+		{ v3(0.4, 0.5, 0.2), v3(-0.15, 1.45, -1.2), rgb(110, 110, 126), "egg" }, { v3(0.4, 0.5, 0.2), v3(0.75, 1.45, -1.2), rgb(110, 110, 126), "egg" }, { v3(0.5, 1.6, 0.5), v3(1.1, -0.7, -0.9), rgb(90, 88, 104), "egg" },
+	},
+	board = { Foot = true, { v3(1.5, 0.2, 4), v3(0, 0.1, 0), rgb(255, 120, 72), "egg" }, { v3(1.4, 0.4, 0.4), v3(0, -0.12, 1.2), INK, "tube" }, { v3(1.4, 0.4, 0.4), v3(0, -0.12, -1.2), INK, "tube" } },
+	scooter = {
+		Foot = true, { v3(1.3, 0.4, 4), v3(0, 0.6, -0.2), rgb(236, 74, 84), "egg" }, { v3(0.35, 1.3, 1.3), v3(0, 0.5, -2), INK, "tube" }, { v3(0.35, 1.3, 1.3), v3(0, 0.5, 1.5), INK, "tube" },
+		{ v3(1, 2.4, 0.4), v3(0, 1.7, -1.7), rgb(236, 74, 84), "egg" }, { v3(2.2, 0.2, 0.2), v3(0, 2.9, -1.6), INK }, { v3(0.6, 0.6, 0.4), v3(0, 2.5, -1.95), rgb(255, 244, 190), "egg" },
+	},
+	grill = {
+		Foot = true, { v3(2.8, 1.4, 2.2), v3(0, 1.7, -2.4), INK, "egg" }, { v3(2.6, 0.16, 2), v3(0, 2.1, -2.4), rgb(255, 130, 50), "egg" }, { v3(0.25, 1.6, 0.25), v3(-0.8, 0.8, -2.4), INK }, { v3(0.25, 1.6, 0.25), v3(0.8, 0.8, -2.4), INK },
+		{ v3(0.9, 0.3, 0.6), v3(-0.5, 2.3, -2.5), rgb(156, 80, 50), "egg" }, { v3(0.9, 0.3, 0.6), v3(0.5, 2.3, -2.2), rgb(156, 80, 50), "egg" },
+		{ v3(0.9, 0.8, 0.9), v3(0.2, 3.5, -2.4), rgb(226, 226, 232), "egg" }, { v3(1.2, 1.1, 1.2), v3(-0.2, 4.6, -2.5), rgb(236, 236, 240), "egg" },
+	},
 }
 
 -- Milyen magasan van a gyökér a talp fölött
@@ -307,7 +342,7 @@ local function footHeight(model, root): number
 	return lowest
 end
 
--- kind: "mom", "dad", "grandpa", "bob"; a family szám adja a bőr- és hajszínt
+-- kind: "mom", "dad", "grandpa", "bob", "grandma"; a family szám adja a bőr- és hajszínt
 function Figures.new(kind: string, name: string, family: number, position: Vector3, parent: Instance)
 	local base = loadTemplate()
 	local model = if base then base:Clone() else simpleRig()
@@ -318,7 +353,7 @@ function Figures.new(kind: string, name: string, family: number, position: Vecto
 			extra:Destroy()
 		end
 	end
-	local self = setmetatable({ model = model, happy = {}, sad = {}, tracks = {}, held = nil, shade = nil, posed = false }, Figure)
+	local self = setmetatable({ model = model, happy = {}, sad = {}, tracks = {}, held = {}, shade = nil, posed = false }, Figure)
 	self.root = model:FindFirstChild("HumanoidRootPart")
 	self.humanoid = model:FindFirstChildOfClass("Humanoid")
 	self.head = model:FindFirstChild("Head")
@@ -410,16 +445,24 @@ function Figure:say(text: string?, naughty: boolean?)
 end
 
 function Figure:hold(kind: string?)
-	if self.held then
-		self.held:Destroy()
-		self.held = nil
+	for _, part in self.held do
+		part:Destroy()
 	end
-	local hand = self.model:FindFirstChild("RightHand")
+	self.held = {}
 	local look = kind and HOLDS[kind]
-	if look and hand then
-		local k = self.fullSize
-		self.held = attach(self.model, hand, "Held", look[1] * k, CFrame.new(0, -0.3 * k, -0.5 * k), look[2], look[3])
-		self.held.CollisionGroup = "Family"
+	if not look then
+		return
+	end
+	local base = if look.Foot then self.root else self.model:FindFirstChild("RightHand")
+	if not base then
+		return
+	end
+	local k = self.fullSize
+	local down = if look.Foot then self.height else 0
+	for _, piece in ipairs(look) do
+		local part = attach(self.model, base, "Held", piece[1] * k, CFrame.new(piece[2].X * k, piece[2].Y * k - down, piece[2].Z * k), piece[3], piece[4])
+		part.CollisionGroup = "Family"
+		table.insert(self.held, part)
 	end
 end
 

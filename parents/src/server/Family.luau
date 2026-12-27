@@ -97,19 +97,45 @@ end
 -------------------------------------------------------------------------------
 
 function Member:chooseDeed()
-	local free = {}
+	local free, own = {}, {}
 	for _, deed in Config.Deeds do
-		local taken = deed == self.last
+		local taken = deed == self.last or deed.Who ~= nil and deed.Who ~= self.spec.Kind
 		for _, other in self.home.members do
 			if other ~= self and other.deed and other.deed.Spot == deed.Spot and deed.Spot ~= "bed" then
 				taken = true
 			end
 		end
 		if not taken then
-			table.insert(free, deed)
+			if deed.Id == self.home.wanted and math.random() < 0.4 then
+				return deed
+			end
+			table.insert(if deed.Who then own else free, deed)
 		end
 	end
+	if #own > 0 and math.random() < Config.OwnDeedChance then
+		return pick(own)
+	end
 	return pick(free)
+end
+
+function Member:rushing(): boolean
+	return os.clock() < (self.home.rushUntil or 0)
+end
+
+-- Grandma cukorkája: a többiek bepörögnek, sorban azonnal rosszalkodni kezdenek, és duplán fizetnek.
+function Member:giveCandy()
+	if not self:rushing() then
+		self.ctx.rush(self.home)
+	end
+	self.home.rushUntil = os.clock() + Config.RushTime
+	for _, other in self.home.members do
+		if other ~= self and other.state == "idle" then
+			other.afterDeed = false
+			other:say("🤪 " .. pick(Config.RushSay), 2)
+			other:enter("idle", between(0.3, 1.5))
+			return
+		end
+	end
 end
 
 function Member:startDeed(deed, atOnce: boolean?)
@@ -120,7 +146,7 @@ function Member:startDeed(deed, atOnce: boolean?)
 	if atOnce then
 		self:misbehave()
 	else
-		self:walkTo(stand, 11, "walk", Member.misbehave)
+		self:walkTo(stand, if self:rushing() then 18 else 11, "walk", Member.misbehave)
 	end
 end
 
@@ -149,9 +175,10 @@ end
 
 -- A jó válasz és két véletlen rossz, megkeverve.
 function Member:makeOptions(deed): string
-	local wrong = {}
+	local wrong, used = {}, { [deed.Fix] = true }
 	for _, other in Config.Deeds do
-		if other.Fix ~= deed.Fix and other.Fix ~= deed.Skip then
+		if not used[other.Fix] and not string.find("," .. (deed.Skip or "") .. ",", "," .. other.Fix .. ",", 1, true) then
+			used[other.Fix] = true
 			table.insert(wrong, other.Fix)
 		end
 	end
@@ -306,6 +333,7 @@ end
 function Member:setPhase(phase: string)
 	if phase == "Day" then
 		self:resetDay()
+		self.home.rushUntil = 0
 		self:wakeUp()
 	elseif phase == "Dusk" then
 		self:goToBed()
@@ -351,6 +379,11 @@ function Member:step()
 				self.home.scribble()
 			elseif self.deed.Id == "mud" then
 				self.home.splat()
+			elseif self.deed.Id == "paper" then
+				self.home.wrap()
+			elseif self.deed.Id == "candy" then
+				self.messAt = now + 3
+				self:giveCandy()
 			end
 		end
 		if over then
@@ -423,6 +456,7 @@ function Member:choose(option: string): string?
 		return nil
 	elseif option == "back" then
 		self.score.caught += 1
+		self.wasLamp = self.state == "lamp"
 		self:caught()
 		return "catch"
 	elseif option == "ground" then

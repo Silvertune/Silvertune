@@ -18,7 +18,7 @@ A kezelőnév (handle) legyen a táblázat szerinti. Ha foglalt, próbáld a má
 | | Magyar | Angol |
 |---|---|---|
 | Név | `Ebben a városban` | `Ebben a városban - In This Town` |
-| Kezelőnév | `@ebbenavarosban.hu` vagy `@ebbenavarosban.tortenetek` | `@inthistown.rules` vagy `@inthistown.everyday` |
+| Kezelőnév | `@ebbenavarosban.hu` vagy `@ebbenavarosban.tortenetek` | `@inthistown.rules` vagy `@inthistown.rule` |
 | Profilkép | `town/art/channel/avatarhu.jpg` | `town/art/channel/avataren.jpg` |
 | Borító | `town/art/channel/bannerhu.jpg` | `town/art/channel/banneren.jpg` |
 | Ország / nyelv | Magyarország / magyar | hagyd üresen / English |

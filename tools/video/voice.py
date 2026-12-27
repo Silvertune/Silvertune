@@ -21,7 +21,7 @@ if sys.argv[1] == "list":
         print(v["voice_id"], v["name"], v.get("category"), v.get("labels"))
     sys.exit()
 out = pathlib.Path(sys.argv[1])
-shots = json.loads(subprocess.check_output(["node", "-e", f"Promise.all(['shots','hamster-shots'].map(f=>import('{pathlib.Path(__file__).parent}/'+f+'.mjs'))).then(m=>console.log(JSON.stringify(Object.fromEntries(m.flatMap(q=>Object.entries(q.SHOTS)).map(([k,l])=>[k,l.map(s=>[s.say??[]].flat().join(' '))])))))"]))
+shots = json.loads(subprocess.check_output(["node", "-e", f"Promise.all(['shots','hamster-shots','parents-shots'].map(f=>import('{pathlib.Path(__file__).parent}/'+f+'.mjs'))).then(m=>console.log(JSON.stringify(Object.fromEntries(m.flatMap(q=>Object.entries(q.SHOTS)).map(([k,l])=>[k,l.map(s=>[s.say??[]].flat().join(' '))])))))"]))
 for n in sys.argv[2:]:
     if (out / f"voice-{n}.json").exists():
         continue

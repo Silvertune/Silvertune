@@ -6,15 +6,17 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { spawn, execFileSync } from "node:child_process";
 import { SHOTS as TOWN } from "./shots.mjs";
-import { SHOTS as PET, props } from "./hamster-shots.mjs";
-const SHOTS = { ...TOWN, ...PET };
+import * as hamster from "./hamster-shots.mjs";
+import * as parents from "./parents-shots.mjs";
+const GAMES = { h: { ...hamster, name: "hamster" }, p: { ...parents, name: "parents" } }, SHOTS = { ...TOWN, ...hamster.SHOTS, ...parents.SHOTS };
 const { chromium } = createRequire(process.env.PLAYWRIGHT ?? "/opt/node22/lib/node_modules/")("playwright");
 const [, , dumps, out, number] = process.argv; mkdirSync(out, { recursive: true });
 // h1..h4: a hörcsögös játék videói; ehhez RIG=.../hamster/src/shared és a DUMPOK mappában h1..h6 kell (hamster --stage 8 --species N --dump).
+// p1..p4: Ground Your Parents!; ehhez a DUMPOK/parents mappa kell (parents --players 6 --rich --days 5 --clumsy 0 --seed 4 --dump).
 // szám helyett "icon", "cover1".."cover3": az ikon és a borítóképek (--still 0)
 const FPS = 24, [W, H] = SHOTS[number][0].frame ?? [1080, 1920], RES = Number(process.env.RES ?? .75), stills = process.argv[5] === "--still" ? process.argv[6].split(",").map(Number) : null;
 const load = (d, part) => JSON.parse(readFileSync(`${dumps}/${d}/${readdirSync(`${dumps}/${d}`).filter((f) => f.includes(part)).sort()[0]}`));
-const pet = number[0] === "h";
+const pet = /^[a-z]\d/.test(number) && GAMES[number[0]];
 function townProps() {
   const day = load("d1", "still10"), actors = (s) => s.map.kids.find((k) => k.n === "Actors").kids.filter((k) => k.c === "Model");
   // Az emberek színei a játékból jönnek (bőr, ruha, haj); a mesélő (N1) sárga esőkabátot kap, hogy mindig felismerhető legyen.
@@ -25,7 +27,7 @@ function townProps() {
   for (const b of day.map.kids.filter((k) => k.n === "RuleBoard")) b.kids[0].kids[0].Text = SHOTS[number][0].board ?? RULES[number - 1] ?? "WELCOME TO WRONGWICK";
   return { map: day.map, dolls, giants };
 }
-const scene = pet ? props((n) => load("h" + n, "stage8.json"), process.env.RIG) : townProps();
+const scene = pet ? pet.props(load, process.env.RIG) : townProps();
 
 // Ha van narráció (voice.py), minden képnél a hozzá tartozó mondat szól; ha nem fér bele, a kép lassul, és tovább tart.
 const words = existsSync(`${out}/voice-${number}.json`) ? JSON.parse(readFileSync(`${out}/voice-${number}.json`)) : [], LEAD = .2;
@@ -36,8 +38,8 @@ function look(time) {
   if (typeof s.cam === "function") l.cam = s.cam(t, k); if (typeof s.put === "function") l.put = s.put(t, k);
   const caps = [s.say ?? []].flat(), len = caps.reduce((a, c) => a + c.length + 8, 0); let u = 0; let first = 0; if (spoken) { const n = Math.max(0, spoken.findLastIndex((q) => real >= q)); for (const c of caps) { const many = c.split(" ").length; if (n < first + many) return Object.assign(l, { cap: c, capAge: first ? real - spoken[first] : real, word: real < spoken[0] ? -1 : n - first }); first += many; } } for (const c of caps) { const part = (c.length + 8) / len * s.d; if (t < u + part + 1e-6) { l.cap = c; l.capAge = t - u; break; } u += part; } return l;
 }
-const three = process.env.THREE, font = readFileSync(process.env.FONT).toString("base64"), files = { "/stage.js": new URL("stage.js", import.meta.url).pathname, "/hamster-stage.js": new URL("hamster-stage.js", import.meta.url).pathname };
-const html = `<style>@font-face{font-family:Fredoka;font-weight:700;src:url(data:font/woff2;base64,${font})}body{margin:0;font-family:Fredoka;font-weight:700}</style>x<script type="importmap">{"imports":{"three":"/build/three.module.js","three/addons/":"/examples/jsm/"}}</script><script type="module">await document.fonts.load("700 40px Fredoka"); await import("${pet ? "/hamster-stage.js" : "/stage.js"}"); window.ready = true;</script>`;
+const stage = pet ? `/${pet.name}-stage.js` : "/stage.js", three = process.env.THREE, font = readFileSync(process.env.FONT).toString("base64"), files = Object.fromEntries(["stage.js", "toys.js", "hamster-stage.js", "parents-stage.js"].map((f) => ["/" + f, new URL(f, import.meta.url).pathname]));
+const html = `<style>@font-face{font-family:Fredoka;font-weight:700;src:url(data:font/woff2;base64,${font})}body{margin:0;font-family:Fredoka;font-weight:700}</style>x<script type="importmap">{"imports":{"three":"/build/three.module.js","three/addons/":"/examples/jsm/"}}</script><script type="module">await document.fonts.load("700 40px Fredoka"); await import("${stage}"); window.ready = true;</script>`;
 const server = createServer((q, r) => { r.setHeader("content-type", q.url === "/" ? "text/html" : "text/javascript"); r.end(q.url === "/" ? html : readFileSync(files[q.url] ?? three + q.url)); }); await new Promise((r) => server.listen(0, r));
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), page = await browser.newPage({ viewport: { width: 400, height: 400 } }), fail = (e) => { console.log("HIBA: " + e); process.exit(1); }; page.on("pageerror", (e) => fail(e.message)); page.on("console", (m) => m.type() === "error" && !/404/.test(m.text()) && fail(m.text().slice(0, 1500)));
 await page.goto(`http://localhost:${server.address().port}/`); await page.waitForFunction(() => window.ready); await page.evaluate((a) => window.stage(a), { ...scene, size: [W, H], res: SHOTS[number][0].frame ? 1 : RES });
@@ -46,7 +48,7 @@ if (stills) for (const t of stills) writeFileSync(`${out}/${number}-${String(t).
 else {
   writeFileSync(`${out}/${number}.json`, JSON.stringify({ total, music: pet ? "happy" : "dark", cuts: timeline.map((e) => e.from), sfx: timeline.flatMap(({ s, from, d }) => (s.sfx ?? []).map(([t, n]) => [from + t * d / s.d, n])), voice: timeline.filter((e) => e.voice).map((e) => [e.from + LEAD, ...e.voice]), file: `${out}/voice-${number}.mp3` }));
   execFileSync("python3", [new URL("sound.py", import.meta.url).pathname, `${out}/${number}.json`, `${out}/${number}.wav`]);
-  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", FPS, "-c:v", "mjpeg", "-i", "-", "-i", `${out}/${number}.wav`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "fast", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", `${out}/${pet ? "hamster-" + number.slice(1) : (number > 5 ? "town-" : "wrongwick-") + number}.mp4`], { stdio: ["pipe", "inherit", "inherit"] });
+  const ff = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", FPS, "-c:v", "mjpeg", "-i", "-", "-i", `${out}/${number}.wav`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "fast", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", `${out}/${pet ? pet.name + "-" + number.slice(1) : (number > 5 ? "town-" : "wrongwick-") + number}.mp4`], { stdio: ["pipe", "inherit", "inherit"] });
   const t0 = Date.now(); for (let f = 0; f < total * FPS; f++) { const b = await shoot(f / FPS); if (!ff.stdin.write(b)) await new Promise((r) => ff.stdin.once("drain", r)); } ff.stdin.end(); await new Promise((r) => ff.on("close", r)); console.log(`${number}. videó: ${total} mp, ${((Date.now() - t0) / 1000).toFixed(0)} mp alatt`);
 }
 await browser.close(); server.close();

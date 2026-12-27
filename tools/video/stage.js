@@ -170,8 +170,9 @@ function text(s, y, size, color, spoken = -1, accent = "#ffd166") {
 }
 
 // Más játék színpada (hamster-stage.js) ezekből építkezik; az extra.build a várost, az extra.frame a képkockát egészíti ki.
-export { T, G, MOOD, P, hash, hex, mat4, mesh, people, rgb, shape, solid, world };
+export { T, G, MOOD, P, hash, hex, mat4, material, mesh, people, rgb, shape, solid, world };
 export const extra = {};
+export { cam, W, H };
 window.stage = ({ map, giants = {}, dolls, size, res, ...rest }) => {
   init(size, res); (extra.build ?? buildTown)(map, rest); for (const [n, a] of Object.entries(dolls)) people[n] = doll(n, ...a.map((c) => typeof c === "number" ? hex(c) : rgb(c))); for (const [n, m] of Object.entries(giants)) people[n] = giant(m);
   for (const p of Object.values(people)) { p.body.visible = false; world.add(p.body); }
@@ -201,6 +202,7 @@ window.frame = (look, t, time) => {
   blur(main.texture, soft, softB, 1.7 / w, 1.7 / h, 0); blur(soft.texture, tiny, tinyB, 6 / w, 6 / h, .8);
   for (const k of ["top", "low", "cloud", "fog"]) u[k].value.set(m[k]); u.sh.value.set(...m.sh); u.hi.value.set(...m.hi); u.fd.value = m.fd; u.gf.value = m.gf; u.star.value = m.star; u.focus.value = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); u.time.value = time; u.red.value = look.red ? 1 : 0; run(P.last, null);
   x.drawImage(gl.domElement, 0, 0, W, H); const z = Math.min(W, H) / 720;
+  extra.overlay?.(x, look, time);
   if (look.fade) { x.fillStyle = `rgba(6,3,10,${look.fade})`; x.fillRect(0, 0, W, H); }
   if (look.title) { const [name, size, y] = extra.title ?? ["WRONGWICK", 112, .222]; text(name, H * .115, size * z, "#ffce6e"); text("play it on Roblox", H * y, 50 * z, "#ffffff"); }
   for (const [s, y, size, color] of look.words ?? []) text(s, H * y, size, color);

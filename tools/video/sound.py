@@ -51,6 +51,10 @@ SFX = {
     "launch": lambda: noise(3.0, 1.1, 90) * .75 + slide(70, 240, 3.0) * np.exp(-np.arange(int(3.0 * R)) / R) * .4,
     "thud": lambda: tone(58, .7, 7) * .95,
     "sparkle": lambda: sum(np.pad(tone(1046.5 * 2 ** (n / 12), .7, 7), (int(k * .07 * R), int((.35 - k * .07) * R)))[: int(1.0 * R)] for k, n in enumerate([0, 4, 7, 12, 16])) * .1,
+    "snore": lambda: noise(1.2, 0, 50) * np.sin(np.pi * np.linspace(0, 1, int(1.2 * R))) ** 2 * (.6 + .4 * np.sin(np.arange(int(1.2 * R)) / R * 2 * np.pi * 24)) * .5,
+    "motor": lambda: slide(90, 150, 1.8, 30, .12) * .3,
+    "sizzle": lambda: noise(2.4, .6, 2) * .07,
+    "sing": lambda: slide(520, 610, .9, 6, .05) * .22,
     "beep": lambda: tone(880, .28, 7) * .3,
     "rise": lambda: np.sin(2 * np.pi * np.cumsum(np.linspace(90, 420, int(1.6 * R))) / R) * np.linspace(0, 1, int(1.6 * R)) ** 2 * .22,
 }

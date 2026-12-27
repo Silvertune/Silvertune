@@ -2,12 +2,12 @@
 // pets = [{ kind: fajta 1-6, h: magasság, x, y, z, deg: merre néz (0 = -Z, 180 = +Z, 90 = -X, -90 = +X), spin, lean, tall, mouth, eyes, cheeks, wave, brow }]
 // foods = [[fajta, hely, méret, rx, ry]], dots = [[hely, méret, szín]], rings = [[hely, sugár, szín, átlátszóság]]; put-ban bag: [étel, hány darab a háton].
 import { readFileSync } from "node:fs";
-const mix = (a, b, k) => a + (b - a) * k, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => { k = clamp(k); return k * k * (3 - 2 * k); }, sin = Math.sin, cos = Math.cos;
-const move = (a, b) => (t, k) => [a[0].map((v, i) => mix(v, b[0][i], ease(k))), a[1].map((v, i) => mix(v, b[1][i], ease(k))), mix(a[2] ?? 60, b[2] ?? 60, ease(k))];
-const rnd = (n) => { const s = sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); }, STEP = 9, COLORS = [0xff708a, 0xffd152, 0x62beff, 0x7ad674];
+export const mix = (a, b, k) => a + (b - a) * k, clamp = (k) => Math.max(0, Math.min(1, k)), ease = (k) => { k = clamp(k); return k * k * (3 - 2 * k); }, sin = Math.sin, cos = Math.cos;
+export const move = (a, b) => (t, k) => [a[0].map((v, i) => mix(v, b[0][i], ease(k))), a[1].map((v, i) => mix(v, b[1][i], ease(k))), mix(a[2] ?? 60, b[2] ?? 60, ease(k))];
+export const rnd = (n) => { const s = sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); }, STEP = 9, COLORS = [0xff708a, 0xffd152, 0x62beff, 0x7ad674];
 
 // Szórás: n golyó a from pontból; t másodperce indult
-const burst = (t, n, from, { speed = 14, up = 14, g = 26, life = 1.6, size = .6, colors = COLORS, wide = 1, seed = 0 } = {}) => t < 0 ? [] : [...Array(n)].flatMap((_, i) => { const l = life * (.6 + .4 * rnd(i + seed)); if (t > l) return []; const a = rnd(i + seed + .3) * 6.283, s = speed * (.35 + .65 * rnd(i + seed + .6)); return [[[from[0] + cos(a) * (s * t + wide), Math.max(.1, from[1] + up * (.4 + .6 * rnd(i + seed + .9)) * t - g * t * t / 2), from[2] + sin(a) * (s * t + wide)], size * (1 - t / l) * (.6 + .8 * rnd(i + .2)), colors[i % colors.length]]]; });
+export const burst = (t, n, from, { speed = 14, up = 14, g = 26, life = 1.6, size = .6, colors = COLORS, wide = 1, seed = 0 } = {}) => t < 0 ? [] : [...Array(n)].flatMap((_, i) => { const l = life * (.6 + .4 * rnd(i + seed)); if (t > l) return []; const a = rnd(i + seed + .3) * 6.283, s = speed * (.35 + .65 * rnd(i + seed + .6)); return [[[from[0] + cos(a) * (s * t + wide), Math.max(.1, from[1] + up * (.4 + .6 * rnd(i + seed + .9)) * t - g * t * t / 2), from[2] + sin(a) * (s * t + wide)], size * (1 - t / l) * (.6 + .8 * rnd(i + .2)), colors[i % colors.length]]]; });
 // Füst: helyben gomolyog, míg on igaz
 const smoke = (t, n, at, size, spread) => [...Array(n)].map((_, i) => { const k = (t * .9 + rnd(i)) % 1, a = rnd(i + .4) * 6.283, d = spread * (.35 + k * .9); return [[at[0] + cos(a) * d, at[1] + size * .3 + k * size * .5, at[2] + sin(a) * d], size * (.5 + rnd(i + .7)) * sin(k * 3.1), [0xffffff, 0xf4ecec, 0xffe2c0][i % 3]]; });
 const mouthAt = ({ h, x = 0, y = 0, z = 0, deg = 180 }) => { const a = deg * Math.PI / 180; return [x - sin(a) * h * .42, y + h * .56, z - cos(a) * h * .42]; };
@@ -73,7 +73,8 @@ function table(file, from) {
   const named = /^\s*\w+: \{/.test(text), js = (named ? "({" : "[") + text.replace(/^(\s*\w+: )\{/gm, "$1[").replace(/(^|[\s,])\{/g, "$1[").replace(/\}/g, "]") + (named ? "})" : "]"), arr = (...a) => a, rad = (d) => d * Math.PI / 180;
   return new Function("v", "cf", "rgb", "turn", "rad", "at", "FACE", "UP", "return " + js)(arr, arr, arr, angles, rad, (p, r) => ({ p, r }), angles(0, rad(90), 0), angles(0, 0, rad(90)));
 }
-export function props(load, shared) {
+export function props(from, shared) {
+  const load = (n) => from("h" + n, "stage8.json");
   const base = load(1).map, pieces = table(`${shared}/Rig.luau`, "local PIECES = {"), food = table(`${shared}/FoodLook.luau`, "local PIECES = {"), rigs = {};
   for (let n = 1; n <= 6; n++) { const kids = load(n).map.kids.find((k) => k.n === "HamsterView").kids.find((k) => k.n === "Hamster").kids, body = kids[0], [px, py, pz, ...r] = body.CFrame, wide = body.Size[0] / pieces[0][1][0], tall = body.Size[1] / pieces[0][1][1], back = flip(r), dims = [wide, tall, wide];
     rigs[n] = kids.map((k, i) => { const p = pieces[i], look = { name: k.n, color: k.Color, material: k.Material }; if (p) { if (p[0] !== k.n) throw new Error(`A dump és a Rig.luau eltér: ${p[0]} / ${k.n}`); if (n < 3 && p[3] === "fur") look.color = [[255, 158, 66], [255, 190, 36]][n - 1]; if (n === 2 && p[3] === "belly") look.color = [255, 238, 196]; /* a kép fényei sárgítanak */ return { ...look, size: p[1], at: p[2], fur: p[3] === "fur", move: p[4], turn: p[6] ?? NONE }; }

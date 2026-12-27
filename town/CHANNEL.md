@@ -83,6 +83,7 @@ Amikor a Wrongwick nyilvános, és egy csatornán már van pár videó, ami lát
 ## 5. A történetek szövege (mesélőnek)
 
 Még nincs rajtuk mesélő hang, csak zene, hangeffekt és felirat. Készítés: `HU=1 node tools/video/draft.mjs DUMPOK KIMENET 15` (egyszerre adja a két nyelvet).
+Minden történetnek saját helyszíne van (`tools/video/sets.js`): 6 nagyváros, 7 a ködös kisváros, 8 havas falu, 9 piac, 10 szobák és folyosó, 15 erdő, 16 esős kikötő, 17 őszi park, 18 pékség és nagymama háza, 19 vasútállomás.
 
 ### 6. Ebben a városban senki sem néz fel
 
@@ -190,7 +191,7 @@ Még nincs rajtuk mesélő hang, csak zene, hangeffekt és felirat. Készítés:
 | 6.8–10.4 | Sosem találkozunk. Ez a szabály. | They never meet. That's the rule. |
 | 10.4–14.0 | De reggelente sáros a csizmám. | But every morning, my boots are muddy. |
 | 14.0–17.8 | Tegnap éjjel fennmaradtam, hogy lássam őt. | Last night, I stayed up to see him. |
-| 17.8–21.4 | Ott állt az utcán. Mosolygott. | He was in the street. Smiling. |
+| 17.8–21.4 | Ott állt a parkban. Mosolygott. | He was in the park. Smiling. |
 | 21.4–24.4 | „Menj vissza aludni” – mondta. | "Go back to sleep," he said. |
 | 24.4–28.4 | „Te vagy az éjszakai.” | "You're the night one." |
 
@@ -214,9 +215,9 @@ Még nincs rajtuk mesélő hang, csak zene, hangeffekt és felirat. Készítés:
 | 0.0–3.0 | Ebben a városban mindig nyolc óra van. | In this town, it's always eight o'clock. |
 | 3.0–7.0 | Senki sem késik el. Senki sem öregszik. | Nobody is ever late. Nobody gets older. |
 | 7.0–10.6 | Hatvan éve kilencéves vagyok. | I've been nine years old for sixty years. |
-| 10.6–14.8 | Tegnap felmásztam a toronyba, és megjavítottam az órát. | Yesterday, I climbed the tower and fixed the clock. |
+| 10.6–14.8 | Tegnap felmásztam, és megjavítottam az órát. | Yesterday, I climbed up and fixed the clock. |
 | 14.8–17.4 | Nyolc óra egy perc. | Eight oh one. |
 | 17.4–21.4 | Lent mindenki megállt. És rám nézett. | Down there, everyone stopped. And looked up at me. |
-| 21.4–25.4 | Nyolc óra két perc. Üres volt az utca. | Eight oh two. The street was empty. |
+| 21.4–25.4 | Nyolc óra két perc. Üres volt a peron. | Eight oh two. The platform was empty. |
 | 25.4–29.8 | Most visszaállítom. Senkinek se mondd el. | I'm turning it back now. Don't tell anyone. |
 

@@ -39,19 +39,19 @@ const G = { box: new T.BoxGeometry(), ball: new T.SphereGeometry(.5, 26, 18), cy
 const shape = (i) => { const mesh = i.kids.find((k) => k.c === "SpecialMesh"); let s = i.Size, g = i.c === "WedgePart" ? "wedge" : i.Shape === "Cylinder" ? "cyl" : "box"; if (g === "cyl") { const d = Math.min(s[1], s[2]); s = [s[0], d, d]; } if (mesh) g = { Sphere: "ball", Cylinder: "cyl" }[mesh.MeshType]; return [g, s]; };
 
 const world = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .15, 420);
-const lamps = {}, doors = {};
+const townLamps = {}, doors = {};
 
 function buildTown(map) {
   const heaps = {}, signs = [], leaves = [], put = (key, m, c, g, mat, shadow) => (heaps[key] ??= { g, mat, shadow, l: [] }).l.push([m, c]);
   (function add(i, up, house) {
-    if (/^House\d/.test(i.n)) house = i.n; if (/^Lamp\d/.test(i.n)) lamps[i.n] = { at: i.kids.find((k) => k.n === "Bulb").CFrame.slice(0, 3) };
+    if (/^House\d/.test(i.n)) house = i.n; if (/^Lamp\d/.test(i.n)) townLamps[i.n] = { at: i.kids.find((k) => k.n === "Bulb").CFrame.slice(0, 3) };
     if (i.c === "SurfaceGui") { const t = i.kids.find((k) => k.Text); if (t) signs.push([up, t]); return; }
     if (i.n === "Letter" || i.n === "Seal") return;
     if (i.CFrame && i.Transparency < 1) {
       let [g, s] = shape(i), kind = i.Material; const m = mat4(i.CFrame), c = rgb(i.Color), neon = kind === "Neon";
       if (i.n === "Leaves" || i.n === "Hedge") { leaves.push([i.n, m.clone(), s, c]); s = s.map((v) => v * .9); }
       m.multiply(new T.Matrix4().makeScale(...s));
-      if (["Bulb", "Door", "DoorPanel", "Mailbox"].includes(i.n)) { const o = new T.Mesh(G[g], neon ? new T.MeshBasicMaterial() : material(i.n === "Door" ? "Wood" : "", { color: c })); o.matrix = m; o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = !neon; world.add(o); if (i.n === "Bulb") Object.values(lamps).at(-1).bulb = o; else (doors[house] ??= []).push(o); }
+      if (["Bulb", "Door", "DoorPanel", "Mailbox"].includes(i.n)) { const o = new T.Mesh(G[g], neon ? new T.MeshBasicMaterial() : material(i.n === "Door" ? "Wood" : "", { color: c })); o.matrix = m; o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = !neon; world.add(o); if (i.n === "Bulb") Object.values(townLamps).at(-1).bulb = o; else (doors[house] ??= []).push(o); }
       else { if (neon) c.multiplyScalar(i.n === "Window" ? 1.15 : 1.5); put([g, kind, !!i.CastShadow].join(), m, c, g, neon ? new T.MeshBasicMaterial() : material(kind), i.CastShadow && !neon); }
     } i.kids.forEach((k) => add(k, i.CFrame ? i : up, house));
   })(map);
@@ -170,33 +170,34 @@ function text(s, y, size, color, spoken = -1, accent = "#ffd166") {
 }
 
 // Más játék színpada (hamster-stage.js) ezekből építkezik; az extra.build a várost, az extra.frame a képkockát egészíti ki.
-export { T, G, MOOD, P, hash, hex, mat4, material, mesh, people, rgb, shape, solid, world };
+export { T, G, MOOD, P, hash, hex, mat4, material, mesh, people, rb, rgb, shape, solid, world };
 export const extra = {};
 export { cam, W, H };
 window.stage = ({ map, giants = {}, dolls, size, res, ...rest }) => {
-  init(size, res); (extra.build ?? buildTown)(map, rest); for (const [n, a] of Object.entries(dolls)) people[n] = doll(n, ...a.map((c) => typeof c === "number" ? hex(c) : rgb(c))); for (const [n, m] of Object.entries(giants)) people[n] = giant(m);
+  init(size, res); const from = world.children.length; (extra.build ?? buildTown)(map, rest); town = world.children.slice(from); for (const [n, a] of Object.entries(dolls)) people[n] = doll(n, ...a.map((c) => typeof c === "number" ? hex(c) : rgb(c))); for (const [n, m] of Object.entries(giants)) people[n] = giant(m);
   for (const p of Object.values(people)) { p.body.visible = false; world.add(p.body); }
 };
-let bouquet, mud;
+let bouquet, mud, town = [];
 window.frame = (look, t, time) => {
   const m = MOOD[look.mood], u = P.last.uniforms, [p, q, fov] = look.cam, id = (n) => +n.slice(1) || 5;
   // enyhe kézikamera-mozgás
+  const lamps = extra.set?.(look, town, time) ?? townLamps;
   const sway = look.still ? 0 : .045; cam.position.set(p[0] + Math.sin(time * 1.1) * sway, p[1] + Math.sin(time * 1.7 + 1) * sway, p[2]); cam.up.set(look.roll ?? 0, look.flip ? -1 : 1, 0); cam.lookAt(q[0] + Math.sin(time * .9 + 2) * sway, q[1] + Math.cos(time * 1.3) * sway, q[2]); cam.fov = (fov ?? 60) * (W < H ? 1.18 : 1); cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   ambient.color.set(m.a); ambient.groundColor.set(m.b); ambient.intensity = m.ai; sun.color.set(m.sun); sun.intensity = m.si; sun.target.position.set(q[0], 0, q[2]); sun.position.set(q[0] + m.dir[0], m.dir[1], q[2] + m.dir[2]); rim.color.set(m.rim); rim.intensity = m.si * .45; rim.target.position.copy(sun.target.position); rim.position.set(q[0] + 30, 22, q[2] - 40);
-  fill.position.copy(cam.position); fill.position.y += 3; fill.target.position.set(...q); fill.intensity = { day: .45, dusk: .75, night: .7 }[look.mood] ?? .5; const span = look.span ?? 46; if (sun.shadow.camera.right !== span) { Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 260 + span * 2 }); sun.shadow.camera.updateProjectionMatrix(); }
+  fill.position.copy(cam.position); fill.position.y += 3; fill.target.position.set(...q); fill.intensity = m.fill ?? { day: .45, dusk: .75, night: .7 }[look.mood] ?? .5; const span = look.span ?? 46; if (sun.shadow.camera.right !== span) { Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, far: 260 + span * 2 }); sun.shadow.camera.updateProjectionMatrix(); }
   for (const a of Object.values(people)) a.body.visible = false;
   for (const [name, a, b, deg, o = {}] of look.put) {
     const k = people[name], s = o.size ?? 1, i = id(name), bob = o.walk ? Math.abs(Math.sin(o.walk)) * .12 : Math.sin(time * 2 + i) * .012; k.body.visible = true; k.body.position.set(a, ((k.tall ? 4 : 3) * k.scale + bob) * s + (o.y ?? 0), b); k.body.rotation.order = "YXZ"; k.body.rotation.set(o.lean ?? 0, deg * Math.PI / 180, o.flip ? Math.PI : 0); k.body.scale.setScalar(s); if (k.tall) { k.body.rotation.z += Math.sin((o.walk ?? time * 1.2) * .5) * .03; continue; }
     const w = o.walk ? Math.sin(o.walk) * .7 : 0; k.head.rotation.set(o.nod ?? 0, 0, o.walk ? 0 : Math.sin(time * .8 + i * 2) * .035);
-    const face = o.face ?? (name === "N1" ? { day: "smile", dusk: "flat", night: "scared" }[look.mood] : "smile"), wide = face === "scared", blink = (time * .31 + hash(i)) % 1 < .035 ? .12 : 1; k.face.visible = face !== "none";
+    const face = o.face ?? (name === "N1" ? m.face ?? { day: "smile", dusk: "flat", night: "scared" }[look.mood] : "smile"), wide = face === "scared", blink = (time * .31 + hash(i)) % 1 < .035 ? .12 : 1; k.face.visible = face !== "none";
     k.eyes.forEach((e, n) => { e.visible = !wide; e.scale.set(1, blink, 1); const [ball, ink, red] = e.userData.mats; ball.material = face === "red" ? red : ink; k.wides[n].visible = wide; k.wides[n].scale.set(1, blink, 1); const side = n ? 1 : -1; k.brows[n].rotation.z = side * (wide ? -.35 : face === "flat" ? -.12 : 0); k.brows[n].position.y = wide ? .47 : .39; });
     for (const [n, o2] of Object.entries(k.mouths)) o2.visible = n === (k.mouths[face] ? face : "smile");
     for (const [n, j] of Object.entries(k.joints)) { const left = n.startsWith("Left"), leg = n.endsWith("true"), side = left ? 1 : -1; if (leg) { j.rotation.x = w * side; continue; } const up = !left && o.wave !== undefined, z = up ? -.25 + Math.sin(o.wave * 9) * .3 : left ? -.05 : .05, sx = 1.24 * -side; j.rotation.order = "ZYX"; j.rotation.x = up ? Math.PI : !left && o.point ? 1.5 : -w * side * .8; j.rotation.z = z; const c = up ? sx : sx * .7; j.position.set(c * (1 - Math.cos(z)), j.userData.y - c * Math.sin(z), 0); }
   }
   extra.frame?.(look, t, time);
-  // sáros csizma és lábnyomok: mud = [x, z], a szereplő helye
+  // sáros csizma: mud = [x, z], a szereplő helye
   if (look.mud && !mud) { mud = new T.Group(); const m = solid(0x4a2f1c); for (const s of [-1, 1]) { for (let n = 0; n < 16; n++) { const a = hash(n + s * 40), b = hash(n + 7 + s * 40), c = hash(n + 19 + s * 40); mesh(mud, G.ball, m, s * .46 + (a - .5) * .85, .12 + b * b * .75, .7 + (.5 - b) * .12).scale.set(.18 + c * .26, .14 + a * .2, .16); } }
-    for (let n = 0; n < 6; n++) mesh(mud, G.ball, m, (n % 2 ? .5 : -.5) + n * .08, .04, 1.7 + n * 1.1).scale.set(.6, .07, 1); world.add(mud); }
+    world.add(mud); }
   if (mud) { mud.visible = !!look.mud; if (look.mud) mud.position.set(look.mud[0], 0, look.mud[1]); }
   // csokor az ajtó előtt: flowers = [x, y, z]
   if (look.flowers && !bouquet) { bouquet = new T.Group(); mesh(bouquet, G.cone ?? new T.ConeGeometry(.5, 1.5, 20), solid(0xf0e4d0), 0, .1, 0, Math.PI, 0, 0); for (let n = 0; n < 9; n++) { const a = n * 2.4, d = .13 * Math.sqrt(n) * 1.5; mesh(bouquet, G.ball, solid([0xe83a4c, 0xffffff, 0xf0a0c0][n % 3]), Math.cos(a) * d, 1 + .2 * hash(n), Math.sin(a) * d).scale.setScalar(.42); mesh(bouquet, G.ball, solid(0x3c7a44), Math.cos(a + 1) * d * 1.3, .82, Math.sin(a + 1) * d * 1.3).scale.setScalar(.3); } bouquet.rotation.x = -.35; world.add(bouquet); }
@@ -206,7 +207,7 @@ window.frame = (look, t, time) => {
   if (look.spot) { spot.intensity = 420; spot.position.set(...look.spot); spot.target.position.set(look.spot[0], 0, look.spot[2] + .01); } else spot.intensity = 0;
   for (const [k, l] of Object.entries(doors)) for (const o of l) { o.userData.c ??= o.material.color.clone(); o.material.color.copy(o.userData.c); if (look.doors?.[k]) o.material.color.set(look.doors[k]).multiplyScalar(o === l[0] ? 1 : .75); }
   gl.setRenderTarget(main); gl.setClearColor(0, 1); gl.render(world, cam);
-  const hu = P.half.uniforms, vp = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); hu.vp.value.copy(vp); hu.inv.value.copy(vp).invert(); u.inv.value.copy(hu.inv.value); const lanterns = look.put.filter(([n]) => n === "Warden").map(([, a, b, , o = {}]) => [a, 1 * (o.size ?? 1), b]), air = lit.map(([, l]) => l.at); hu.count.value = air.length; air.forEach((a, i) => hu.lights.value[i].set(...a, 1)); hu.air.value = .085 * m.lamp; run(P.half, half);
+  const hu = P.half.uniforms, vp = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); hu.vp.value.copy(vp); hu.inv.value.copy(vp).invert(); u.inv.value.copy(hu.inv.value); const lanterns = look.put.filter(([n]) => n === "Warden").map(([, a, b, , o = {}]) => [a, 1 * (o.size ?? 1), b]), air = lit.map(([, l]) => l.at).slice(0, 18); hu.count.value = air.length; air.forEach((a, i) => hu.lights.value[i].set(...a, 1)); hu.air.value = .085 * m.lamp; run(P.half, half);
   blur(main.texture, soft, softB, 1.7 / w, 1.7 / h, 0); blur(soft.texture, tiny, tinyB, 6 / w, 6 / h, .8);
   for (const k of ["top", "low", "cloud", "fog"]) u[k].value.set(m[k]); u.sh.value.set(...m.sh); u.hi.value.set(...m.hi); u.fd.value = m.fd; u.gf.value = m.gf; u.star.value = m.star; u.focus.value = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); u.time.value = time; u.red.value = look.red ? 1 : 0; run(P.last, null);
   x.drawImage(gl.domElement, 0, 0, W, H); const z = Math.min(W, H) / 720;

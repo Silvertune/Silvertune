@@ -60,7 +60,7 @@ end
 -- Betölti a játékost. Visszaadja az utolsó hörcsöge állapotát, ha van ilyen.
 function Save.load(player: Player)
 	-- savedX: amennyi már biztosan a tárolóban van; ready: ismerjük a mentést, lehet vásárolni
-	local session = { coins = 0, stars = 0, bites = 0, levels = {}, savedCoins = 0, savedStars = 0, savedBites = 0, pet = nil, saving = false, ready = store == nil, changed = false }
+	local session = { coins = 0, stars = 0, bites = 0, levels = {}, savedCoins = 0, savedStars = 0, savedBites = 0, savedPet = { species = 1, food = 0 }, mine = false, leftPet = nil, pet = nil, saving = false, ready = store == nil, changed = false }
 	sessions[player] = session
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -100,6 +100,9 @@ function Save.load(player: Player)
 	end
 	-- Betöltés közben is szerezhetett pénzt: azt hozzáadjuk.
 	session.savedCoins, session.savedStars, session.savedBites = number(data.coins), number(data.stars), number(data.bites)
+	if type(data.pet) == "table" then
+		session.savedPet = { species = number(data.pet.species), food = number(data.pet.food) }
+	end
 	session.coins += session.savedCoins
 	session.stars += session.savedStars
 	session.bites += session.savedBites
@@ -110,6 +113,14 @@ function Save.load(player: Player)
 	end
 	show(player, session)
 	return if type(data.pet) == "table" then { species = number(data.pet.species), food = number(data.pet.food), age = number(data.pet.age) } else nil
+end
+
+-- A szerver hörcsöge ennek a játékosnak a sajátja: a mentett hörcsögét folytatja, vagy új játékosként vele kezdődött.
+function Save.own(player: Player)
+	local session = sessions[player]
+	if session then
+		session.mine = true
+	end
 end
 
 function Save.get(player: Player)
@@ -167,7 +178,12 @@ function Save.write(player: Player, pet)
 	while session.saving do
 		task.wait(0.1) -- az előző írás óta is szerezhetett pénzt, ezért megvárjuk, és újra nézzük
 	end
-	if session.coins == session.savedCoins and session.stars == session.savedStars and session.bites == session.savedBites and not session.changed then
+	pet = session.leftPet or pet
+	-- A gazda hörcsögét a barátai is etetik: akkor is mentjük, ha ő maga az utolsó mentés óta nem keresett semmit.
+	-- Másnál nem: a tétlen látogató mentésében a saját hörcsöge marad.
+	local last = session.savedPet
+	local grown = session.ready and session.mine and pet and (pet.species > last.species or pet.species == last.species and pet.food > last.food)
+	if session.coins == session.savedCoins and session.stars == session.savedStars and session.bites == session.savedBites and not session.changed and not grown then
 		return
 	end
 	session.saving = true
@@ -194,6 +210,9 @@ function Save.write(player: Player, pet)
 	end)
 	if ok then
 		session.savedCoins, session.savedStars, session.savedBites = coins, stars, bites
+		if session.ready and pet then
+			session.savedPet = { species = pet.species, food = pet.food }
+		end
 	else
 		session.changed = true
 		warn("[Save] Nem sikerült menteni:", problem)
@@ -204,6 +223,10 @@ end
 -- currentPet: függvény, ami a hörcsög mostani állapotát adja
 function Save.start(currentPet)
 	Players.PlayerRemoving:Connect(function(player)
+		local session = sessions[player]
+		if session and session.mine then
+			session.leftPet = currentPet() -- ami a távozása után nő, az már nem az övé
+		end
 		Save.write(player, currentPet())
 		sessions[player] = nil
 	end)

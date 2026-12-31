@@ -514,6 +514,9 @@ local function onPlayer(player: Player)
 		if saved.food > 0 then
 			toast(player, "Welcome back! He missed you", "leaf")
 		end
+		Save.own(player)
+	elseif headcount() == 1 and pet.species == (if saved then saved.species else 1) and pet.food == (if saved then saved.food else 0) then
+		Save.own(player) -- pont ott tart, ahol az övé: új játékos új hörcsöggel, vagy visszatért a még élő szerverre
 	end
 	player:SetAttribute("Loaded", true) -- a botok ebből tudják, hogy már lehet vásárolni
 end

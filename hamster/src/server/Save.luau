@@ -79,8 +79,8 @@ function Save.load(player: Player)
 		ok, data = attempt(function()
 			return store:GetAsync("player_" .. player.UserId)
 		end)
-		if sessions[player] ~= session then
-			return nil -- közben kilépett
+		if sessions[player] ~= session or session.closing then
+			return nil -- közben kilépett, vagy leáll a szerver
 		elseif not ok then
 			if RunService:IsStudio() then
 				-- Studióban külön engedély kell a mentéshez; anélkül is lehessen próbálni.
@@ -159,6 +159,11 @@ function Save.write(player: Player, pet)
 	if not store or not session then
 		return
 	end
+	-- Betöltés előtt csak kilépéskor és leálláskor jutunk ide. Ilyenkor a betöltés már nem írhat a számokba: különben
+	-- a régi vagyont is újnak látnánk, és a következő mentés még egyszer hozzáadná.
+	if not session.ready then
+		session.closing = true
+	end
 	while session.saving do
 		task.wait(0.1) -- az előző írás óta is szerezhetett pénzt, ezért megvárjuk, és újra nézzük
 	end
@@ -205,8 +210,10 @@ function Save.start(currentPet)
 	task.spawn(function()
 		while true do
 			task.wait(120)
-			for player in table.clone(sessions) do
-				task.spawn(Save.write, player, currentPet())
+			for player, session in table.clone(sessions) do
+				if session.ready then -- akinek még töltődik a mentése, az a következő körben kerül sorra
+					task.spawn(Save.write, player, currentPet())
+				end
 			end
 		end
 	end)

@@ -464,7 +464,10 @@ local function launch()
 	newPet(pet.species + 1, 0, 0)
 	event:FireAllClients("Sound", "Star")
 	for player in people do
-		task.spawn(Save.write, player, table.clone(pet))
+		local session = Save.get(player)
+		if session and session.ready then -- betöltés közben menteni megduplázhatná a vagyonát
+			task.spawn(Save.write, player, table.clone(pet))
+		end
 	end
 	task.wait(Motion.ArriveTime)
 	setMode("Idle")

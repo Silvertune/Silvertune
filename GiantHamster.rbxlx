@@ -2021,6 +2021,8 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 
 local Save = {}
 local sessions = {}
+local PATIENCE = 20 -- legfeljebb ennyi másodpercig várjuk az előző szervert; egy háromszor ismételt mentés ennyibe belefér
+local KEEP = 24 * 60 * 60 -- ennyi másodpercig marad a naplóban egy korábbi belépés
 
 local store = nil
 do
@@ -2068,7 +2070,8 @@ end
 -- Betölti a játékost. Visszaadja az utolsó hörcsöge állapotát, ha van ilyen.
 function Save.load(player: Player)
 	-- savedX: amennyi már biztosan a tárolóban van; ready: ismerjük a mentést, lehet vásárolni
-	local session = { coins = 0, stars = 0, bites = 0, levels = {}, savedCoins = 0, savedStars = 0, savedBites = 0, savedPet = { species = 1, food = 0 }, mine = false, leftPet = nil, pet = nil, saving = false, ready = store == nil, changed = false }
+	local session = { coins = 0, stars = 0, bites = 0, levels = {}, savedCoins = 0, savedStars = 0, savedBites = 0, savedPet = { species = 1, food = 0 }, mine = false, leftPet = nil, baseCoins = 0, baseStars = 0, baseBites = 0, turn = 0, began = workspace:GetServerTimeNow(), id = "", pet = nil, saving = false, ready = store == nil, changed = false }
+	session.id = tostring(session.began) -- a belépés neve a mentés naplójában
 	sessions[player] = session
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -2083,6 +2086,7 @@ function Save.load(player: Player)
 		return nil
 	end
 	local ok, data = false, nil
+	local since = nil
 	while not ok do
 		ok, data = attempt(function()
 			return store:GetAsync("player_" .. player.UserId)
@@ -2100,10 +2104,20 @@ function Save.load(player: Player)
 			-- Addig próbáljuk, amíg sikerül: enélkül nem vásárolhatna.
 			warn("[Save] Nem sikerült betölteni, újra próbáljuk:", data)
 			task.wait(5)
+		elseif type(data) == "table" and type(data.open) == "string" then
+			-- Az előző belépése még nincs lezárva: a kilépési mentése úton van. Ha most töltenénk be, hiányozna belőle
+			-- a legutóbb vett szint és a hörcsög utolsó növekedése. Ha az a szerver összeomlott, nem várunk tovább.
+			since = since or os.clock()
+			if os.clock() - since < PATIENCE then
+				ok = false
+				task.wait(1)
+			end
 		end
 	end
 	session.ready = true
+	session.mark = true -- a betöltés végén jelezzük a többi szervernek, hogy a játékos itt van
 	if type(data) ~= "table" then
+		task.spawn(Save.write, player)
 		return nil
 	end
 	-- Betöltés közben is szerezhetett pénzt: azt hozzáadjuk.
@@ -2111,6 +2125,7 @@ function Save.load(player: Player)
 	if type(data.pet) == "table" then
 		session.savedPet = { species = number(data.pet.species), food = number(data.pet.food) }
 	end
+	session.baseCoins, session.baseStars, session.baseBites = session.savedCoins, session.savedStars, session.savedBites
 	session.coins += session.savedCoins
 	session.stars += session.savedStars
 	session.bites += session.savedBites
@@ -2120,6 +2135,7 @@ function Save.load(player: Player)
 		end
 	end
 	show(player, session)
+	task.spawn(Save.write, player)
 	return if type(data.pet) == "table" then { species = number(data.pet.species), food = number(data.pet.food), age = number(data.pet.age) } else nil
 end
 
@@ -2191,38 +2207,72 @@ function Save.write(player: Player, pet)
 	-- Másnál nem: a tétlen látogató mentésében a saját hörcsöge marad.
 	local last = session.savedPet
 	local grown = session.ready and session.mine and pet and (pet.species > last.species or pet.species == last.species and pet.food > last.food)
+	local leaving = session.leaving
+	local marks = session.mark and (leaving or not session.marked) -- nyitás vagy lezárás jelzése
+	local quiet = false
 	if session.coins == session.savedCoins and session.stars == session.savedStars and session.bites == session.savedBites and not session.changed and not grown then
-		return
+		if not marks then
+			return
+		end
+		quiet = true
+		pet = nil -- csak a nyitást vagy a lezárást jelezzük: a tétlen látogató mentett hörcsöge nem változhat
 	end
 	session.saving = true
 	session.changed = false
 	local levels = table.clone(session.levels)
 	local coins, stars, bites = session.coins, session.stars, session.bites
-	local gained, shone, chewed = coins - session.savedCoins, stars - session.savedStars, bites - session.savedBites
+	-- A Roblox jelezhet hibát akkor is, ha az adatot beírta. Ezért nem a különbséget küldjük, hanem azt, hogy ez a belépés
+	-- eddig összesen mennyit hozott, és a mentés naplója (book) megjegyzi, ebből mennyi van már benne. Így egy írás
+	-- akárhányszor ismételhető, a jutalom és a vásárlás is egyszer számít.
+	session.turn += 1
+	local turn, now = session.turn, workspace:GetServerTimeNow()
+	local gained, shone, chewed = coins - session.baseCoins, stars - session.baseStars, bites - session.baseBites
 	local ok, problem = attempt(function()
 		store:UpdateAsync("player_" .. player.UserId, function(old)
 			local data = if type(old) == "table" then old else {}
-			-- A különbséget adjuk hozzá, így egy elmaradt betöltés sem törli a régi haladást.
-			data.coins = math.max(0, number(data.coins) + gained)
-			data.stars = number(data.stars) + shone
-			data.bites = number(data.bites) + chewed
+			local book = if type(data.book) == "table" then data.book else {}
+			local done = if type(book[session.id]) == "table" then book[session.id] else {}
+			if number(done.turn) >= turn then
+				return nil -- ez az írás, vagy egy nála újabb, már bent van
+			end
+			-- Csak a hiányzó részt adjuk hozzá, így egy elmaradt betöltés sem törli a régi haladást.
+			data.coins = math.max(0, number(data.coins) + gained - number(done.coins))
+			data.stars = number(data.stars) + shone - number(done.stars)
+			data.bites = number(data.bites) + chewed - number(done.bites)
+			for id, entry in book do
+				if type(entry) ~= "table" or now - number(entry.at) > KEEP then
+					book[id] = nil
+				end
+			end
+			book[session.id] = { turn = turn, at = now, coins = gained, stars = shone, bites = chewed }
+			data.book = book
+			if leaving then
+				data.open = if data.open == session.id then nil else data.open
+			elseif session.ready and number(data.openAt) <= session.began then
+				data.open, data.openAt = session.id, session.began
+			end
 			data.levels = if type(data.levels) == "table" then data.levels else {}
 			for id, level in levels do
 				data.levels[id] = math.max(number(data.levels[id]), level)
 			end
-			if session.ready and pet then
-				data.pet = pet
+			-- Egy régebbi belépés késve érkező írása nem cserélheti vissza az újabb hörcsögöt.
+			if session.ready and pet and number(data.petAt) <= session.began then
+				data.pet, data.petAt = pet, session.began
 			end
 			return data
 		end)
 	end)
 	if ok then
 		session.savedCoins, session.savedStars, session.savedBites = coins, stars, bites
+		session.marked = true
+		if leaving then
+			session.mark = false
+		end
 		if session.ready and pet then
 			session.savedPet = { species = pet.species, food = pet.food }
 		end
 	else
-		session.changed = true
+		session.changed = session.changed or not quiet
 		warn("[Save] Nem sikerült menteni:", problem)
 	end
 	session.saving = false
@@ -2232,6 +2282,9 @@ end
 function Save.start(currentPet)
 	Players.PlayerRemoving:Connect(function(player)
 		local session = sessions[player]
+		if session then
+			session.leaving = true
+		end
 		if session and session.mine then
 			session.leftPet = currentPet() -- ami a távozása után nő, az már nem az övé
 		end
@@ -2252,6 +2305,7 @@ function Save.start(currentPet)
 		local waiting = 0
 		for player in sessions do
 			waiting += 1
+			sessions[player].leaving = true
 			task.spawn(function()
 				Save.write(player, currentPet())
 				waiting -= 1

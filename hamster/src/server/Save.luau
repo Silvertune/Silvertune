@@ -13,6 +13,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 
 local Save = {}
 local sessions = {}
+local PATIENCE = 20 -- legfeljebb ennyi másodpercig várjuk az előző szervert; egy háromszor ismételt mentés ennyibe belefér
 local KEEP = 24 * 60 * 60 -- ennyi másodpercig marad a naplóban egy korábbi belépés
 
 local store = nil
@@ -77,6 +78,7 @@ function Save.load(player: Player)
 		return nil
 	end
 	local ok, data = false, nil
+	local since = nil
 	while not ok do
 		ok, data = attempt(function()
 			return store:GetAsync("player_" .. player.UserId)
@@ -94,10 +96,20 @@ function Save.load(player: Player)
 			-- Addig próbáljuk, amíg sikerül: enélkül nem vásárolhatna.
 			warn("[Save] Nem sikerült betölteni, újra próbáljuk:", data)
 			task.wait(5)
+		elseif type(data) == "table" and type(data.open) == "string" then
+			-- Az előző belépése még nincs lezárva: a kilépési mentése úton van. Ha most töltenénk be, hiányozna belőle
+			-- a legutóbb vett szint és a hörcsög utolsó növekedése. Ha az a szerver összeomlott, nem várunk tovább.
+			since = since or os.clock()
+			if os.clock() - since < PATIENCE then
+				ok = false
+				task.wait(1)
+			end
 		end
 	end
 	session.ready = true
+	session.mark = true -- a betöltés végén jelezzük a többi szervernek, hogy a játékos itt van
 	if type(data) ~= "table" then
+		task.spawn(Save.write, player)
 		return nil
 	end
 	-- Betöltés közben is szerezhetett pénzt: azt hozzáadjuk.
@@ -115,6 +127,7 @@ function Save.load(player: Player)
 		end
 	end
 	show(player, session)
+	task.spawn(Save.write, player)
 	return if type(data.pet) == "table" then { species = number(data.pet.species), food = number(data.pet.food), age = number(data.pet.age) } else nil
 end
 
@@ -186,8 +199,15 @@ function Save.write(player: Player, pet)
 	-- Másnál nem: a tétlen látogató mentésében a saját hörcsöge marad.
 	local last = session.savedPet
 	local grown = session.ready and session.mine and pet and (pet.species > last.species or pet.species == last.species and pet.food > last.food)
+	local leaving = session.leaving
+	local marks = session.mark and (leaving or not session.marked) -- nyitás vagy lezárás jelzése
+	local quiet = false
 	if session.coins == session.savedCoins and session.stars == session.savedStars and session.bites == session.savedBites and not session.changed and not grown then
-		return
+		if not marks then
+			return
+		end
+		quiet = true
+		pet = nil -- csak a nyitást vagy a lezárást jelezzük: a tétlen látogató mentett hörcsöge nem változhat
 	end
 	session.saving = true
 	session.changed = false
@@ -218,6 +238,11 @@ function Save.write(player: Player, pet)
 			end
 			book[session.id] = { turn = turn, at = now, coins = gained, stars = shone, bites = chewed }
 			data.book = book
+			if leaving then
+				data.open = if data.open == session.id then nil else data.open
+			elseif session.ready and number(data.openAt) <= session.began then
+				data.open, data.openAt = session.id, session.began
+			end
 			data.levels = if type(data.levels) == "table" then data.levels else {}
 			for id, level in levels do
 				data.levels[id] = math.max(number(data.levels[id]), level)
@@ -231,11 +256,15 @@ function Save.write(player: Player, pet)
 	end)
 	if ok then
 		session.savedCoins, session.savedStars, session.savedBites = coins, stars, bites
+		session.marked = true
+		if leaving then
+			session.mark = false
+		end
 		if session.ready and pet then
 			session.savedPet = { species = pet.species, food = pet.food }
 		end
 	else
-		session.changed = true
+		session.changed = session.changed or not quiet
 		warn("[Save] Nem sikerült menteni:", problem)
 	end
 	session.saving = false
@@ -245,6 +274,9 @@ end
 function Save.start(currentPet)
 	Players.PlayerRemoving:Connect(function(player)
 		local session = sessions[player]
+		if session then
+			session.leaving = true
+		end
 		if session and session.mine then
 			session.leftPet = currentPet() -- ami a távozása után nő, az már nem az övé
 		end
@@ -265,6 +297,7 @@ function Save.start(currentPet)
 		local waiting = 0
 		for player in sessions do
 			waiting += 1
+			sessions[player].leaving = true
 			task.spawn(function()
 				Save.write(player, currentPet())
 				waiting -= 1
